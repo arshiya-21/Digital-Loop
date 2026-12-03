@@ -66,7 +66,7 @@ function tksPill(t) {
     [l, c] = TKS_LAB[s];
   return `<span class="tks-pill" style="--c:${c}">${l}</span>${tksOver(t) ? '<span class="tks-pill" style="--c:#dc2626">Overdue</span>' : ''}${t.reopened ? `<span class="tks-re" title="Reopened ${t.reopened}×">↺${t.reopened}</span>` : ''}`;
 }
-/* the parameter a ticket is about: a tag (limit alarm) or an engineered alert */
+/* the parameter a ticket is about: a tag (limit alarm) or a calculated field alert */
 function tksTagOf(t) {
   const k = t.key || '';
   let m = /^(?:lim:|st:)(.+?)(?::\w+)?$/.exec(k);

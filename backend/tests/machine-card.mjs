@@ -88,7 +88,8 @@ check('no session cannot read the register', (await call(null, 'GET', `/equipmen
 console.log('MACHINE PAGE (no session)')
 const page = await fetch(`${ROOT}/m/${t1}`)
 const html = await page.text()
-check('/m/<token> serves the phone page', page.status === 200 && /<base href="\/sandman\/digitalloop\/">/.test(html) && /viewport/.test(html), page.status)
+// The page's <base> is wherever this service is mounted — DL_BASE_PATH, which may be empty (served at the root).
+check('/m/<token> serves the phone page', page.status === 200 && html.includes(`<base href="${BASE_PATH}/">`) && /viewport/.test(html), page.status)
 let card = await call(null, 'GET', `/m/${t1}`)
 check('card opens with no session', card.status === 200 && card.body.machine.tag === 'BEN-BIN', card)
 check('card lists the reading with limits', card.body.readings[0]?.limits.hh === 30 && card.body.readings[0].value === null, card.body.readings)

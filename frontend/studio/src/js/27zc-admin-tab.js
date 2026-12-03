@@ -1,7 +1,7 @@
 /*! SandMan Digital Loop Studio — 27zc-admin-tab.js
  *  v10.4 — Administration ribbon tab: everything about alerts, teams, emails and tickets in one place.
  *    Teams: Teams & emails · Who gets emails · Sent emails
- *    Alerts: Tag alerts · Engineered alerts
+ *    Alerts: Tag alerts · Calculated field alerts
  *    Tickets: Ticket rules · Deadlines & people
  *    Advanced: Routing rules
  *  The scattered shortcuts (Publish-bar 🔔 Alerts, extra links in the Tickets menu) are removed. */

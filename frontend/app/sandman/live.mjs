@@ -69,6 +69,14 @@ const REG = () => peek('REG')
 
 /** The loop being watched, or null when nothing is open. */
 let loopId = null
+
+/**
+ * The demo loop (index.mjs › showDemo) is not stored, so it has no id. Its
+ * readings are read by the server from the demo file itself — see
+ * GET /live/demo-values — and it has no stored history or charts to ask for.
+ */
+export const DEMO_LOOP = 'demo'
+const stored = () => !!loopId && loopId !== DEMO_LOOP
 let timer = null
 
 /**
@@ -247,7 +255,9 @@ async function pollOnce() {
   let changed = false
 
   try {
-    const answer = await api.get(`/live/values?loopId=${encodeURIComponent(loopId)}`)
+    const answer = await api.get(loopId === DEMO_LOOP
+      ? '/live/demo-values'
+      : `/live/values?loopId=${encodeURIComponent(loopId)}`)
     lastCheckAt = Date.now()
     stale = !!answer.stale
     reason = stale ? 'SandMan is not answering — showing the last reading.' : ''
@@ -556,7 +566,9 @@ function showNothingWithoutData() {
   if (typeof original !== 'function' || original.__dlRealOnly) return
 
   const replaced = function valFromThePlantOnly(id) {
-    if (hasRecord(id)) return original.call(this, id)
+    // A replayed shift answers from that shift's records, whether or not the
+    // reading has a live one today.
+    if (hasRecord(id) || replayHas(id)) return original.call(this, id)
     /*
      * Null, not zero — zero is a measurement.
      *
@@ -721,8 +733,17 @@ function decorate() {
       ? (typeof peek('SRC') === 'function' ? peek('SRC')(where)?.name : null) || 'the database'
       : 'the foundry database'
 
+    const replayNote = () => {
+      if (replayed.loading) return '● Replay — reading this shift\'s records…'
+      if (replayed.failed) return `● Replay — ${replayed.failed}`
+      const list = replayed.series.get(id)
+      if (list?.length) return `● Replay — ${list.length} records from ${from} in this shift`
+      return `● Replay — ${replayed.errors.get(id) || 'no record in this shift'}`
+    }
+    const replayHasData = replaying() && !!replayed.series.get(id)?.length
+
     status.textContent = replaying()
-      ? '● Replay — the value shown is simulated, not the plant record'
+      ? replayNote()
       : problem
         ? `● ${problem}`
         : stale
@@ -740,7 +761,7 @@ function decorate() {
               : ours
               ? `● Linked — ${from} has no row for this column yet`
               : '● Linked — the line has no record for this column yet'
-    status.classList.toggle('dl-stale', replaying() || stale || !!problem)
+    status.classList.toggle('dl-stale', replaying() ? !replayHasData : (stale || !!problem))
   }
 }
 
@@ -1456,7 +1477,7 @@ function hideTrendOnText() {
  * a different question.
  */
 async function fetchTheChartsStatement(id) {
-  if (!loopId || !isLinked(id)) return null
+  if (!stored() || !isLinked(id)) return null
 
   try {
     const answer = await api.get(
@@ -1505,7 +1526,7 @@ async function fetchTheChartsStatement(id) {
 const CHART_RECORDS = 2000
 
 function readTheWindow(id, { settle = false } = {}) {
-  if (!loopId || !isLinked(id)) return
+  if (!stored() || !isLinked(id)) return
 
   return api.get(`/live/chart?loopId=${encodeURIComponent(loopId)}&tag=${encodeURIComponent(id)}` +
     `&points=${CHART_RECORDS}`)
@@ -1548,7 +1569,7 @@ function loadChartsOnOpen() {
     original.call(this, id)
     hideMovingRange()
     useDayWindows()
-    if (!loopId || !isLinked(id)) return
+    if (!stored() || !isLinked(id)) return
 
     addChartSwitch(id)
     readTheWindow(id, { settle: true })
@@ -2361,8 +2382,160 @@ function figuresInTheDataTab() {
 /** Told when the loop-wide decimals change, so the document can be stored. */
 let onDecimalsChanged = null
 
+/* ------------------------------------------- traceability: a past shift ---*/
+
+/**
+ * The plant's own records behind a replayed shift.
+ *
+ * Traceability replays a past shift on the canvas, and every value it shows
+ * comes from the studio's `histVal(id, t)` — which was the simulation, for
+ * linked readings as much as for demo ones. Each data label already has its
+ * query (its table and column, or a statement of its own), so the replay asks
+ * the server for every label's records across the shift being replayed —
+ * `/live/history`, one statement per table — and `histVal` answers from those:
+ * the label shows the last record taken at or before the moment on the
+ * timeline, exactly as the live view shows the newest one.
+ *
+ * Before the first record of the shift, or while the records are on their way,
+ * a linked label shows nothing — never a simulated number in its place.
+ */
+const replayed = {
+  /** `loopId|from|to` of the window in hand, or being read. */
+  key: '',
+  /** tagId → [{ t, v }] oldest first, numbers only. */
+  series: new Map(),
+  /** tagId → why it has no records for this window. */
+  errors: new Map(),
+  loading: false,
+  failed: '',
+}
+
+const two = n => String(n).padStart(2, '0')
+/** A moment as the plant's rows write it: local wall-clock, no zone. */
+const wallClock = ms => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ` +
+    `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+}
+
+/** The last record at or before `t`, by binary search; null before the first. */
+function recordAt(list, t) {
+  let lo = 0
+  let hi = list.length - 1
+  let found = -1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (list[mid].t <= t) { found = mid; lo = mid + 1 } else hi = mid - 1
+  }
+  return found < 0 ? null : list[found].v
+}
+
+/** Does the replay hold a record for this reading at the moment on the timeline? */
+const replayHas = id => !!peek('RP') && replayed.series.has(id)
+
+async function readTheShift(key, from, to) {
+  replayed.key = key
+  replayed.series = new Map()
+  replayed.errors = new Map()
+  replayed.loading = true
+  replayed.failed = ''
+  markChips()
+
+  try {
+    const answer = await api.get(
+      `/live/history?loopId=${encodeURIComponent(loopId)}` +
+      `&from=${encodeURIComponent(wallClock(from))}&to=${encodeURIComponent(wallClock(to))}`)
+    if (replayed.key !== key) return
+    for (const [id, points] of Object.entries(answer?.series || {})) {
+      const list = []
+      for (const [at, value] of points) {
+        const t = Date.parse(at)
+        // Numbers only: a replayed text reading has no position on a gauge.
+        if (Number.isFinite(t) && typeof value === 'number' && Number.isFinite(value)) list.push({ t, v: value })
+      }
+      replayed.series.set(id, list)
+    }
+    for (const [id, why] of Object.entries(answer?.errors || {})) replayed.errors.set(id, why)
+    const found = [...replayed.series.values()].filter(list => list.length).length
+    window.toast?.(found
+      ? `Traceability · plant records for ${found} reading${found === 1 ? '' : 's'}`
+      : 'Traceability · no plant records in this shift for the linked readings')
+  } catch (error) {
+    if (replayed.key !== key) return
+    replayed.failed = error?.message || 'The shift\'s records could not be read.'
+    window.toast?.(`Traceability · ${replayed.failed}`)
+  } finally {
+    if (replayed.key === key) replayed.loading = false
+  }
+
+  /*
+   * Redrawn from the records: the alarm lane and the events are worked out
+   * from `histVal` when the replay opens, so they are worked out again now
+   * that it answers with the plant's values; then the canvas, at the moment
+   * the timeline is on.
+   */
+  const RP = peek('RP')
+  if (!RP || replayed.key !== key) return
+  try {
+    window.buildReplayIndex?.()
+    window.rpSet?.(RP.T, 'panel')
+  } catch { /* the studio redraws on its own timer as well */ }
+  markChips()
+}
+
+/** Watch for the replay opening, changing shift and closing. */
+function followTheReplay() {
+  const RP = peek('RP')
+  if (!RP || !stored()) {
+    if (replayed.key) {
+      replayed.key = ''
+      replayed.series = new Map()
+      replayed.errors = new Map()
+      replayed.failed = ''
+    }
+    return
+  }
+  // The whole shift, not just the part up to now: a shift still running is
+  // read to its end, and the records not yet written simply are not there.
+  const from = RP.sh?.t0 ?? RP.t0
+  const to = Math.min(RP.sh?.t1 ?? RP.t1, Date.now())
+  const key = `${loopId}|${from}|${to - (to % 60_000)}`
+  if (key !== replayed.key && to > from) readTheShift(key, from, to)
+}
+
+function feedTheReplay() {
+  const original = window.histVal
+  if (typeof original !== 'function' || original.__dlPlant) return
+
+  const replaced = function histValFromThePlant(id, t) {
+    if (!isLinked(id)) return original.call(this, id, t)
+    const list = replayed.series.get(id)
+    return list ? recordAt(list, t) : null
+  }
+  replaced.__dlPlant = true
+  replaced.original = original
+  window.histVal = replaced
+
+  setInterval(followTheReplay, 500)
+}
+
+/**
+ * The replay's shifts are the plant's, from the backend — the same start times
+ * Production uses — rather than the studio's own six-to-two-to-ten. Until the
+ * answer lands, the studio's defaults are the plant's already.
+ */
+function useThePlantsShifts() {
+  api.get('/traceability/shifts')
+    .then(answer => {
+      if (typeof window.setShiftStarts === 'function') window.setShiftStarts(answer?.starts)
+    })
+    .catch(() => {})
+}
+
 export function install({ onDecimals } = {}) {
   if (typeof onDecimals === 'function') onDecimalsChanged = onDecimals
+  useThePlantsShifts()
+  feedTheReplay()
   figuresInTheDataTab()
   sigmaIsNotRequired()
   /*

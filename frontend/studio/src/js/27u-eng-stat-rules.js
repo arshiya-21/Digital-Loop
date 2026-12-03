@@ -1,5 +1,5 @@
 /*! SandMan Digital Loop Studio — 27u-eng-stat-rules.js
- *  v10.4 — statistical conditions for Engineered alerts (27g), next to the fixed limits (below / above / outside):
+ *  v10.4 — statistical conditions for Calculated field alerts (27g), next to the fixed limits (below / above / outside):
  *   · 'sig'   out of control — the value is outside mean ± k·σ of its last N readings (default 3σ, 60 readings)
  *   · 'trend' trend / drift — N readings in a row each higher (or each lower) than the one before (default 6)
  *   · 'roc'   rate of change — moves more than X per minute, measured over the last W seconds (default 60 s)

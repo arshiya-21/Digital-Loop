@@ -1107,11 +1107,9 @@ const mr = await evaluate(`(() => {
 })()`)
 check('the moving range chart is not shown', mr.canvasHidden && mr.titleHidden, mr)
 /*
- * Every chart opens on two hours, whatever the reading records.
- *
- * These twelve records are a day apart — a lab result rather than a batch
- * reading — so two hours holds the newest one and the navigator underneath
- * reaches the rest.
+ * Every chart opens on one day, whatever the reading records — live.mjs
+ * DEFAULT_WINDOW, counted back from the newest record when today has none.
+ * (It opened on two hours before that decision; the four buttons are unchanged.)
  */
 check('the individuals chart is drawn from the plant records',
   chart.points >= 1 && chart.points <= RECORDS.length, chart.points)
@@ -1134,7 +1132,7 @@ const span = await evaluate(`(() => {
   }
 })()`)
 check('on the same four windows as every other chart',
-  span.windows.join(' ') === '2 h 4 h 8 h 1 day' && span.on === '2 h', span)
+  span.windows.join(' ') === '2 h 4 h 8 h 1 day' && span.on === '1 day', span)
 /*
  * No strip under the chart.
  *
@@ -1254,9 +1252,9 @@ check('and an empty window still draws without throwing',
   lonely.emptyPoints === 0 && !lonely.threw, lonely)
 
 /*
- * Sand health scores a line from readings. Until those are linked there is
- * nothing behind it, so on the published screen it would be a confident
- * number computed from dashes.
+ * Sand health is a button of the ORBIX v59 publish bar, given per user by
+ * SandMan › User access (`sand_health`, publish-view.mjs). This launch sends
+ * no button list — every button allowed — so it is there.
  */
 const bar = await evaluate(`(async () => {
   setPresent(true);
@@ -1273,9 +1271,9 @@ const bar = await evaluate(`(async () => {
   };
 })()`)
 
-check('Sand health is not in the published view',
-  bar.sandHealthVisible === false &&
-  !(bar.shown || []).some(t => /Sand health/i.test(t)), bar.shown)
+check('Sand health is in the published view when SandMan allows it',
+  bar.sandHealthVisible === true &&
+  (bar.shown || []).some(t => /Sand health/i.test(t)), bar.shown)
 
 /*
  * Three controls that act on a plant this studio does not act on.
@@ -1294,14 +1292,14 @@ check('System diagnosis, Silence alarm and Fault reset are not offered',
 check('and Fault alarm still is, because it reports rather than acts',
   (bar.shown || []).some(t => /Fault alarm/i.test(t)), bar.shown)
 /*
- * Traceability is still being built. It says so and cannot be pressed —
- * removed, it would read as something broken rather than as something on the
- * way. The label is repainted every second by `pTraceSync`, so this is the
- * one it settles on rather than the one in the markup.
+ * Traceability is a normal button labelled "Traceability", and it is hidden
+ * on the publish bar until "Show" is ticked for it in the Publish view picker.
  */
-check('Traceability says it is under development',
-  /under development/i.test(bar.trace?.text || ''), bar.trace)
-check('and cannot be pressed while it is', bar.trace?.off === true, bar.trace)
+check('Traceability is labelled just "Traceability"',
+  bar.trace?.text === 'Traceability', bar.trace)
+check('and can be pressed', bar.trace?.off === false, bar.trace)
+check('and is hidden on the publish bar by default',
+  !(bar.shown || []).some(t => /Traceability/i.test(t)), bar.shown)
 
 console.log('\nTHE WRITTEN PROCEDURE — from its tables, not from the drawing')
 

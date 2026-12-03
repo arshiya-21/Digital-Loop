@@ -87,6 +87,8 @@ export const loopApi = {
   saveVersion: (id, layout, note) => api.post(`/loops/${id}/versions`, { layout, note }),
   publish: id => api.post(`/loops/${id}/publish`, {}),
   unpublish: id => api.post(`/loops/${id}/unpublish`, {}),
+  /** Administration settings only (teams, emails, tag limits, ticket rules) — see admin.mjs. */
+  saveSettings: (id, settings) => api.post(`/loops/${id}/settings`, { settings }),
 }
 
 /** Who the caller is, and the plant they arrived in. */

@@ -1,7 +1,7 @@
 /*! SandMan Digital Loop Studio — 27n-calc-tags.js
  *  v10.4 — Calculated tags (like Tableau calculated fields / Power BI measures).
  *  A calculated tag is a formula over existing tags of one or several equipment. It becomes a tag of its own: shown on
- *  the drawing (ƒx label), in Parameters monitoring, charts, replay, as an animation driver and in Engineered alerts.
+ *  the drawing (ƒx label), in Parameters monitoring, charts, replay, as an animation driver and in Calculated field alerts.
  *
  *  Formula language (no script is ever run — parsed and evaluated here):
  *    [Equipment].[Tag]      a tag of a selected equipment, e.g. [DISA-1].[Moisture]  (Tag = its short name, description
@@ -1232,7 +1232,7 @@ function ctList() {
       })
       .join('');
   openModal(
-    `<h3>Calculated tags</h3><div class="note">Formulas over existing tags — like calculated fields. Each one is a tag: on the drawing (ƒx), in Parameters monitoring, charts, Engineered alerts and as an animation driver.</div>
+    `<h3>Calculated tags</h3><div class="note">Formulas over existing tags — like calculated fields. Each one is a tag: on the drawing (ƒx), in Parameters monitoring, charts, Calculated field alerts and as an animation driver.</div>
    <div class="tbl-wrap" style="max-height:56vh;overflow:auto;margin-top:10px">${L.length ? `<table class="an-t"><thead><tr><th>Tag</th><th>Applies to</th><th>Now</th><th>Status</th><th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>` : '<p class="note" style="padding:14px">No calculated tags yet.</p>'}</div>
    <div class="mact"><button class="ib" id="ctLClose">Close</button><button class="ib pri" id="ctLNew">+ New calculated tag</button></div>`,
     'wide',

@@ -12,6 +12,7 @@
     "test": "node --env-file-if-exists=.env tests/layout-fit.mjs && node --env-file-if-exists=.env tests/startup-test.mjs && node --env-file-if-exists=.env tests/poll-batching.mjs && node --env-file-if-exists=.env tests/chart-reads.mjs && node --env-file-if-exists=.env tests/api-test.mjs && node --env-file-if-exists=.env tests/machine-card.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@sandman/layout-core": "file:packages/layout-core",
     "cors": "^2.8.5",
     "express": "^5.1.0",

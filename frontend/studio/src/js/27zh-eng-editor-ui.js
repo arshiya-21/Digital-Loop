@@ -1,5 +1,5 @@
 /*! SandMan Digital Loop Studio — 27zh-eng-editor-ui.js
- *  v10.4 — clearer Engineered alert editor. Same fields and the same logic; only arranged as 4 numbered steps:
+ *  v10.4 — clearer Calculated field alert editor. Same fields and the same logic; only arranged as 4 numbered steps:
  *   1 What to watch (equipment, parameters A–D, optional calculation)
  *   2 When to alert (Alert on · conditions · must last)
  *   3 What the operator sees (severity, cause, action)

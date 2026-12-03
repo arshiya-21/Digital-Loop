@@ -4,9 +4,12 @@ import { requireLineScope, requireAdmin } from '../middleware/auth.js'
 import { visibleLayout, linkedTags, externalTags } from '../services/live-tags.js'
 import { cachedValues } from '../services/live-cache.js'
 import { readValues, readChart } from '../services/sandman.js'
-import { latestValues, recentValues, readStatement } from '../services/db-connect.js'
+import { latestValues, recentValues, readStatement, windowValues } from '../services/db-connect.js'
 import { db, now } from '../config/db.js'
 import { badRequest, notFound, unprocessable } from '../utils/errors.js'
+import { config } from '../config/index.js'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
 /**
  * API 6 — LIVE READINGS
@@ -242,6 +245,111 @@ live.get('/values', async ({ user, query, req }) => {
 })
 
 /**
+ * GET /api/v1/live/demo-values
+ *
+ * Live readings for the demo loop, which is shown on a line with nothing
+ * saved and is never stored (see showDemo in sandman/index.mjs).
+ *
+ * The demo is ORBIX's "Final Version 150T 2", whose readings carry their own
+ * queries against the Mueller database (`SELECT … FROM mueller_data.…`). The
+ * browser sends nothing but the request: the queries come from the demo file
+ * on this server's own disk, exactly as shipped, so this is no more a query
+ * console than /live/values is.
+ *
+ * They are run against this plant's own registered connection to the database
+ * they name — chosen here, by the session's foundry — through the same
+ * `readRegistered` the stored loops use. No connection to that database, and
+ * the answer says so instead of inventing numbers.
+ *
+ * Every role: an operator looking at the demo sees what the plant is doing.
+ * Answers are shared for a few seconds per plant, so a wall of screens on
+ * the demo is one read of the database, not one each.
+ */
+const DEMO_FILE = resolve(config.paths.studio, 'sandman', 'demo-loop.json')
+/*
+ * Shared for 30 s, and one read at a time per plant. Through the RDS tunnel a
+ * full read of the demo's 152 queries takes ~25 s; without this every screen
+ * polling meanwhile would start another read of its own.
+ */
+const DEMO_SHARE_MS = 30_000
+let demoLayout = null
+const demoAnswers = new Map()
+const demoReading = new Map()
+
+async function loadDemo() {
+  if (!demoLayout) demoLayout = JSON.parse(await readFile(DEMO_FILE, 'utf8'))
+  return demoLayout
+}
+
+/** The database a demo reading reads: from its query, else its own `db`. */
+const demoDatabase = reading =>
+  /FROM\s+`?(\w+)`?\./i.exec(reading?.link?.sql || '')?.[1] || reading?.link?.db || null
+
+live.get('/demo-values', async ({ user, req }) => {
+  const foundry = String(user.foundry.id)
+  const shared = demoAnswers.get(foundry)
+  if (shared && Date.now() - shared.at < DEMO_SHARE_MS) {
+    req.logNote = 'demo, shared'
+    return shared.answer
+  }
+  // A read already under way for this plant: wait for it rather than start another.
+  if (demoReading.has(foundry)) {
+    req.logNote = 'demo, joined a read in progress'
+    return demoReading.get(foundry)
+  }
+  const reading = readDemo(user, foundry, req)
+  demoReading.set(foundry, reading)
+  try {
+    return await reading
+  } finally {
+    demoReading.delete(foundry)
+  }
+})
+
+async function readDemo(user, foundry, req) {
+  const demo = await loadDemo()
+  const wanted = new Set(Object.values(demo.REG || {}).map(demoDatabase).filter(Boolean))
+  const connections = await db.prepare(
+    'SELECT * FROM db_connection WHERE foundry_id = ? OR foundry_id IS NULL ORDER BY label'
+  ).all(foundry)
+  const target = connections.find(row => wanted.has(row.database_name)) ||
+    (connections.length === 1 ? connections[0] : null)
+
+  if (!target) {
+    req.logNote = 'demo, no database'
+    return {
+      loopId: 'demo', tagCount: 0, values: {}, stale: false,
+      errors: {},
+      connection: null,
+      note: `No database ${[...wanted].join(', ')} is registered for this plant — add it under Data › Data sources.`,
+    }
+  }
+
+  // The demo's links, pointed at this plant's connection. A copy: the file stays as shipped.
+  const layout = { REG: {} }
+  for (const [id, reading] of Object.entries(demo.REG || {})) {
+    layout.REG[id] = reading?.link && String(reading.link.src || '').startsWith('conn_')
+      ? { ...reading, link: { ...reading.link, src: `conn_${target.id}` } }
+      : reading
+  }
+  const external = externalTags(layout)
+  const count = [...external.values()].reduce((total, list) => total + list.length, 0)
+
+  const { result, ms } = await timed(readRegistered(user, external))
+  req.logNote = `demo, ${count} tags | ${target.label} ${ms}ms`
+  const answer = {
+    loopId: 'demo',
+    tagCount: count,
+    values: result.values,
+    errors: result.errors,
+    stale: false,
+    connection: target.label,
+  }
+  demoAnswers.set(foundry, { at: Date.now(), answer })
+  return answer
+}
+
+/**
  * POST /api/v1/live/preview
  *
  * One value from a table and column somebody is **in the middle of choosing**,
@@ -395,6 +503,115 @@ live.post('/preview', async ({ user, body }) => {
 
 /** Only these reach SandMan; anything else the caller adds is dropped. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** `2026-11-17 08:00:00` or `2026-11-17T08:00:00` — the plant's wall clock. */
+const MOMENT = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/
+const MAX_WINDOW_MS = 7 * 24 * 3_600_000
+
+function wallClock(text, name) {
+  const m = MOMENT.exec(String(text || ''))
+  if (!m) throw badRequest('invalid_field', `"${name}" must look like 2026-11-17 08:00:00.`)
+  const [, y, mo, d, h, mi, s] = m.map(Number)
+  const ms = Date.UTC(y, mo - 1, d, h, mi, s)
+  const back = new Date(ms)
+  if (back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) {
+    throw badRequest('invalid_field', `"${name}" is not a moment that exists.`)
+  }
+  // Rebuilt from the numbers, so what reaches a statement is never the caller's text.
+  return { ms, text: `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}` }
+}
+
+/** A point SandMan returned, placed by its own date and time. */
+function sandmanMoment(point) {
+  if (point?.date) return `${point.date}T${point.time || '00:00:00'}`.slice(0, 19)
+  return point?.recordedAt ? String(point.recordedAt).replace(' ', 'T').slice(0, 19) : null
+}
+
+/**
+ * GET /api/v1/live/history?loopId=…&from=2026-11-17 08:00:00&to=2026-11-17 16:30:00
+ *
+ * Every linked reading's records between two moments — what Traceability
+ * replays a past shift from. Each data label reads its own query; labels on
+ * the same table are read together, one statement per table (see
+ * `windowValues`). Readings SandMan answers for are asked of SandMan by day
+ * and trimmed to the window here.
+ *
+ * Like `/values`, the readings are the stored layout's, never the caller's;
+ * the caller names a loop and two moments, nothing else.
+ *
+ * `{ from, to, series: { tagId: [[at, value], …] }, errors: { tagId: why } }`
+ */
+live.get('/history', async ({ user, query, req }) => {
+  const { loop, tags, external } = await scope(user, query.loopId)
+  const from = wallClock(query.from, 'from')
+  const to = wallClock(query.to, 'to')
+  if (to.ms <= from.ms) throw badRequest('invalid_field', '"to" must be after "from".')
+  if (to.ms - from.ms > MAX_WINDOW_MS) throw badRequest('invalid_field', 'A window can be at most seven days.')
+
+  const series = {}
+  const errors = {}
+  const truncated = []
+
+  const registered = (async () => {
+    for (const [connectionId, list] of external) {
+      const row = await connectionFor(user, connectionId)
+      if (!row) {
+        for (const tag of list) errors[tag.id] = 'That database is no longer registered.'
+        continue
+      }
+      try {
+        const answer = await windowValues(row, list, from.text, to.text)
+        Object.assign(series, answer.series)
+        Object.assign(errors, answer.errors)
+        truncated.push(...answer.truncated)
+      } catch (error) {
+        const why = String(error?.message || 'could not be reached').slice(0, 200)
+        for (const tag of list) errors[tag.id] = `${row.label}: ${why}`
+      }
+    }
+  })()
+
+  /*
+   * SandMan's chart answers one reading at a time and by whole days, so its
+   * readings are asked a few at a time and trimmed to the window here.
+   */
+  const fromSandMan = (async () => {
+    const lo = from.text.replace(' ', 'T')
+    const hi = to.text.replace(' ', 'T')
+    const queue = [...tags]
+    const worker = async () => {
+      for (let tag = queue.shift(); tag; tag = queue.shift()) {
+        try {
+          const answer = await readChart({
+            foundry: String(user.foundry.id),
+            line: String(loop.line_id),
+            table: tag.table,
+            column: tag.column,
+            ...(tag.keyColumn ? { keyColumn: tag.keyColumn } : {}),
+            ...(tag.keyValue ? { keyValue: tag.keyValue } : {}),
+            ...(tag.keyOp ? { keyOp: tag.keyOp } : {}),
+            dateFrom: from.text.slice(0, 10),
+            dateTo: to.text.slice(0, 10),
+            points: 2000,
+          })
+          series[tag.id] = (Array.isArray(answer?.series) ? answer.series : [])
+            .map(point => [sandmanMoment(point), point.value])
+            .filter(([at, value]) => at && at >= lo && at < hi && value !== null && value !== undefined)
+            .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        } catch (error) {
+          errors[tag.id] = String(error?.message || 'SandMan could not be reached.').slice(0, 200)
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker))
+  })()
+
+  await Promise.all([registered, fromSandMan])
+
+  const points = Object.values(series).reduce((total, list) => total + list.length, 0)
+  req.logNote = `${Object.keys(series).length} readings, ${points} records`
+  return { loopId: loop.id, from: from.text, to: to.text, series, errors, truncated }
+})
 
 /**
  * GET /api/v1/live/chart?loopId=…&tag=…[&dateFrom&dateTo&points]

@@ -56,7 +56,7 @@ document.addEventListener(
   const prev = rtSend;
   rtSend = function (key, what) {
     /* plant rule: tags and calculated values email only when outside LL / HH (Critical);
-       an engineered alert emails whenever its own condition fires (average over N min, statistics …) */
+       a calculated field alert emails whenever its own condition fires (average over N min, statistics …) */
     const a = ALERTS[key];
     if (what !== 'clear' && !emailWorthy(key, a && a.sev)) return;
     if (what === 'start') {

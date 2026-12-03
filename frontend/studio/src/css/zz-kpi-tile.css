@@ -9,6 +9,12 @@
 .img-pick { border: 1px dashed var(--line, #ccd5df); border-radius: 6px; min-height: 64px; display: grid; place-items: center; padding: 6px; background: repeating-conic-gradient(#f3f5f8 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
 .img-pick img { max-width: 100%; max-height: 90px; display: block; }
 .img-pick span { font-size: 12px; color: var(--muted, #5b6b7b); }
+#cvbox{position:absolute;inset:0;will-change:transform;transform-origin:0 0}
+/* v9.81 — while a pan / zoom is moving, the drawing is not hit-tested on every mouse move */
+#cv.fvmove #vp{pointer-events:none}
+/* v9.81 — the canvas area is self-contained: text changing elsewhere (clock, status bar, header, panels) no longer
+   makes the browser lay the whole plant drawing out again */
+#cwrap{contain:strict}
 /* v9.85 — data label cards: card list + card editor */
 .lc2-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
 .lc2-li{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line,#d6dde6);background:var(--panel,#fff);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--text,#16212b)}

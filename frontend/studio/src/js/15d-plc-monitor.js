@@ -98,6 +98,16 @@ function dmLineLinks() {
       out.scada[sid] = found;
     }
   });
+  // v9.55 — a machine's parts (motor, gearbox, rotor) are read by the same PLC as their machine
+  DOC.blocks.forEach(p => {
+    if (!p.props || !p.props.partOf) return;
+    const m = B(p.props.partOf);
+    if (!m || dmRole(m) !== 'equip' || dmRole(p) !== 'equip') return;
+    const mid = dmId(m),
+      pid = dmId(p);
+    Object.values(out.plc).forEach(set => set.has(mid) && set.add(pid));
+    Object.keys(dmEnsure().plcEq || {}).forEach(k => (dmEnsure().plcEq[k] || []).includes(mid) && out.plc[k] && out.plc[k].add(pid));
+  });
   return out;
 }
 function dmScadaPlcs(sid, L = dmLineLinks()) {
@@ -306,7 +316,7 @@ function openPlcMonitor(scope) {
     <div class="pm-scroll" id="pmScroll"><table class="pm-t"><thead><tr><th>Equipment</th><th>Tag name</th><th>Parameter</th><th class="num">Value</th><th>Unit</th><th>Quality</th><th>Last updated</th></tr></thead><tbody id="pmBody"></tbody></table></div>
   </div>`;
   ov.classList.add('on');
-  if (typeof pmMntMount === 'function') pmMntMount(ov, scope); // v9.52 / v10.4 DEMO — Live data | Maintenance tabs
+  if (typeof pmMntMount === 'function') pmMntMount(ov, scope); // v9.52 — Live data | Maintenance tabs
   $('#pmClose').onclick = closePlcMonitor;
   $('#pmRefresh').onclick = () => SandmanData.refresh();
   $('#pmPlc').onchange = e => {

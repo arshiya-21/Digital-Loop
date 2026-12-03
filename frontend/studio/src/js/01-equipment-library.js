@@ -63,6 +63,10 @@ function effRun(b, depth = 0) {
   const st = bState(b);
   if (b.props.oos || st === 'FAULT' || IDLE[b.id]) return false;
   if (depth > 4) return true;
+  if (b.props.partOf) {
+    const pm = B(b.props.partOf); // v9.55 a machine part runs when its machine runs
+    if (pm && !effRun(pm, depth + 1)) return false;
+  }
   if (['moldLine', 'moldConv', 'coolConv'].includes(b.type)) {
     const up = srcBlocks(b).find(
       u => moldingMachines().includes(u) || ['moldLine', 'moldConv', 'coolConv'].includes(u.type),
@@ -1483,8 +1487,7 @@ const EQ = {
     },
   },
   /* v9.78 — KPI scorecard tile (icon · title · big value · unit · status pill), bound like the Tag Display Card.
-     Source: bound tag(s) — first / sum / average — or a plant figure: active alarms, equipment availability.
-     Drawn by 27b-kpi-tile.js; made from a card reading with "Score card". */
+     Source: bound tag(s) — first / sum / average — or a plant figure: active alarms, equipment availability. */
   kpiTile: {
     cat: 8,
     n: 'KPI Tile',
@@ -1497,8 +1500,33 @@ const EQ = {
     ports: [],
     tags: [],
     props: { title: 'KPI', icon: 'bars', src: 'tag', agg: 'first', unit: '', dp: '' },
-    draw: (w, h) => `<rect class="kpi-bg" x="0" y="0" width="${w}" height="${h}" rx="8"/>`,
+    draw: (w, h) =>
+      `<rect class="kpi-bg" x="0" y="0" width="${w}" height="${h}" rx="8"/>`,
     dyn: (w, h, s, b) => kpiTileSVG(w, h, b),
+  },
+  /* v9.78 — Image / logo (customer logo, plant photo). The picture is stored in the loop as a data URL. */
+  imageBox: {
+    cat: 8,
+    n: 'Image / Logo',
+    pre: 'IMG',
+    w: 160,
+    h: 60,
+    resize: 'wh',
+    widget: 1,
+    noflip: 1,
+    ports: [],
+    tags: [],
+    props: { img: '', fit: 'contain', frame: 'none', alt: 'Customer logo' },
+    draw: (w, h, s, b) => {
+      const p = (b && b.props) || {};
+      if (!p.img)
+        return `<g class="img-ph"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="6" fill="#f4f7fb" stroke="#9aa9bb" stroke-dasharray="5 4"/>` +
+          `<g transform="translate(${w / 2 - 9} ${h / 2 - 17})" fill="none" stroke="#6b7c90" stroke-width="1.6"><rect x="1" y="2" width="16" height="13" rx="2"/><circle cx="6" cy="6.5" r="1.6"/><path d="M2 13.5l4.5-4 3 2.5 3-3 3.5 3.5"/></g>` +
+          `<text x="${w / 2}" y="${h / 2 + 12}" text-anchor="middle" style="font:600 10px var(--sans);fill:#5b6b7b">Add logo / image</text></g>`;
+      const fr = p.frame === 'card' ? `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="6" fill="#fff" stroke="var(--line)"/>` : '';
+      const pad = p.frame === 'card' ? 6 : 0;
+      return fr + `<image href="${esc(p.img)}" x="${pad}" y="${pad}" width="${Math.max(1, w - 2 * pad)}" height="${Math.max(1, h - 2 * pad)}" preserveAspectRatio="${p.fit === 'cover' ? 'xMidYMid slice' : p.fit === 'stretch' ? 'none' : 'xMidYMid meet'}"><title>${esc(p.alt || '')}</title></image>`;
+    },
   },
   areaBox: {
     cat: 8,

@@ -97,8 +97,9 @@ export async function open(designId) {
 
 /** Which line we land on: the one SandMan named, else the first with a design. */
 export function landingDesign() {
-  const named = session.lineId && designOnLine(session.lineId)
-  if (named) return named
+  // SandMan named the line: open that line — its own loop, or "nothing here
+  // yet". Never another line's loop in its place.
+  if (session.lineId) return designOnLine(session.lineId) || null
   for (const line of session.lines) {
     const design = designOnLine(line.id)
     if (design) return design
@@ -145,6 +146,29 @@ export async function publish() {
   current.publishedVersion = result.publishedVersion ?? current.latestVersion
   await reload()
   return result
+}
+
+/**
+ * Store Administration settings over the stored loop (see admin.mjs and the
+ * server's /loops/:id/settings). Queued behind any Save in flight, so the two
+ * never race for the same version number.
+ */
+export function saveSettings(settings) {
+  const next = saving.catch(() => {}).then(async () => {
+    if (!current) throw new Error('No loop is open, so there is nothing to save to.')
+    const result = await loopApi.saveSettings(current.id, settings)
+    if (result.publishedVersion) {
+      current.publishedVersion = result.publishedVersion
+      current.status = 'published'
+    }
+    if (result.latestVersion) {
+      current.latestVersion = result.latestVersion
+      current.version = isAdmin() ? result.latestVersion : (result.publishedVersion ?? current.version)
+    }
+    return result
+  })
+  saving = next
+  return next
 }
 
 export async function unpublish() {

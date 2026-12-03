@@ -370,6 +370,15 @@ const incomplete = await fetch(`${BASE}/session/launch`, {
 check('a launch with no lines is refused', incomplete.status === 400)
 
 const ADMIN = await signIn({ user: 'admin@mpminfosoft', name: 'Plant administrator', role: 'admin', ...PLANT })
+
+/* The seeded demo, as it stands before this suite runs — checked again at the end. */
+const DEMO = await signIn({
+  user: 'admin@mpminfosoft', name: 'Plant administrator', role: 'admin',
+  foundry: 'FND-MUNJAL-KIRU', foundryName: 'Munjal Kiru',
+  lines: [{ id: 'LINE-1', name: 'Line 1' }, { id: 'LINE-2', name: 'Line 2' }],
+})
+const seededBefore = (await call(DEMO, 'GET', '/loops')).body
+  ?.find(loop => loop.name === 'Digital Sand Loop')
 const OP1 = await signIn({ user: 'operator.line1', name: 'Line 1 operator', role: 'viewer', ...PLANT })
 // A genuine outsider: same person, different plant. Membership of the foundry
 // named in the launch is the whole access control.
@@ -983,6 +992,84 @@ const plainLoop = await call(LIVE_ADMIN, 'POST', '/loops',
   { name: 'Unlinked loop', lineId: plainLine, layout: plainLayout })
 const plainId = plainLoop.body?.id
 
+/*
+ * Administration: SandMan › User access › Digital Loop › "Administration".
+ * In a foundry of its own, so publishing here moves nothing the rest of the
+ * suite looks at; everything it creates is deleted at the end of the block.
+ */
+log.push('ADMINISTRATION — the access right and the settings-only save')
+{
+  const ADM_PLANT = { ...LIVE_PLANT, foundry: `FND-ADMIN-${stamp}`, foundryName: `Admin settings plant ${stamp}` }
+  const admLine = ADM_PLANT.lines[0].id
+  const A = await signIn({ user: 'adm.admin', name: 'Adm admin', role: 'admin', ...ADM_PLANT })
+  const OP = await signIn({ user: 'adm.op', name: 'Adm op', role: 'viewer', ...ADM_PLANT, buttons: ['tickets'] })
+  const OLD = await signIn({ user: 'adm.old', name: 'Adm old', role: 'viewer', ...ADM_PLANT })
+  const OPA = await signIn({ user: 'adm.opa', name: 'Adm op+admin', role: 'viewer', ...ADM_PLANT, buttons: ['tickets', 'administration'] })
+
+  const meA = (await call(A, 'GET', '/me')).body
+  const meOp = (await call(OP, 'GET', '/me')).body
+  const meOld = (await call(OLD, 'GET', '/me')).body
+  const meOpa = (await call(OPA, 'GET', '/me')).body
+  check('/me: an administrator always has Administration', meA.administration === true, meA.administration)
+  check('/me: a viewer without it ticked does not', meOp.administration === false, meOp.administration)
+  check('/me: a viewer whose SandMan sent no list does not either', meOld.administration === false, meOld.administration)
+  check('/me: a viewer with "administration" ticked does, and keeps it in buttons',
+    meOpa.administration === true && meOpa.buttons.includes('administration'), meOpa)
+
+  const made = await call(A, 'POST', '/loops', { name: 'Admin settings loop', lineId: admLine, layout: liveLayout })
+  const id = made.body?.id
+  await call(A, 'POST', `/loops/${id}/publish`, {})
+
+  const settings = {
+    limits: { T_MOIST: { hi: 3.5, hh: 4 }, T_NOT_IN_LOOP: { hi: 1 } },
+    route: { rules: [], mute: { 'lim:T_MOIST': 1 }, zoneOff: {}, set: { repeatMin: 45 } },
+    tk: { set: { days: 5 } },
+    // Not a settings key: must be ignored, never merged.
+    DOC: { blocks: [] },
+  }
+  const denied = await call(OP, 'POST', `/loops/${id}/settings`, { settings })
+  check('a viewer without Administration cannot save settings', denied.status === 403, denied.status)
+  const deniedOld = await call(OLD, 'POST', `/loops/${id}/settings`, { settings })
+  check('nor can one whose SandMan sent no list', deniedOld.status === 403, deniedOld.status)
+
+  const saved = await call(OPA, 'POST', `/loops/${id}/settings`, { settings })
+  check('a viewer with Administration saves settings', saved.status === 200, saved.body)
+  check('and they go live: the loop now publishes the new version',
+    saved.body?.publishedVersion === 2 && saved.body?.status === 'published', saved.body)
+
+  const seen = (await call(OPA, 'GET', `/loops/${id}`)).body?.layout
+  check('the limits are in the published loop',
+    seen?.REG?.T_MOIST?.hi === 3.5 && seen?.REG?.T_MOIST?.hh === 4, seen?.REG?.T_MOIST)
+  check('the routing and ticket settings too',
+    seen?.DOC?.route?.mute?.['lim:T_MOIST'] === 1 && seen?.DOC?.tk?.set?.days === 5, seen?.DOC)
+  check('a reading the drawing does not have is not added', !('T_NOT_IN_LOOP' in (seen?.REG || {})))
+  check('and the drawing itself is the stored one, not anything the caller sent',
+    seen?.DOC?.blocks?.length === liveLayout.DOC.blocks.length && seen?.DOC?.name === liveLayout.DOC.name, seen?.DOC?.blocks?.length)
+
+  const badLimit = await call(OPA, 'POST', `/loops/${id}/settings`, { settings: { limits: { T_MOIST: { hi: 'high' } } } })
+  check('a limit that is not a number is refused', badLimit.status === 400, badLimit.status)
+  const nothing = await call(OPA, 'POST', `/loops/${id}/settings`, { settings: { DOC: {} } })
+  check('a body with no settings in it is refused', nothing.status === 400, nothing.status)
+  const noDesign = await call(OPA, 'POST', `/loops/${id}/versions`, { layout: liveLayout })
+  check('Administration is not design: the viewer still cannot save the drawing', noDesign.status === 403, noDesign.status)
+
+  // An administrator's draft ahead of what is published keeps being the newest, and gets the settings too.
+  const draft = structuredClone(seen)
+  draft.DOC.name = 'Draft ahead'
+  await call(A, 'POST', `/loops/${id}/versions`, { layout: draft })   // v3, not published
+  const again = await call(OPA, 'POST', `/loops/${id}/settings`, { settings: { limits: { T_MOIST: { lo: 1.25 } } } })
+  check('with a draft ahead, the published version and the draft each get a new version',
+    again.body?.publishedVersion === 4 && again.body?.latestVersion === 5, again.body)
+  const v4 = (await call(A, 'GET', `/loops/${id}/versions/4`)).body?.layout
+  const v5 = (await call(A, 'GET', `/loops/${id}/versions/5`)).body?.layout
+  check('the published one has the change and not the draft',
+    v4?.REG?.T_MOIST?.lo === 1.25 && v4?.DOC?.name === liveLayout.DOC.name, v4?.DOC?.name)
+  check('the draft keeps its own work and gets the change',
+    v5?.REG?.T_MOIST?.lo === 1.25 && v5?.DOC?.name === 'Draft ahead' && v5?.REG?.T_MOIST?.hi === 3.5, v5?.DOC?.name)
+
+  await call(A, 'DELETE', `/loops/${id}`)
+}
+
 const before = sandmanCalls.values
 const values = await call(LIVE_ADMIN, 'GET', `/live/values?loopId=${liveId}`)
 check('live values come back for the readings linked to the foundry database',
@@ -1574,15 +1661,11 @@ check('the suite removes every design it created',
  * The seeded demo belongs to another plant, so it takes another launch to look
  * at — which is itself the point: this suite could not have touched it.
  */
-const DEMO = await signIn({
-  user: 'admin@mpminfosoft', name: 'Plant administrator', role: 'admin',
-  foundry: 'FND-MUNJAL-KIRU', foundryName: 'Munjal Kiru',
-  lines: [{ id: 'LINE-1', name: 'Line 1' }, { id: 'LINE-2', name: 'Line 2' }],
-})
 const seeded = (await call(DEMO, 'GET', '/loops')).body
   ?.find(loop => loop.name === 'Digital Sand Loop')
 check('the seeded demo loop is untouched',
-  !!seeded && seeded.latestVersion === 1, seeded)
+  !!seeded && !!seededBefore && seeded.latestVersion === seededBefore.latestVersion &&
+  seeded.status === seededBefore.status, { before: seededBefore, after: seeded })
 
 // ------------------------------------------------------------------ report ---
 console.log(log.join('\n'))

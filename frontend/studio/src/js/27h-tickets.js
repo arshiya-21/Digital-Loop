@@ -1,8 +1,8 @@
 /*! SandMan Process Flowsheet — 27h-tickets.js
  *  v9.83 Item 7 — ticket system for repeated alerts.
- *  Every alert (engineered alerts and single-tag limit alarms of warning or worse) records the days it fired. When the
+ *  Every alert (calculated field alerts and single-tag limit alarms of warning or worse) records the days it fired. When the
  *  same alert (same equipment and condition) fires on N days in a row, a ticket is created and sent to its owner.
- *  N is set per equipment (plant default otherwise) and can be changed for each engineered alert.
+ *  N is set per equipment (plant default otherwise) and can be changed for each calculated field alert.
  *  One ticket per problem: while it is open, new triggers are added to it. Only a closing note (cause found and action
  *  taken) closes it. Reminder before the due date; overdue → next level (shift in-charge, then production head).
  *  After closing the alert is watched: if it fires again within the watch period, the ticket reopens.
@@ -213,7 +213,7 @@ function tkSettingsHTML() {
   <div class="em-row"><label>Owner when the alert has none</label>${tsel('owner')}<label>Overdue → first</label>${tsel('esc1')}<label>then (a day later)</label>${tsel('esc2')}</div>
   <div class="em-sh">Days in a row for each equipment <span class="note">blank = plant default (${S.days})</span></div>
   <div class="tk-eq">${eqs.map(b => `<label><span>${esc(b.name)}</span><input type="number" min="1" data-tkeq="${b.id}" value="${T.eqDays[b.id] || ''}" placeholder="${S.days}"></label>`).join('')}</div>
-  <div class="note" style="margin-top:8px">For an engineered alert, its own number of days and owner can be set in the alert's editor.</div>
+  <div class="note" style="margin-top:8px">For a calculated field alert, its own number of days and owner can be set in the alert's editor.</div>
   <div class="mact"><button class="ib pri" id="tkSetClose">Done</button></div>`;
 }
 /* bind: wrap the Alert monitoring binder so the Tickets tab gets its handlers */

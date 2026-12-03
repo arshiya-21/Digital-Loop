@@ -18,7 +18,7 @@ const AON = [
 ];
 /* one basis per parameter: t.aon = { mode: 'lim' | 'spc' | 'drift' | 'fc' | 'stuck' | 'off' } (older ticks → first ticked) */
 function aonMode(t) {
-  return 'lim'; // v10.4 final: tags alert on their limits only; statistics belong to engineered alerts
+  return 'lim'; // v10.4 final: tags alert on their limits only; statistics belong to calculated field alerts
   const a = (t && t.aon) || {};
   if (a.mode) return a.mode;
   const old = ['spc', 'drift', 'fc', 'stuck'].find(k => a[k]);

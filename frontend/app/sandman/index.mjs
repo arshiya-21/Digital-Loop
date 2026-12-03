@@ -3,6 +3,7 @@ import * as designs from './designs.mjs'
 import * as studio from './studio.mjs'
 import * as live from './live.mjs'
 import * as databases from './databases.mjs'
+import { sourceIdFor } from './databases.mjs'
 import * as properties from './properties.mjs'
 import * as equipment from './equipment.mjs'
 import * as naming from './naming.mjs'
@@ -13,9 +14,16 @@ import * as processChecks from './process-checks.mjs'
 import * as sops from './sops.mjs'
 import * as maintenance from './maintenance.mjs'
 import * as alertRecords from './alert-records.mjs'
+import * as alarmHistory from './alarm-history.mjs'
 import { installPublishView } from './publish-view.mjs'
 import { installAlertMail } from './alert-mail.mjs'
-import { ApiError } from './api.mjs'
+import * as admin from './admin.mjs'
+import { installPublishBar } from './publish-bar.mjs'
+import { installShell } from './orbix-shell.mjs'
+import { installPublishFill } from './publish-fill.mjs'
+import * as kpi from './kpi.mjs'
+import { installStudioFixes } from './studio-fixes.mjs'
+import { ApiError, connectionApi } from './api.mjs'
 
 /**
  * The Digital Loop build of the studio (v6.8).
@@ -55,6 +63,8 @@ const $ = selector => document.querySelector(selector)
 function lock(reason) {
   const screen = $('#dlLocked')
   if (!screen) return
+  // Not loading any more: the ORBIX mark stops turning and the reason is the message.
+  screen.classList.add('dl-failed')
   $('#dlLockedReason').textContent = reason
 }
 
@@ -105,9 +115,8 @@ function buildLineStrip() {
       Back
     </a>`
 
-  const chip = document.getElementById('custChip')
-  // The chip names the customer, which is our foundry — said once, by us.
-  if (chip) chip.hidden = true
+  // The studio's customer chip stays, as in ORBIX v59's design header: the
+  // line strip it used to duplicate now lives in the ORBIX header instead.
 
   placeStrip(strip)
   followPublishView(strip)
@@ -120,7 +129,7 @@ function buildLineStrip() {
   const back = $('#dlBack')
   back.href = session.sandmanUrl || '/'
   if (embedded()) back.target = '_top'
-  $('#dlLine').addEventListener('change', event => openLine(event.target.value))
+  $('#dlLine').addEventListener('change', event => opening(() => openLine(event.target.value)))
   $('#dlPublish').addEventListener('click', togglePublish)
 }
 
@@ -140,14 +149,31 @@ function placeStrip(strip) {
   const inPublish = document.body.classList.contains('present')
   // The bar only exists in that view, and the preview note lives in it.
   if (inPublish) sayWhetherThePlantSeesThis()
+
+  /*
+   * With the ORBIX header (orbix-shell.mjs) the strip lives in that header, in
+   * every view: the lines of the cockpit, the publish pill and the way back to
+   * SandMan, beside the user. The publish bar keeps ORBIX's own structure; in
+   * the publish view the header is one press away ("Show header" in the bar).
+   */
+  const headerSlot = document.getElementById('oxLineSlot')
+  if (headerSlot) {
+    strip.classList.remove('dl-in-publish')
+    if (strip.parentElement !== headerSlot) headerSlot.append(strip)
+    return
+  }
+
+  // Without it (the shell failed to build): the bar's right island, as before.
+  const island = document.querySelector('#pbar .ox-right')
   const home = inPublish
-    ? document.getElementById('pbar')
+    ? island || document.getElementById('pbar')
     : document.getElementById('custChip')?.parentElement ||
       document.querySelector('header.hdr .r')
   if (!home || strip.parentElement === home) return
 
   strip.classList.toggle('dl-in-publish', inPublish)
-  if (inPublish) home.append(strip)
+  if (inPublish && island) island.insertBefore(strip, island.querySelector('#oxFs'))
+  else if (inPublish) home.append(strip)
   else home.prepend(strip)
 }
 
@@ -359,7 +385,7 @@ function showPublished() {
  * Shown only in the publish view, by CSS. In Design the canvas is where the
  * work happens and a card sitting on it would be in the way.
  */
-function emptyNotice({ heading, body, action }) {
+function emptyNotice({ heading, body, action, actions = action ? [action] : [] }) {
   document.getElementById('dlEmpty')?.remove()
 
   const card = document.createElement('div')
@@ -373,12 +399,12 @@ function emptyNotice({ heading, body, action }) {
   card.querySelector('h2').textContent = heading
   card.querySelector('p').textContent = body
 
-  if (action) {
+  for (const item of actions) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'dl-empty-go'
-    button.textContent = action.label
-    button.addEventListener('click', action.run)
+    button.textContent = item.label
+    button.addEventListener('click', item.run)
     card.querySelector('.dl-empty-card').append(button)
   }
 
@@ -406,6 +432,9 @@ function emptyNotice({ heading, body, action }) {
 const clearEmptyNotice = () => {
   document.getElementById('dlEmpty')?.remove()
   document.body.classList.remove('dl-no-loop')
+  // A real loop replaces the demo, banner and all.
+  document.getElementById('dlDemo')?.remove()
+  document.body.classList.remove('dl-demo')
 }
 
 /** The administrator's way out of an empty line: leave publish, start drawing. */
@@ -427,7 +456,11 @@ function explainEmpty({ lineName, oldFormat, designName }) {
           'version of the same design, and the old ones stay in its history.'
         : `Nothing has been drawn for ${lineName}. Switch to Design, build the ` +
           'loop, then Save and Publish it.',
-      action: { label: 'Go to Design', run: startDesigning },
+      actions: [
+        { label: 'Go to Design', run: startDesigning },
+        // ORBIX's demo, on screen only, with "Save as <line>'s loop" on its banner.
+        { label: 'Start from the demo', run: () => showDemo({ lineName, designName, oldFormat }) },
+      ],
     })
     return
   }
@@ -442,7 +475,30 @@ function explainEmpty({ lineName, oldFormat, designName }) {
   })
 }
 
+/**
+ * ORBIX's "Opening Live Cockpit…" over the plant while another line or loop
+ * is read and drawn, so the old one is not taken for the new one meanwhile.
+ */
+async function opening(work) {
+  let cover = $('#oxLoad')
+  if (!cover) {
+    cover = document.createElement('div')
+    cover.id = 'oxLoad'
+    cover.className = 'done'
+    cover.innerHTML = '<div><img src="sandman/orbix/ox-mark.png" alt=""><span>Opening Live Cockpit…</span></div>'
+    document.body.append(cover)
+  }
+  cover.classList.remove('done')
+  try {
+    return await work()
+  } finally {
+    cover.classList.add('done')
+  }
+}
+
 async function openLine(lineId) {
+  // Administration belongs to the loop that is open; save it before leaving.
+  await admin.beforeLoopChange()
   standingLine = lineId ? String(lineId) : null
 
   const design = designs.designOnLine(lineId)
@@ -451,6 +507,7 @@ async function openLine(lineId) {
     // screen would be claiming this line has a design when it has not.
     designs.close()
     alertRecords.stop()
+    alarmHistory.stop()
     const lineName = designs.lineNameFor(lineId) || 'this line'
     // Nothing is open, so nothing is linked to the plant.
     live.stop()
@@ -458,8 +515,14 @@ async function openLine(lineId) {
     showPublished()
     refreshLineStrip()
     // Nothing was opened, so there is nothing a save could overwrite.
-    studio.write(studio.blank(`${lineName} loop`))
     openedWith = 0
+    /*
+     * Nothing saved for this line: say so. The demo is not put up on its own
+     * any more — it is the same drawing a line's real loop is usually started
+     * from, and showing it on every empty line made every line look like the
+     * one that has a loop. An administrator can still start from it.
+     */
+    studio.write(studio.blank(`${lineName} loop`))
     explainEmpty({ lineName })
     studio.fitWholeLoop()
     return
@@ -467,7 +530,110 @@ async function openLine(lineId) {
   await openDesign(design.id)
 }
 
+/* ----------------------------------------------------------- the demo loop ---
+ *
+ * A line with nothing to show gets the demo loop, on screen only.
+ *
+ * The demo is ORBIX v59's own (Final Version 150T 2: 255 items, sand muller,
+ * moulding, pouring, shakeout, KPI tiles), kept as a static file beside this
+ * module — `demo-loop.json`. It is drawn and simulated exactly like a real
+ * loop, and it is never stored: nothing here calls the API. An administrator
+ * who wants it as the line's loop presses Save, which is the ordinary Save —
+ * it asks for a name and creates the loop, or stores the next version of an
+ * old-format one. Until then the database holds what it held before.
+ */
+let demoCache = null
+async function loadDemo() {
+  if (!demoCache) {
+    const response = await fetch('sandman/demo-loop.json', { credentials: 'same-origin' })
+    if (!response.ok) throw new Error(`demo loop: ${response.status}`)
+    demoCache = await response.json()
+  }
+  // A fresh copy every time: the studio edits the document it is given.
+  return structuredClone(demoCache)
+}
+
+/**
+ * The demo's readings, pointed at this plant's own database.
+ *
+ * ORBIX's demo links 152 readings to its Mueller connection by id, each with
+ * the query that reads it (`SELECT … FROM mueller_data.pouring_data …`). That
+ * id means nothing here; this plant's connection to the same database has its
+ * own. So every link is moved to the plant's connection — the one whose
+ * database is `mueller_data`, or the only one there is — and the queries stay
+ * exactly as ORBIX wrote them.
+ *
+ * The links matter for Save: a saved demo reads the plant through them like
+ * any loop. Until then the server reads the demo's readings itself, from the
+ * demo file on its own disk (GET /live/demo-values) — never from the browser.
+ */
+async function connectDemo(layout) {
+  let connections = []
+  try {
+    connections = await connectionApi.list()
+  } catch {
+    return
+  }
+  const wanted = new Set(Object.values(layout.REG)
+    .map(tag => /FROM\s+`?(\w+)`?\./i.exec(tag?.link?.sql || '')?.[1] || tag?.link?.db)
+    .filter(Boolean))
+  const target = connections.find(c => wanted.has(c.database)) ||
+    (connections.length === 1 ? connections[0] : null)
+  if (!target) return
+  const source = sourceIdFor(target)
+  for (const tag of Object.values(layout.REG)) {
+    if (tag?.link && typeof tag.link.src === 'string' && tag.link.src.startsWith('conn_')) {
+      tag.link.src = source
+    }
+  }
+  demoConnection = target
+}
+/** The connection the demo's readings were pointed at, for the banner. */
+let demoConnection = null
+
+async function showDemo({ lineName, oldFormat = false, designName = '' }) {
+  let layout
+  try {
+    layout = await loadDemo()
+  } catch (error) {
+    console.error('The demo loop could not be loaded:', error)
+    return false
+  }
+  clearEmptyNotice()
+  if (isAdmin()) await connectDemo(layout)
+  studio.write({ DOC: layout.DOC, REG: layout.REG })
+  document.body.classList.add('dl-demo')
+  // Its readings, live from this plant's database — read by the server from the
+  // demo file itself (GET /live/demo-values); nothing is stored.
+  live.start(live.DEMO_LOOP)
+
+  const banner = document.createElement('div')
+  banner.id = 'dlDemo'
+  banner.className = 'dl-demo-note'
+  banner.innerHTML = '<b>Demo loop</b><span></span>'
+  banner.querySelector('span').textContent = oldFormat
+    ? `“${designName}” was drawn in the previous studio — showing the demo instead. Not saved.`
+    : `Nothing is published for ${lineName} yet — this is the demo, not saved.`
+  if (isAdmin() && demoConnection) {
+    const linked = Object.values(layout.REG).filter(t => t?.link?.src === sourceIdFor(demoConnection)).length
+    banner.querySelector('span').textContent +=
+      ` ${linked} readings read live from ${demoConnection.label || demoConnection.database}.`
+  }
+  if (isAdmin()) {
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.textContent = `Save as ${lineName}'s loop`
+    save.title = 'Stores this drawing in the database for this line (it is not published until you press Publish)'
+    save.addEventListener('click', () => saveToServer())
+    banner.append(save)
+  }
+  document.getElementById('dlDemo')?.remove()
+  ;(document.getElementById('cwrap') || document.body).append(banner)
+  return true
+}
+
 async function openDesign(designId) {
+  await admin.beforeLoopChange()
   const layout = await designs.open(designId)
   standingLine = designs.current.lineId
   // Whatever was on the canvas is gone; the next Save is about this loop.
@@ -495,16 +661,14 @@ async function openDesign(designId) {
      */
     // Drawn in the previous studio: nothing on the canvas, nothing to read.
     live.stop()
+    alarmHistory.stop()
     showPublished()
     applyRole()
     refreshLineStrip()
-    studio.write(studio.blank(design.name || `${design.lineName} loop`))
     openedWith = 0
-    explainEmpty({
-      lineName: design.lineName || designs.lineNameFor(design.lineId),
-      designName: design.name,
-      oldFormat: true,
-    })
+    const lineName = design.lineName || designs.lineNameFor(design.lineId)
+    studio.write(studio.blank(design.name || `${design.lineName} loop`))
+    explainEmpty({ lineName, designName: design.name, oldFormat: true })
     studio.fitWholeLoop()
     return
   }
@@ -560,6 +724,9 @@ async function openDesign(designId) {
    * their own tables — see alert-records.mjs. Not awaited, like maintenance.
    */
   alertRecords.adopt(designs.current.id)
+
+  // Fault alarms into the database, one row per episode — see alarm-history.mjs.
+  alarmHistory.start(designs.current.id)
 }
 
 /* ------------------------------------------------------------- saving ------ */
@@ -744,6 +911,8 @@ async function saveToServer() {
   }
   const version = await designs.save(document_)
   saveChip('saved', version)
+  // Saved, so it is this line's loop now and no longer "the demo".
+  clearEmptyNotice()
   // What is on the canvas now is the thing to compare against next time.
   openedWith = studio.size(document_)
   startedFresh = false
@@ -929,6 +1098,8 @@ function applyRole() {
 /* ----------------------------------------------------------------- boot ---- */
 
 async function boot() {
+  // The page has arrived (black loader); now the plant is being opened (white "Opening Live Cockpit…").
+  document.getElementById('dlLocked')?.classList.add('dl-stage2')
   const result = await enter()
   if (!result.ok) {
     lock(result.reason)
@@ -962,11 +1133,45 @@ async function boot() {
     }
 
     studio.defaultToLightTheme()
+    // Fixes to the engine made from outside it (memory held by Parameters monitoring) — studio-fixes.mjs.
+    installStudioFixes()
     // "Build your sand loop" belongs on the page it is talking about, not in
     // the middle of the window while the page is scrolled somewhere else.
     studio.centreEmptyCardOnTheCanvas()
     applyRole()
     buildLineStrip()
+
+    /*
+     * Administration (ORBIX v59): one page for teams, alert emails, tag
+     * alerts and tickets, opened from the line strip. Shown to administrators
+     * and to viewers with "Administration" in SandMan user access — see
+     * admin.mjs. Its saves carry only the settings, never the drawing.
+     */
+    admin.install({
+      onSaved: () => designs.reload().catch(() => {}).then(refreshLineStrip),
+    })
+
+    // The publish view's bottom bar in the ORBIX style — see publish-bar.mjs.
+    installPublishBar()
+
+    // The ORBIX v59 header (logo, Live Cockpit · Administration, plant, LIVE
+    // clock, way back) above the studio — see orbix-shell.mjs.
+    installShell()
+
+    // The publish view fills the screen edge to edge — see publish-fill.mjs.
+    installPublishFill()
+
+    /*
+     * Equipment KPIs (ORBIX kpi.js): the KPIs tab in the equipment panel, the
+     * KPI library, Equipment KPI alerts and Component spec limits — kept in
+     * the database through /kpi-docs. See kpi.mjs. Its pages go beside the
+     * Administration page's home, so that page is built (hidden) first.
+     */
+    admin.ensurePage()
+    kpi.install({
+      back: () => (admin.isOpen() ? admin.showHome() : admin.open()),
+      cockpit: () => admin.close(),
+    })
 
     /*
      * Before any loop opens.

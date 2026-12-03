@@ -48,6 +48,16 @@ const docCfg = () => {
 const overrideOf = id => docCfg()?.buttons?.[id] || {}
 
 /**
+ * Buttons that start hidden on a loop until somebody ticks "Show" for them.
+ * Traceability is optional per line, so it is off unless switched on.
+ */
+const DEFAULT_HIDDEN = new Set(['pTrace'])
+
+/** Whether a button is hidden: its own override, else the default. */
+const isHidden = (id, got = overrideOf(id)) =>
+  typeof got.hide === 'boolean' ? got.hide : DEFAULT_HIDDEN.has(id)
+
+/**
  * Set, change or clear one button's overrides.
  *
  * Both are nullable so the dialog can clear each on its own, and the entry
@@ -61,7 +71,10 @@ function setOverride(id, { hide, alias }) {
   const next = { ...current }
 
   if (hide === true) next.hide = true
-  else if (hide === false) delete next.hide
+  else if (hide === false) {
+    if (DEFAULT_HIDDEN.has(id)) next.hide = false
+    else delete next.hide
+  }
 
   const text = alias == null ? current.alias : String(alias).trim()
   if (text) next.alias = text
@@ -80,7 +93,7 @@ function setOverride(id, { hide, alias }) {
  * the DOM at the time the picker opens are shown; this is a map from id to
  * the label it carries on screen.
  */
-const PBAR_SELECTOR = '#pbar > button[id]'
+const PBAR_SELECTOR = '#pbar button[id]'
 
 /**
  * Read the publish bar as it stands — only the buttons an operator sees.
@@ -127,7 +140,7 @@ function discoverButtons() {
   const out = []
   for (const { button, visible } of measured) {
     if (seen.has(button.id)) continue
-    const hiddenByUs = !!over[button.id]?.hide
+    const hiddenByUs = isHidden(button.id, over[button.id] || {})
     if (!visible && !hiddenByUs) continue
     seen.add(button.id)
     out.push({
@@ -178,10 +191,11 @@ export function paintPublishView() {
 
   const over = docCfg()?.buttons || {}
   const rules = []
-  for (const [id, got] of Object.entries(over)) {
-    if (!got.hide || UNHIDEABLE.has(id)) continue
+  const ids = new Set([...Object.keys(over), ...DEFAULT_HIDDEN])
+  for (const id of ids) {
+    if (!isHidden(id, over[id] || {}) || UNHIDEABLE.has(id)) continue
     const safe = cssId(id)
-    rules.push(`#pbar > #${safe} { display: none !important; }`)
+    rules.push(`#pbar #${safe} { display: none !important; }`)
   }
   sheet.textContent = rules.join('\n')
 }
@@ -213,7 +227,8 @@ export function paintAliases() {
  * and the whole label becomes the alias.
  */
 function paintOne(button, alias) {
-  const label = button.querySelector('.rl, .p10t')
+  // `.ox-l` is the label publish-bar.mjs wraps the text in (ORBIX bar).
+  const label = button.querySelector('.rl, .p10t, .ox-l')
   if (label) {
     if (label.textContent !== ' ' + alias && label.textContent !== alias) {
       label.textContent = label.textContent.startsWith(' ') ? ' ' + alias : alias
@@ -253,7 +268,7 @@ function openPicker() {
     const locked = UNHIDEABLE.has(button.id)
     const showCell = locked
       ? '<td><span class="dlpv-locked" title="This button is the way out of the publish view and may not be hidden.">Always on</span></td>'
-      : `<td><label class="dlpv-chk"><input type="checkbox" data-k="show" ${over.hide ? '' : 'checked'}>Show</label></td>`
+      : `<td><label class="dlpv-chk"><input type="checkbox" data-k="show" ${isHidden(button.id, over) ? '' : 'checked'}>Show</label></td>`
     return `<tr data-i="${esc(button.id)}">
       ${showCell}
       <td>${esc(button.label)}</td>
@@ -280,7 +295,7 @@ function openPicker() {
       </div>
     </div>`, 'lg')
 
-  const working = new Map(buttons.map(b => [b.id, { ...overrideOf(b.id) }]))
+  const working = new Map(buttons.map(b => [b.id, { ...overrideOf(b.id), hide: isHidden(b.id) }]))
 
   const refreshCount = () => {
     const total = buttons.length
@@ -315,13 +330,13 @@ function openPicker() {
   document.getElementById('dlpvClear').onclick = () => {
     if (!window.confirm?.('Clear every hide and alias on this loop\'s publish bar?')) return
     for (const [id, got] of working) {
-      got.hide = false
+      got.hide = DEFAULT_HIDDEN.has(id)
       got.alias = ''
       working.set(id, got)
     }
     for (const tr of document.querySelectorAll('#dlpvRows tr[data-i]')) {
       const chk = tr.querySelector('[data-k="show"]')
-      if (chk) chk.checked = true
+      if (chk) chk.checked = !DEFAULT_HIDDEN.has(tr.dataset.i)
       tr.querySelector('[data-k="alias"]').value = ''
     }
     refreshCount()
@@ -419,7 +434,14 @@ const ACCESS_IDS = {
   qr_cards: ['pQR'],
   parameters_monitoring: ['pLoop'],
   tickets: ['pTk'],
+  // ORBIX v59's engine adds these to the bar.
+  sand_health: ['pSHI'],
+  reports: ['pRpt'],
+  plc_log: ['pPlcLog'],
 }
+
+/** Always there whatever the list says: the way out (hidden from viewers by sandman.css anyway). */
+const ALWAYS = ['pExit', 'pExit2', 'oxFs', 'oxHd']
 const ACCESS_STYLE_ID = 'dlPublishAccessRules'
 
 /** Hide the buttons this user has no access to. Null list (older SandMan) = all allowed. */
@@ -440,6 +462,19 @@ export function paintAccess() {
     if (allowed.includes(right)) continue
     for (const id of ids) rules.push(`#${cssId(id)} { display: none !important; }`)
   }
+  /*
+   * And any bar button the list does not name at all.
+   *
+   * A newer studio brings buttons this file has never heard of — ORBIX v59
+   * added Sand health and Reports, and an operator limited to four buttons
+   * saw six. With a list from SandMan, what is not on it is not shown.
+   */
+  const named = [...ALWAYS, ...Object.entries(ACCESS_IDS)
+    .filter(([right]) => allowed.includes(right)).flatMap(([, ids]) => ids)]
+  // The bar's own buttons, wherever publish-bar.mjs has put them — not the strip's.
+  const not = named.map(id => `:not(#${cssId(id)})`).join('')
+  rules.push(['#pbar > button', '#pbar .ox-isl > button', '#pbar .ox-seg > button']
+    .map(where => where + not).join(',\n') + ' { display: none !important; }')
   sheet.textContent = rules.join('\n')
 }
 

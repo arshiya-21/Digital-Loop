@@ -282,6 +282,8 @@ loops.patch('/:loopId', async ({ user, params, body }) => {
 loops.delete('/:loopId', async ({ user, params }) => {
   const loop = await loopToDesign(user, params.loopId)
   await db.prepare('DELETE FROM design WHERE id = ?').run(loop.id)
+  // Its Equipment KPIs (kpi_doc has no foreign key: one table serves loops and the foundry).
+  await db.prepare('DELETE FROM kpi_doc WHERE scope = ?').run(`loop:${loop.id}`)
   await audit(user.id, 'loop.delete', 'design', loop.id, { name: loop.name })
   return noContent()
 })

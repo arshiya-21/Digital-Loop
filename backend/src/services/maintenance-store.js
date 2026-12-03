@@ -115,6 +115,13 @@ export async function readMaintenance(designId, runner = db) {
     meters: parse(setting?.meters, {}),
     cfg: { ...DEFAULT_CFG, ...parse(setting?.cfg, {}) },
     seq: setting?.wo_seq || 0,
+    /*
+     * Whether this loop's maintenance has ever been stored. The settings row
+     * is written with the first save and stays when every plan is deleted —
+     * so an empty record here means "cleared", not "never uploaded", and the
+     * studio must not fill it again from whatever it has in memory.
+     */
+    stored: !!setting,
   }
 }
 

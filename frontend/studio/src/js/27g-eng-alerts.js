@@ -1,5 +1,5 @@
 /*! SandMan Process Flowsheet — 27g-eng-alerts.js
- *  v9.83 Item 6 — engineered alerts and alert monitoring.
+ *  v9.83 Item 6 — calculated field alerts and alert monitoring.
  *  A rule checks several readings together: variables A–D (tags), an optional calculation (e.g. ΔT = A − B), conditions
  *  joined with AND / OR, only while the equipment runs, for a set duration, with severity, likely cause and action.
  *  One alert, a different message for each team (screen / email / phone). Each team acknowledges from its own message;
@@ -160,7 +160,7 @@ function engTick() {
           });
           E.log.unshift(inst);
           E.log.length = Math.min(E.log.length, 500);
-          logEv(`Engineered alert: ${r.name}`, r.sev);
+          logEv(`Calculated field alert: ${r.name}`, r.sev);
           dirty = true;
         }
         inst.vals = Object.fromEntries(['A', 'B', 'C', 'D', 'X'].map(k => [k, ev.V[k]]));
@@ -205,7 +205,7 @@ const emDur = ms => {
 const emTime = t => (t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
 function openAlertMonitor(tab) {
   if (tab) EM.tab = tab;
-  openModal(`<div class="em-h"><h3 style="margin:0">Alert monitoring</h3><div class="seg" id="emTabs">${[['live', 'Live'], ['hist', 'History'], ['rules', 'Engineered alerts'], ['teams', 'Teams'], ...(typeof tkTab === 'function' ? [['tickets', 'Tickets']] : [])].map(([k, l]) => `<button data-emt="${k}" class="${EM.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div><div id="emBody"></div><div class="mact"><button class="ib pri" id="emClose">Close</button></div>`, 'xxl');
+  openModal(`<div class="em-h"><h3 style="margin:0">Alert monitoring</h3><div class="seg" id="emTabs">${[['live', 'Live'], ['hist', 'History'], ['rules', 'Calculated field alerts'], ['teams', 'Teams'], ...(typeof tkTab === 'function' ? [['tickets', 'Tickets']] : [])].map(([k, l]) => `<button data-emt="${k}" class="${EM.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div><div id="emBody"></div><div class="mact"><button class="ib pri" id="emClose">Close</button></div>`, 'xxl');
   $('#emClose').onclick = closeModal;
   $$('#emTabs button').forEach(b => (b.onclick = () => ((EM.tab = b.dataset.emt), (EM.edit = null), $$('#emTabs button').forEach(x => x.classList.toggle('on', x === b)), emRender())));
   emRender();
@@ -243,7 +243,7 @@ function emLive(E) {
     rules = Object.fromEntries(E.rules.map(r => [r.id, r]));
   const on = E.rules.filter(r => r.on).length;
   let h = emSummary(E, E.log.filter(i => i.start > Date.now() - EM.f.days * 86400000));
-  if (!on) h += `<div class="em-empty">No engineered alert is switched on. Open <b>Engineered alerts</b> to check the examples and switch them on, or add your own.</div>`;
+  if (!on) h += `<div class="em-empty">No calculated field alert is switched on. Open <b>Calculated field alerts</b> to check the examples and switch them on, or add your own.</div>`;
   if (!open.length) return h + `<div class="em-empty">No open alerts.</div>`;
   return (
     h +
@@ -277,7 +277,7 @@ function emHist(E) {
 }
 function emRules(E) {
   const wk = Date.now() - 7 * 86400000;
-  return `<div class="em-rh"><span class="note">Each rule checks several readings together. Thresholds in the examples are illustrations — set real values with the process engineers.</span><button class="ib pri" id="emNew">＋ New engineered alert</button></div>
+  return `<div class="em-rh"><span class="note">Each rule checks several readings together. Thresholds in the examples are illustrations — set real values with the process engineers.</span><button class="ib pri" id="emNew">＋ New calculated field alert</button></div>
   <table class="em-tb"><thead><tr><th>On</th><th>Alert</th><th>Equipment</th><th>Logic</th><th>Severity</th><th>Teams</th><th>Now</th><th>Last 7 days</th><th></th></tr></thead><tbody>${E.rules
     .map(r => {
       const n = E.log.filter(i => i.rule === r.id && i.start > wk).length,
@@ -356,7 +356,7 @@ function emBind(body, E) {
   }));
   q('[data-emed]').forEach(b => (b.onclick = () => ((EM.edit = JSON.parse(JSON.stringify(E.rules.find(x => x.id === b.dataset.emed)))), (body._h = null), emRender())));
   const nw = one('#emNew');
-  if (nw) nw.onclick = () => ((EM.edit = { id: 'eng' + Date.now().toString(36), name: 'New engineered alert', on: true, equip: '', vars: {}, calc: null, conds: [], join: 'and', runOnly: true, dur: 120, sev: 2, cause: '', action: '', teams: [], escMin: 0, escTo: '' }), (body._h = null), emRender());
+  if (nw) nw.onclick = () => ((EM.edit = { id: 'eng' + Date.now().toString(36), name: 'New calculated field alert', on: true, equip: '', vars: {}, calc: null, conds: [], join: 'and', runOnly: true, dur: 120, sev: 2, cause: '', action: '', teams: [], escMin: 0, escTo: '' }), (body._h = null), emRender());
   /* rule editor */
   const r = EM.edit;
   if (r && EM.tab === 'rules') {
@@ -412,7 +412,7 @@ function emBind(body, E) {
       k >= 0 ? (E.rules[k] = r) : E.rules.push(r);
       EM.edit = null;
       save();
-      toast('Engineered alert saved');
+      toast('Calculated field alert saved');
       re();
     };
   }

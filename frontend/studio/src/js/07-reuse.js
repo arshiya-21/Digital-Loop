@@ -841,7 +841,7 @@ function dzRender() {
   <div class="dz-l">
    <div class="fld"><label>Start from</label><select id="dzFrom"><option value="">Keep current design</option><option value="__blank">Blank equipment</option>${builtins.map(e => `<option value="${e.type}">${esc(e.n)} (${esc(CATS[e.cat])})</option>`).join('')}${GENLIB.map(g => `<option value="${g.id}">${esc(g.n)} (General Industry)</option>`).join('')}</select></div>
    <div class="row2"><div class="fld"><label>Name *</label><input data-f="n" value="${esc(d.n)}"></div><div class="fld"><label>Tag prefix (auto-naming)</label><input data-f="pre" value="${esc(d.pre)}" class="mono" maxlength="8"></div></div>
-   <div class="row2"><div class="fld"><label>Library process parameter</label><input data-f="cat" value="${esc(d.cat)}" list="dzCats"><datalist id="dzCats">${catList.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div><div class="fld"><label>Default size (W × H)</label><div class="row2"><input data-f="w" type="number" min="10" value="${d.w}"><input data-f="h" type="number" min="10" value="${d.h}"></div></div></div>
+   <div class="row2"><div class="fld"><label>Library category</label><input data-f="cat" value="${esc(d.cat)}" list="dzCats"><datalist id="dzCats">${catList.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div><div class="fld"><label>Default size (W × H)</label><div class="row2"><input data-f="w" type="number" min="10" value="${d.w}"><input data-f="h" type="number" min="10" value="${d.h}"></div></div></div>
    <div class="row2"><div class="fld"><label>Shape</label>${sel('shape', SHAPES, d.shape)}</div><div class="fld"><label>Animation when running</label>${sel('anim', ANIMS, d.anim)}</div></div>
    ${d.shape === 'base' ? `<div class="fld"><label>Built-in drawing</label><select data-f="base">${builtins.map(e => `<option value="${e.type}" ${e.type === d.base ? 'selected' : ''}>${esc(e.n)}</option>`).join('')}</select></div>` : ''}
    ${d.shape === 'svg' ? `<div class="fld"><label>Paste SVG markup (from Inkscape, Illustrator, Figma…)</label><textarea data-f="svg" rows="4" class="mono" placeholder="<svg viewBox=&quot;0 0 100 60&quot;>…</svg>">${esc(d.svg || '')}</textarea><label class="chk"><input type="checkbox" data-f="stretch" ${d.stretch ? 'checked' : ''}> Stretch to fill</label></div>` : ''}
@@ -1223,7 +1223,7 @@ const CAT_SHORT = { 'Storage & Dosing': 'Storage', 'Sand Preparation': 'Sand', C
 function renderLibRail(q, nMods) {
   const rail = $('#libRail');
   if (!rail) return;
-  const count = i => Object.values(EQ).filter(e => e.cat === i && (!q || e.n.toLowerCase().includes(q) || CATS[i].toLowerCase().includes(q))).length;
+  const count = i => Object.values(EQ).filter(e => e.cat === i && !e.nolib && (!q || e.n.toLowerCase().includes(q) || CATS[i].toLowerCase().includes(q))).length;
   const ic = k => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAT_IC[k] || CAT_IC.other}</svg>`;
   const btn = (k, label, title, n) =>
     `<button type="button" data-lc="${k}" class="${String(LIBCAT) === String(k) ? 'on' : ''}" style="--cc:${catCol(typeof k === 'number' ? CATS[k] : k)}" title="${esc(title)}${n != null ? ' · ' + n : ''}">${ic(typeof k === 'number' ? CATS[k] : k)}<span>${esc(label)}</span></button>`;
@@ -1233,11 +1233,7 @@ function renderLibRail(q, nMods) {
   rail.innerHTML =
     btn('all', 'All', 'All equipment', total + nMods) +
     (nMods ? btn('mods', 'Modules', 'My modules', nMods) : '') +
-    cats
-      .map(([i, n]) => [i, n, CAT_SHORT[CATS[i]] || CATS[i].split(' ')[0]])
-      .sort((a, b) => a[2].localeCompare(b[2], undefined, { sensitivity: 'base' })) // A–Z by the name shown
-      .map(([i, n, label]) => btn(i, label, CATS[i], n))
-      .join('');
+    cats.map(([i, n]) => btn(i, CAT_SHORT[CATS[i]] || CATS[i].split(' ')[0], CATS[i], n)).join('');
   const shown = LIBCAT === 'all' ? total + nMods : LIBCAT === 'mods' ? nMods : count(LIBCAT);
   $('#libCount').textContent = shown;
   const head = $('#libCatHead');
@@ -1292,7 +1288,7 @@ function renderLib() {
       CATS.map((c, i) => {
         if (LIBCAT !== 'all' && LIBCAT !== i && !q) return ''; // v1.7: category picked in the rail · v6.2: a search always covers the whole library
         const items = Object.values(EQ).filter(
-          e => e.cat === i && (!q || e.n.toLowerCase().includes(q) || c.toLowerCase().includes(q)),
+          e => e.cat === i && !e.nolib && (!q || e.n.toLowerCase().includes(q) || c.toLowerCase().includes(q)),
         );
         if (!items.length) return '';
         return `<div class="cat"><button aria-expanded="true"><svg class="chev" viewBox="0 0 10 10"><path d="M2 3l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${catIc(c, 15)}${esc(c)}<i>${items.length}</i></button><div class="items">${items.map(e => `<div class="pal" draggable="true" data-t="${e.type}" tabindex="0" role="button" aria-label="${esc(e.n)}">${palIcon(e.type)}<span>${esc(e.n)}<small class="psub">${esc(c)}${e.custom && !e.builtinCustom ? ' · custom' : ''}</small></span>${e.widget ? '' : `<button class="pedit" data-edit="${e.type}" title="${e.custom && !e.builtinCustom ? 'Edit equipment' : 'Make a custom copy'}">✎</button>`}</div>`).join('')}</div></div>`;

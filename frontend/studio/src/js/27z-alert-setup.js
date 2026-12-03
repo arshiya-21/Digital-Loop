@@ -3,16 +3,16 @@
  *   1 Teams            — teams and their email addresses (on/off per team and per person)
  *   2 Who gets emails  — one row per process zone: tick the teams; plus "Critical alerts also to"
  *   3 Tag alerts       — every parameter: Min-Min · Min · Max · Max-Max, email on/off, ticket after N days
- *   4 Engineered alerts— every engineered alert: on/off, condition, severity, email on/off, ticket after N days, edit
- *  Built on the same data as Alert routing (27y), Tickets (27p) and Engineered alerts (27g); the detailed Alert routing
+ *   4 Calculated field alerts— every calculated field alert: on/off, condition, severity, email on/off, ticket after N days, edit
+ *  Built on the same data as Alert routing (27y), Tickets (27p) and Calculated field alerts (27g); the detailed Alert routing
  *  screen stays available under "Advanced". */
 
 const AS = { tab: 1, q: '', zone: '', only: true };
 function asOpen(tab) {
   if (tab) AS.tab = tab;
   openModal(
-    `<div class="as-h"><h3>Alerts setup</h3><span class="note">Teams → who gets emails → limits for each parameter → engineered alerts</span></div>
-     <div class="as-steps">${['Teams', 'Who gets emails', 'Tag alerts', 'Engineered alerts'].map((l, i) => `<button data-ast="${i + 1}" class="${AS.tab === i + 1 ? 'on' : ''}"><b>${i + 1}</b>${l}</button>`).join('')}</div>
+    `<div class="as-h"><h3>Alerts setup</h3><span class="note">Teams → who gets emails → limits for each parameter → calculated field alerts</span></div>
+     <div class="as-steps">${['Teams', 'Who gets emails', 'Tag alerts', 'Calculated field alerts'].map((l, i) => `<button data-ast="${i + 1}" class="${AS.tab === i + 1 ? 'on' : ''}"><b>${i + 1}</b>${l}</button>`).join('')}</div>
      <div id="asBody" class="as-body"></div>
      <div class="mact"><span style="margin-right:auto"></span><button class="ib pri" id="asDone">Done</button></div>`,
     'xl',
@@ -48,7 +48,7 @@ function asRender() {
   if (AS.tab === 2) {
     const zr = z => R.rules.find(r => r.simple === 'zone' && r.zone === z.id);
     const cr = R.rules.find(r => r.simple === 'crit');
-    box.innerHTML = `<p class="note"><b>When an email is sent:</b> a tag or calculated value outside its LL / HH (Critical) · an engineered alert whenever its own condition fires. Advisory and Warning of tags show in Fault alarm only. A ticket is created only when the same alert was emailed on N days in a row. The ticked teams of the equipment's zone get the email.</p>
+    box.innerHTML = `<p class="note"><b>When an email is sent:</b> a tag or calculated value outside its LL / HH (Critical) · a calculated field alert whenever its own condition fires. Advisory and Warning of tags show in Fault alarm only. A ticket is created only when the same alert was emailed on N days in a row. The ticked teams of the equipment's zone get the email.</p>
      <table class="as-tb"><thead><tr><th>Email</th><th>Zone</th><th>Teams</th></tr></thead><tbody>
      ${Z.map(z => {
        const r = zr(z);
@@ -68,7 +68,7 @@ function asRender() {
         if (AS.zone && (!z || z.id !== AS.zone)) return;
         (b.tags || []).forEach(bt => {
           const t = REG[bt.id];
-          if (!t || tagIsText(t) || t.calc) return; // ƒx calculated fields are listed under Engineered alerts
+          if (!t || tagIsText(t) || t.calc) return; // ƒx calculated fields are listed under Calculated field alerts
           const has = [t.ll, t.lo, t.hi, t.hh].some(x => x != null);
           if (AS.only && !has && !q) return;
           if (q && !`${b.name} ${t.short || ''} ${t.desc || ''} ${t.id}`.toLowerCase().includes(q)) return;
@@ -94,7 +94,7 @@ function asRender() {
     const E = engDoc(),
       tk = tkDoc();
     tk.rules = tk.rules || {};
-    box.innerHTML = `<div class="as-bar"><button class="sb" id="asENew">＋ New engineered alert</button><span class="note">Rules on several readings together, averages over time, statistics and forecasts — and your ƒx calculated fields.</span></div>
+    box.innerHTML = `<div class="as-bar"><button class="sb" id="asENew">＋ New calculated field alert</button><span class="note">Rules on several readings together, averages over time, statistics and forecasts — and your ƒx calculated fields.</span></div>
      <div class="as-tw"><table class="as-tb"><thead><tr><th>On</th><th>Alert</th><th>Equipment</th><th>Condition</th><th>Severity</th><th>Email</th><th>Repeat email after</th><th>Ticket after</th><th></th></tr></thead><tbody>
      ${E.rules
        .map((r, i) => {
@@ -105,7 +105,7 @@ function asRender() {
           <td>${sw(!R.mute || !R.mute[k], `data-asm="${esc(k)}"`)}</td><td>${asRepSel(k, R.repeat && R.repeat[k], true)}</td><td><span class="as-days">${sw(tr.on !== false, `data-astk="${esc(k)}"`)}<input type="number" min="1" data-astd="${esc(k)}" value="${tr.days || r.tkDays || ''}" placeholder="${tk.set.days}">days</span></td>
           <td><button class="lk" data-ased="${i}">Edit</button></td></tr>`;
        })
-       .join('') || '<tr><td colspan="9" class="note" style="padding:14px">No engineered alerts yet.</td></tr>'}
+       .join('') || '<tr><td colspan="9" class="note" style="padding:14px">No calculated field alerts yet.</td></tr>'}
      ${(() => {
        const L = (typeof ctDoc === 'function' ? ctDoc() : []).map(C => {
          const id = Object.keys(REG).find(x => REG[x].calc === C.id);
@@ -219,9 +219,9 @@ function asBind() {
   q('[data-asfx]').forEach(x => (x.onclick = () => (closeModal(), ctOpen(x.dataset.asfx))));
   q('[data-ased]').forEach(x => (x.onclick = () => ed(JSON.parse(JSON.stringify(E.rules[+x.dataset.ased])))));
   const nw = $('#asENew');
-  if (nw) nw.onclick = () => ed({ id: 'eng' + Date.now().toString(36), name: 'New engineered alert', on: true, equip: '', vars: {}, calc: null, conds: [], join: 'and', runOnly: true, dur: 120, sev: 2, cause: '', action: '', teams: [], escMin: 0, escTo: '' });
+  if (nw) nw.onclick = () => ed({ id: 'eng' + Date.now().toString(36), name: 'New calculated field alert', on: true, equip: '', vars: {}, calc: null, conds: [], join: 'and', runOnly: true, dur: 120, sev: 2, cause: '', action: '', teams: [], escMin: 0, escTo: '' });
 }
-/* the calculation of an engineered alert, with tag names: ƒx ΔT = Inlet temp − Outlet temp */
+/* the calculation of a calculated field alert, with tag names: ƒx ΔT = Inlet temp − Outlet temp */
 function asCalcLine(r) {
   const nm = k => (r.vars && r.vars[k] && REG[r.vars[k]] ? String(REG[r.vars[k]].short || REG[r.vars[k]].desc || k).replace(/^ƒx\s*/, 'ƒx ') : k);
   const parts = [];
@@ -290,7 +290,7 @@ function engVarName(r, k) {
 }
 function engAutoName(r) {
   const C = r.conds || [];
-  if (!C.length) return r.calc && r.calc.name ? r.calc.name : 'New engineered alert';
+  if (!C.length) return r.calc && r.calc.name ? r.calc.name : 'New calculated field alert';
   if (C.some(c => c.op === 't2')) return `${['A', 'B', 'C', 'D'].filter(k => r.vars && r.vars[k]).map(k => engVarName(r, k)).join(' / ')} Unusual combination`;
   const by = [];
   C.forEach(c => {

@@ -1,0 +1,14 @@
+/* v9.55 — machine parts (motor, gearbox, rotor) on top of their machine */
+.prt-hot{fill:rgba(31,111,235,0);stroke:none;transition:fill .15s}
+.design .blk.t-mpMotor .prt-hot,.design .blk.t-mpGear .prt-hot,.design .blk.t-mpRotor .prt-hot{stroke:rgba(31,111,235,.45);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.blk.t-mpMotor:hover .prt-hot,.blk.t-mpGear:hover .prt-hot,.blk.t-mpRotor:hover .prt-hot{fill:rgba(31,111,235,.16);stroke:#1f6feb;stroke-width:1.5;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+.blk.sel-b.t-mpMotor .prt-hot,.blk.sel-b.t-mpGear .prt-hot,.blk.sel-b.t-mpRotor .prt-hot{fill:rgba(31,111,235,.2);stroke:#1f6feb;stroke-width:2;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+.prt-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.prt-row{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:6px 8px;text-align:left;width:100%}
+.prt-row:hover{border-color:var(--accent)}
+.prt-ic svg{width:40px;height:28px;display:block}
+.prt-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.prt-t b{font-size:12.5px}.prt-t small{color:var(--muted);font-family:var(--mono);font-size:10.5px}
+.prt-v{font:600 12px var(--mono);white-space:nowrap}
+.prt-v.sev1{color:var(--adv)}.prt-v.sev2{color:var(--warn)}.prt-v.sev3{color:var(--crit)}
+.prt-of{margin:0 0 6px;font-size:12.5px}

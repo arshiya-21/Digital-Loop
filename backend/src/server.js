@@ -4,6 +4,19 @@ import { init, close } from './config/db.js'
 import { startTicketSweeper, purgeTicketsOnce } from './services/ticket-store.js'
 import { startAlertChecker, stopAlertChecker } from './services/alert-checker.js'
 
+/**
+ * Say why, then stop — in that order.
+ *
+ * `process.exit()` straight after `console.error` can lose the message when
+ * stderr is a pipe on Windows (a service, a process manager, a test harness):
+ * the write is still queued when the process ends, and whoever is deploying
+ * sees an exit code and no reason. Waiting for the write to finish keeps it.
+ * The promise never settles, so nothing after a refusal runs meanwhile.
+ */
+const refuse = message => new Promise(() => {
+  process.stderr.write(message.endsWith('\n') ? message : `${message}\n`, () => process.exit(1))
+})
+
 /*
  * Checked before anything is listening.
  *
@@ -17,8 +30,7 @@ try {
   assertSecret()
   assertDatabase()
 } catch (error) {
-  console.error(`\nDigital Loop will not start.\n\n${error.message}`)
-  process.exit(1)
+  await refuse(`\nDigital Loop will not start.\n\n${error.message}`)
 }
 
 /*
@@ -32,12 +44,11 @@ try {
   await init()
 } catch (error) {
   const { host, port, name, user } = config.database
-  console.error(
+  await refuse(
     `\nDigital Loop will not start: MySQL at ${host}:${port} could not be used.\n\n` +
     `  database  ${name}\n  account   ${user}\n  reason    ${error.message}\n\n` +
     'Check the server is running and that DL_DB_USER / DL_DB_PASSWORD are right.\n'
   )
-  process.exit(1)
 }
 
 /*

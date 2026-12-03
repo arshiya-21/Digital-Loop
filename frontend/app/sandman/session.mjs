@@ -42,6 +42,14 @@ export const session = {
 export const isAdmin = () => session.user?.role === 'admin'
 
 /**
+ * May open the Administration tab: an administrator always; a viewer only
+ * when SandMan › User access › Digital Loop ticks "Administration". The
+ * server says so in /me (`administration`), and checks it again on every save.
+ */
+export const canAdminister = () =>
+  isAdmin() || session.user?.administration === true
+
+/**
  * Load who we are, from the cookie the server set.
  *
  * Never throws: every failure here has the same answer — lock, and say why.
@@ -72,6 +80,8 @@ export async function enter() {
     role: me.role,
     /** Publish view buttons allowed in SandMan › User access › Digital Loop; null = all. */
     buttons: Array.isArray(me.buttons) ? me.buttons : null,
+    /** SandMan › User access › Digital Loop › Administration (always true for an admin). */
+    administration: me.administration === true,
   }
   session.foundry = { id: plant.id, name: plant.name }
   session.lines = plant.lines.map(line => ({ id: line.id, name: line.name }))

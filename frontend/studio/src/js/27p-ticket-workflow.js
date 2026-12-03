@@ -351,9 +351,9 @@ tkTimers = function () {
 };
 
 
-/* ---------- one ticket rule per alert source: engineered alert ('eng:<id>') or limit alarm of a tag ('lim:<tag>') ----------
+/* ---------- one ticket rule per alert source: calculated field alert ('eng:<id>') or limit alarm of a tag ('lim:<tag>') ----------
    rule = { on (default true), days, owner, person, prio ('' = from the alert's severity), cc:[] }
-   Order of precedence: this rule → (engineered alert's own ticket fields) → equipment days → plant default. */
+   Order of precedence: this rule → (calculated field alert's own ticket fields) → equipment days → plant default. */
 function tkwRule(key) {
   const T = tkDoc();
   T.rules = T.rules || {};
@@ -394,7 +394,7 @@ function tkwKeyOf(key) {
 function tkwSources() {
   const out = [];
   if (typeof engDoc === 'function')
-    engDoc().rules.forEach(r => out.push({ key: 'eng:' + r.id, kind: 'Engineered alert', name: r.name, equip: r.equip, sev: r.sev, on: r.on }));
+    engDoc().rules.forEach(r => out.push({ key: 'eng:' + r.id, kind: 'Calculated field alert', name: r.name, equip: r.equip, sev: r.sev, on: r.on }));
   Object.keys(REG)
     .filter(id => { const t = REG[id]; return !t.calc || true ? [t.ll, t.lo, t.hi, t.hh].some(v => v != null) : false; })
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
@@ -451,8 +451,8 @@ function tkwRules() {
   };
   openModal(
     `<h3>Ticket rules — for each alert</h3>
-   <div class="note">The same rule for engineered alerts and for every parameter's limit alarm: does it make tickets, after how many bad days (in a row, or N within the last M days), how many minutes make a bad day, who owns it, who does the work, and its priority. Empty = the default shown in grey (alert → equipment → plant: ${T.set.days} days, ${esc(T.set.owner)}).</div>
-   <div class="tkw-bar" style="margin:10px 0"><input class="tkw-q" id="tkwRq" placeholder="Search alert, tag or equipment…"><select id="tkwRkind"><option value="">All alert types</option><option>Engineered alert</option><option>Tag limit alarm</option><option>Calculated tag limit</option></select><label class="tkw-mine"><input type="checkbox" id="tkwRonly"> Only with their own rule</label><span class="note" id="tkwRn"></span></div>
+   <div class="note">The same rule for calculated field alerts and for every parameter's limit alarm: does it make tickets, after how many bad days (in a row, or N within the last M days), how many minutes make a bad day, who owns it, who does the work, and its priority. Empty = the default shown in grey (alert → equipment → plant: ${T.set.days} days, ${esc(T.set.owner)}).</div>
+   <div class="tkw-bar" style="margin:10px 0"><input class="tkw-q" id="tkwRq" placeholder="Search alert, tag or equipment…"><select id="tkwRkind"><option value="">All alert types</option><option>Calculated field alert</option><option>Tag limit alarm</option><option>Calculated tag limit</option></select><label class="tkw-mine"><input type="checkbox" id="tkwRonly"> Only with their own rule</label><span class="note" id="tkwRn"></span></div>
    <div class="tbl-wrap" style="max-height:56vh;overflow:auto"><table class="tkw-tb small tkw-rules"><thead><tr><th>On</th><th>Alert</th><th>Equipment</th><th title="How many bad days make a ticket">Days</th><th title="…within how many days (blank / 0 = in a row)">Within</th><th title="Minutes the alert must be active for a day to count">Min/day</th><th>Owner team</th><th>Person</th><th>Priority</th><th></th></tr></thead><tbody id="tkwRb"></tbody></table></div>
    <div class="em-row" style="margin-top:10px"><label>Plant default: a ticket when the alert is active on</label><input type="number" min="1" id="tkwRdef" value="${T.set.days}" style="width:56px"><span>days</span><select id="tkwRwin"><option value="0" ${!+T.set.win ? 'selected' : ''}>in a row</option>${[5, 7, 10, 14, 30].map(w => `<option value="${w}" ${+T.set.win === w ? 'selected' : ''}>within the last ${w} days</option>`).join('')}</select><span>· a day counts after</span><input type="number" min="1" id="tkwRmin" value="${+T.set.minMin || 1}" style="width:52px"><span>min active · owner</span><select id="tkwRdo">${teams.map(t => `<option ${T.set.owner === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><button class="lk" id="tkwReq">Days per equipment…</button></div>
    <div class="mact"><button class="ib pri" id="tkwRok">Done</button></div>`,
@@ -608,7 +608,7 @@ function tkwDetail(t) {
    ${t.source === 'manual' ? '' : `<div><span>First / latest trigger</span><b>${emTime(t.first)} · ${emTime(t.last)}</b></div><div><span>Days in a row · times</span><b>${t.days} days · ${t.count}×</b></div>`}
    ${t.wo ? `<div><span>Work order</span><b>${esc(t.wo)}</b></div>` : ''}
   </div>`;
-  const res = t.res ? `<div class="tkw-res"><b>Resolution</b><div><span>Process parameter</span>${esc(t.res.cat)}${t.res.cause ? ` · ${esc(t.res.cause)}` : ''}</div><div><span>Root cause</span>${esc(t.res.root)}</div><div><span>Action taken</span>${esc(t.res.action)}</div>${t.res.prevent ? `<div><span>To prevent it</span>${esc(t.res.prevent)}</div>` : ''}<small>by ${esc(t.res.by)} · ${emTime(t.res.at)}</small></div>` : '';
+  const res = t.res ? `<div class="tkw-res"><b>Resolution</b><div><span>Category</span>${esc(t.res.cat)}${t.res.cause ? ` · ${esc(t.res.cause)}` : ''}</div><div><span>Root cause</span>${esc(t.res.root)}</div><div><span>Action taken</span>${esc(t.res.action)}</div>${t.res.prevent ? `<div><span>To prevent it</span>${esc(t.res.prevent)}</div>` : ''}<small>by ${esc(t.res.by)} · ${emTime(t.res.at)}</small></div>` : '';
   const icon = k => ({ sys: '⚙', esc: '⚠', reopen: '↺', note: '💬' })[k] || '●';
   const tl = `<div class="tkw-tl">${t.hist.slice().reverse().map(h => `<div class="tkw-ev ${h.k || ''}"><i>${icon(h.k)}</i><div><b>${esc(h.by)}</b> <span>${emTime(h.t)}</span><p>${esc(h.text)}</p></div></div>`).join('')}</div>`;
   return `<div class="tkw-dr-h"><div><div class="tkw-dno">${t.no} ${tkwPrio(t.prio)} ${tkwChip(t.status)}${t.reopened ? ` <span class="tkw-re">Reopened ${t.reopened}×</span>` : ''}</div><h3>${esc(t.name)}</h3></div><button class="tkw-x" id="tkwDrX" title="Close">✕</button></div>

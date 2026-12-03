@@ -166,7 +166,8 @@ function bindTagEditors(root) {
             logEv(`Tag settings changed on ${OPENTAG || id}`);
             save();
             renderProps();
-            renderCanvas();
+            if (inp.dataset.lim === 'id') renderCanvas();
+            else liveCanvas(); // v9.75 — limits only change colours / values: no full redraw
             renderDock(true);
           }
         }),
@@ -225,7 +226,16 @@ function tagLimitsForm(blockId) {
       `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Tag limits${blockId ? ` — ${esc(B(blockId).name)}` : ''}</h3><span class="note">${ids.length} tags · ${nOpen} still on defaults</span></div>
   <div style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="search" id="tlQ" placeholder="Filter by tag or description" value="${esc(q)}" style="flex:1;height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--panel)"><label class="chk"><input type="checkbox" id="tlOpen" ${onlyOpen ? 'checked' : ''}> Only unconfirmed</label><button class="sb" id="tlFill">Fill blanks with suggested values</button></div>
   <div class="tbl-wrap" style="max-height:56vh;overflow:auto"><table class="dz-t tl-t"><thead><tr><th>Tag ID</th><th>Description</th><th>Unit</th><th>Min</th><th>Optimal</th><th>Max</th><th>σ</th><th>±3σ range</th><th>Status</th></tr></thead><tbody>${
-    L.map(id => {
+    L.map(id => tlRow(id)).join('') || '<tr><td colspan="9" class="note">No tags match.</td></tr>'
+  }</tbody></table></div>
+  <div class="note" style="margin-top:6px">Blank Min / Max / σ use the suggested values shown in grey (from alarm limits). Saving a row marks it confirmed.</div>
+  <div class="mact"><button class="ib" id="tlClose">Close</button><button class="ib pri" id="tlAll" ${nOpen ? '' : 'disabled'}>Confirm all ${nOpen ? nOpen + ' ' : ''}shown</button></div>`,
+      'xl',
+    );
+    tlBind();
+    return;
+  };
+  const tlRow = id => {
       const t = REG[id],
         s = spec(t),
         iss = specIssues(t);
@@ -233,45 +243,70 @@ function tagLimitsForm(blockId) {
    <td><input data-k="id" class="mono" value="${esc(id)}" style="width:150px"></td><td><input data-k="desc" value="${esc(t.desc)}" style="width:170px"></td><td><input data-k="unit" value="${esc(t.unit)}" style="width:60px"></td>
    ${['min', 'typ', 'max', 'sd'].map(k => `<td><input data-k="${k}" type="number" step="any" value="${k === 'typ' ? t.typ : (t[k] ?? '')}" placeholder="${k === 'sd' ? fmtN(s.sd, (t.d || 0) + 2) : k === 'typ' ? '' : (s[k] ?? '')}" style="width:76px"></td>`).join('')}
    <td class="mono note">${fmtN(s.opt - 3 * s.sd, t.d)} – ${fmtN(s.opt + 3 * s.sd, t.d)}</td><td>${iss.length ? `<span class="chip sv3" title="${esc(iss.join(', '))}">Check</span>` : t.cfg ? '<span class="chip sv0">Confirmed</span>' : '<span class="chip sv1">Default</span>'}</td></tr>`;
-    }).join('') || '<tr><td colspan="9" class="note">No tags match.</td></tr>'
-  }</tbody></table></div>
-  <div class="note" style="margin-top:6px">Blank Min / Max / σ use the suggested values shown in grey (from alarm limits). Saving a row marks it confirmed.</div>
-  <div class="mact"><button class="ib" id="tlClose">Close</button><button class="ib pri" id="tlAll" ${nOpen ? '' : 'disabled'}>Confirm all ${nOpen ? nOpen + ' ' : ''}shown</button></div>`,
-      'xl',
-    );
-    $('#tlClose').onclick = closeModal;
-    const qq = $('#tlQ');
-    qq.oninput = () => {
-      q = qq.value.toLowerCase();
-      const p = qq.selectionStart;
-      draw();
-      const n = $('#tlQ');
-      n.focus();
-      n.setSelectionRange(p, p);
-    };
-    $('#tlOpen').onchange = e => {
-      onlyOpen = e.target.checked;
-      draw();
-    };
-    $$('#mbox [data-tl] input').forEach(
+  };
+  let qT = 0;
+  const bindRow = tr =>
+    tr.querySelectorAll('input').forEach(
       inp =>
         (inp.onchange = () => {
-          const id = inp.closest('tr').dataset.tl,
+          const id = tr.dataset.tl,
             t = REG[id];
           if (!t) return;
           pushUndo();
           const k = inp.dataset.k;
           if (applyTagEdit(t, k === 'typ' ? 'typ' : k, inp)) {
+            save();
+            renderDock(true);
             if (k === 'id') {
               const i2 = ids.indexOf(id);
               if (i2 >= 0) ids[i2] = OPENTAG;
+              draw();
+              return;
             }
-            save();
-            renderDock(true);
-            draw();
+            /* v9.75 — only this row's computed cells are updated in place (was: the whole table of every tag);
+               the inputs stay, so Tab moves on to the next field as normal */
+            const tmp = document.createElement('tbody');
+            tmp.innerHTML = tlRow(id);
+            const nr = tmp.firstElementChild;
+            [...nr.children].forEach((td, i) => {
+              const old = tr.children[i];
+              if (!old) return;
+              const ni = td.querySelector('input'),
+                oi = old.querySelector('input');
+              if (ni && oi) {
+                if (oi !== inp && oi.value !== ni.value) oi.value = ni.value;
+                oi.placeholder = ni.placeholder;
+              } else if (old.innerHTML !== td.innerHTML) old.innerHTML = td.innerHTML;
+            });
+            const nOpen = ids.filter(x => REG[x] && !REG[x].cfg).length,
+              ba = $('#tlAll');
+            if (ba) {
+              ba.disabled = !nOpen;
+              ba.textContent = `Confirm all ${nOpen ? nOpen + ' ' : ''}shown`;
+            }
           }
         }),
     );
+  const tlBind = () => {
+    const L = [...$$('#mbox [data-tl]')].map(r => r.dataset.tl);
+    $('#tlClose').onclick = closeModal;
+    const qq = $('#tlQ');
+    qq.oninput = () => {
+      clearTimeout(qT);
+      qT = setTimeout(() => {
+        q = qq.value.toLowerCase();
+        const p = qq.selectionStart;
+        draw();
+        const n = $('#tlQ');
+        n.focus();
+        n.setSelectionRange(p, p);
+      }, 180); // v9.75 — redraw once typing pauses, not on every key
+    };
+    $('#tlOpen').onchange = e => {
+      onlyOpen = e.target.checked;
+      draw();
+    };
+    $$('#mbox [data-tl]').forEach(bindRow);
     $('#tlFill').onclick = () => {
       pushUndo();
       let n = 0;
@@ -718,7 +753,7 @@ function openTrend(id) {
   const sw = (bg, l, bd) =>
     `<span><i style="background:${bg};${bd ? `border:1px dashed ${bd}` : ''}"></i>${l}</span>`;
   openModal(
-    `<div class="cc-h"><div style="min-width:0"><h3 class="mono" style="margin:0">${esc(id)}</h3><div class="note">${esc(t.desc)} · ${esc(t.unit || 'no unit')} · ${esc(t.src)}${o ? ` · ${esc(o.b ? o.b.name : o.s.name)}` : ''}</div></div>
+    `<div class="cc-h"><div style="min-width:0;flex:1">${typeof ccPickerHTML === 'function' ? ccPickerHTML(id) : `<h3 class="mono" style="margin:0">${esc(id)}</h3>`}<div class="note">${esc(t.desc)} · ${esc(t.unit || 'no unit')} · ${esc(t.src)}${o ? ` · ${esc(o.b ? o.b.name : o.s.name)}` : ''}</div></div>
   <div class="cc-now"><span id="trV">—</span><small>${esc(t.unit)}</small><span class="chip" id="trS"></span></div></div>
  <div class="cc-spec"><span>Min <b>${f(sp.min)}</b></span><span>Optimal <b>${f(sp.opt)}</b></span><span>Max <b>${f(sp.max)}</b></span><span>σ <b>${fmtN(sp.sd, (t.d || 0) + 2)}</b></span>${sp.cfg ? '<span class="chip sv0">Configured</span>' : '<span class="chip sv1" title="Min / Max / σ are suggested from alarm limits">Default limits</span>'}<button class="sb" id="trEdit">Edit limits</button></div>
  <div class="cc-ctl"><span class="note">Window</span><div class="seg" id="trWin">${[
@@ -739,6 +774,7 @@ function openTrend(id) {
     'xl',
   );
   $('#trClose').onclick = closeModal;
+  if (typeof ccPickerBind === 'function') ccPickerBind(id);
   $('#trEdit').onclick = () => {
     closeModal();
     const ow = tagOwner(id);
@@ -791,12 +827,16 @@ function openTrend(id) {
         G = c._g;
       if (!G) return;
       const i = Math.round((e.clientX - r.left - G.pl) / G.dx);
-      TR.hover = i >= 0 && i < G.n ? i : null;
-      drawTrend();
+      const h = i >= 0 && i < G.n ? i : null;
+      if (h === TR.hover) return; // v9.81 — redraw only when the hovered point changes, at most once a frame
+      TR.hover = h;
+      cancelAnimationFrame(TR.raf);
+      TR.raf = requestAnimationFrame(drawTrend);
     });
     c.addEventListener('mouseleave', () => {
       TR.hover = null;
-      drawTrend();
+      cancelAnimationFrame(TR.raf);
+      TR.raf = requestAnimationFrame(drawTrend);
     });
   });
   requestAnimationFrame(() => requestAnimationFrame(drawTrend));
@@ -910,8 +950,15 @@ function drawTrend() {
       c.strokeStyle = grid;
       c.fillStyle = mut;
       c.lineWidth = 1;
-      for (let i = 0; i <= 5; i++) {
-        const v = lo + ((hi - lo) * i) / 5,
+      /* v9.81 — round-number scale (was 5 even splits: 53.3, 39.9, -0.2 …) */
+      const ccStep = (() => {
+          const raw = (hi - lo) / 5,
+            mag = Math.pow(10, Math.floor(Math.log10(raw)));
+          return [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw) || raw;
+        })(),
+        ccDec = Math.max(0, Math.ceil(-Math.log10(ccStep) - 1e-9) + (String(ccStep).includes('.5') || String(ccStep).includes('.25') ? 1 : 0));
+      for (let v0 = Math.ceil(lo / ccStep) * ccStep; v0 <= hi + ccStep * 1e-6; v0 += ccStep) {
+        const v = Math.abs(v0) < ccStep * 1e-6 ? 0 : v0,
           y = Y(v);
         c.globalAlpha = 0.6;
         c.beginPath();
@@ -920,13 +967,20 @@ function drawTrend() {
         c.stroke();
         c.globalAlpha = 1;
         c.textAlign = 'right';
-        c.fillText(fmt(v), pl - 8, y + 4);
+        c.fillText(v.toFixed(ccDec), pl - 8, y + 4);
       }
       c.textAlign = 'center';
       const nt = Math.min(6, n);
+      /* v9.81 — no repeated time labels, and none that would overlap */
+      let lastT = '',
+        lastX = -1e9;
       for (let i = 0; i < nt; i++) {
-        const k = Math.round((i * (n - 1)) / Math.max(1, nt - 1));
-        c.fillText(tfmt(pts[k].t), X(k), H - pb + 16);
+        const k = Math.round((i * (n - 1)) / Math.max(1, nt - 1)),
+          s = tfmt(pts[k].t);
+        if (s === lastT || X(k) - lastX < c.measureText(s).width + 12) continue;
+        c.fillText(s, X(k), H - pb + 16);
+        lastT = s;
+        lastX = X(k);
       }
       c.fillStyle = dark;
       c.font = '600 11px IBM Plex Sans,sans-serif';
@@ -1094,6 +1148,7 @@ function drawTrend() {
       c.textAlign = 'right';
       c.fillText(fs(v), pl - 8, y + 4);
     }
+    const MLY = [];
     const hl = (v, col, dash, lab) => {
       const y = Y(v);
       c.strokeStyle = col;
@@ -1107,7 +1162,11 @@ function drawTrend() {
       c.fillStyle = col;
       c.textAlign = 'left';
       c.font = '600 10.5px IBM Plex Mono,monospace';
-      c.fillText(`${lab} ${fs(v)}`, W - pr + 6, y + 4);
+      let ly = y + 4;
+      /* v9.81 — keep UCL and MR̄ labels apart when the two lines are close */
+      for (let k = 0; k < 4 && MLY.some(q => Math.abs(q - ly) < 12); k++) ly += y > H / 2 ? -12 : 12;
+      MLY.push(ly);
+      c.fillText(`${lab} ${fs(v)}`, W - pr + 6, ly);
     };
     hl(S.uclr, '#d93636', [6, 4], 'UCL');
     hl(S.mrb, '#1f9d55', [], 'MR̄');

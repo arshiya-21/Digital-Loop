@@ -253,12 +253,20 @@ export function readLaunch(body) {
 
 /**
  * The Publish view buttons this user may use, from SandMan's user access
- * ("Digital Loop" group: Main Screen, Fit View, … Tickets). Unknown names are
- * dropped. Null — every button — when SandMan sent no list (an older SandMan).
+ * ("Digital Loop" group: Main Screen, Fit View, … Tickets, Administration).
+ * Unknown names are dropped. Null — every button — when SandMan sent no list
+ * (an older SandMan).
+ *
+ * `administration` is not a bar button but the Administration tab (teams,
+ * who gets emails, tag alerts, ticket rules, deadlines). A viewer gets it only
+ * when it is ticked; an administrator always has it — see `canAdminister`.
  */
 const PUBLISH_BUTTONS = [
   'main_screen', 'fit_view', 'areas', 'traceability', 'fault_alarm', 'system_diagnosis',
   'silence_alarm', 'fault_reset', 'maintenance', 'qr_cards', 'parameters_monitoring', 'tickets',
+  'administration',
+  // Publish bar buttons of the ORBIX v59 studio.
+  'sand_health', 'reports', 'plc_log',
 ]
 function readButtons(list) {
   if (list == null) return null

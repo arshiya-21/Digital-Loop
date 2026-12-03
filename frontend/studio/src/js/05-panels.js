@@ -104,8 +104,16 @@ function widgetEditor(b) {
     h += `<div class="fld"><label>Label (↵ for a new line)</label><textarea data-pp="label" rows="2">${esc(p.label)}</textarea></div>`;
   if (b.type === 'notice' || b.type === 'label')
     h += `<div class="fld"><label>Text</label><textarea data-pp="text" rows="2">${esc(p.text)}</textarea></div>`;
+  if (b.type === 'imageBox') {
+    const o = (k, list) => `<select data-pp="${k}">${list.map(([v, n]) => `<option value="${v}" ${p[k] === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    h += `<div class="fld"><label>Picture</label><div class="img-pick">${p.img ? `<img src="${esc(p.img)}" alt="">` : '<span>No picture yet</span>'}</div>` +
+      `<div style="display:flex;gap:6px;margin-top:6px"><label class="sb" style="cursor:pointer;display:inline-flex;align-items:center">${p.img ? "Replace picture…" : "Upload picture…"}<input type="file" id="imgUp" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" hidden></label>${p.img ? '<button type="button" class="sb" id="imgDel">Remove</button>' : ''}</div>` +
+      `<p class="note">PNG, JPG, SVG or WebP. Large photos are scaled down to 800 px so the saved loop stays small.</p></div>` +
+      `<div class="fld"><label>Fit</label>${o('fit', [['contain', 'Fit inside (keep shape)'], ['cover', 'Fill and crop'], ['stretch', 'Stretch']])}</div>` +
+      `<div class="fld"><label>Frame</label>${o('frame', [['none', 'None (transparent)'], ['card', 'White card']])}</div>` +
+      `<div class="fld"><label>Description (for screen readers)</label><input data-pp="alt" value="${esc(p.alt || '')}"></div>`;
+  }
   if (b.type === 'kpiTile') {
-    // v9.78 — KPI / score card tile settings (see 27b-kpi-tile.js)
     const o = (k, list) => `<select data-pp="${k}">${list.map(([v, n]) => `<option value="${v}" ${p[k] === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     h += `<div class="fld"><label>Icon</label>${o('icon', kpiIconList())}</div>` +
       `<div class="fld"><label>Value from</label>${o('src', [['tag', 'Bound tag(s) — Tags tab'], ['alarms', 'Active alarms (count)'], ['avail', 'Equipment availability (%)']])}</div>` +
@@ -194,13 +202,41 @@ function widgetEditor(b) {
 }
 function bindWidgetEditor(b) {
   const p = b.props;
+  /* v9.78 image / logo upload */
+  const up = $('#ptab #imgUp');
+  if (up)
+    up.onchange = () => {
+      const f = up.files && up.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) return toast('Choose an image file (PNG, JPG, SVG or WebP).');
+      const done = url => { pushUndo(); p.img = url; changed(); renderProps(); toast('Picture added'); };
+      const rd = new FileReader();
+      rd.onload = () => {
+        const url = String(rd.result);
+        if (f.type === 'image/svg+xml') return f.size > 400000 ? toast('That SVG is over 400 KB — please use a smaller file.') : done(url);
+        const im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, 800 / Math.max(im.width, im.height));
+          if (k === 1 && f.size < 300000) return done(url);
+          const c = document.createElement('canvas');
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          done(f.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.88) : c.toDataURL('image/png'));
+        };
+        im.onerror = () => toast('That picture could not be read.');
+        im.src = url;
+      };
+      rd.readAsDataURL(f);
+    };
+  const del = $('#ptab #imgDel');
+  if (del) del.onclick = () => { pushUndo(); b.props.img = ''; changed(); renderProps(); };
   $$('#ptab [data-pp]').forEach(
     el =>
       (el.onchange = () => {
         pushUndo();
         p[el.dataset.pp] = el.value || (el.dataset.pp === 'target' ? null : '');
         changed();
-        if (el.dataset.pp === 'src' && b.type === 'kpiTile') renderProps(); // the Tags tab and tag fields follow "Value from"
+        if (el.dataset.pp === 'src' || b.type === 'imageBox') renderProps(); // the Tags tab and tag fields follow "Value from"
       }),
   );
   $$('#ptab [data-ppset]').forEach(
@@ -371,11 +407,10 @@ function renderProps() {
     st = bState(b);
   // v2.0 — equipment opens the Loop Studio–style Equipment panel (info, properties, data connection, readings);
   // the remaining tabs hold the extra settings. HMI widgets keep their own editor.
-  // v9.88 — data label cards have their own tab (card list + card editor, see 27-tag-cards.js)
   const tabs = E.widget ? [['gen', 'General']] : [['eq', 'Equipment'], ...(!E.inst && b.type !== 'statusLamp' && b.tags && b.tags.length && typeof lblSection === 'function' ? [['cards', 'Cards']] : []), ['gen', 'Connections']];
   if (E.widget && (b.type === 'tagCard' || (b.type === 'kpiTile' && b.props.src === 'tag'))) tabs.push(['tags', 'Tags']);
   if (!E.widget) tabs.push(['alerts', 'Alerts']);
-  if (traceKind(b)) tabs.push(['trace', 'Traceability']);
+  /* v9.88 — Traceability is not a tab any more (it opens from the ribbon: Simulate › Traceability) */
   if (b.tags.some(t => REG[t.id]?.role === 'bent')) tabs.push(['presc', 'Prescription']);
   // Maintenance, where the module is loaded — see 22-maintenance.js.
   if (!E.widget && typeof mntTab === 'function') tabs.push(['mnt', 'Maintenance']);
@@ -430,6 +465,8 @@ function renderProps() {
     T.innerHTML = eqInspector(b);
     bindEqInspector(b);
     if (typeof cpIxInsert === 'function') cpIxInsert(T, b); // v9.41 Process & checks section
+    if (typeof shiIxInsert === 'function') shiIxInsert(T, b); // v9.42 Sand health section
+    if (typeof tsIxInsert === 'function') tsIxInsert(T, b); // v9.44 Traceability stage (Design mode)
   } else if (PTAB === 'gen') {
     const cons = ports(b)
       .map(p => {
@@ -726,7 +763,9 @@ function renameBlock(b, n) {
   }
   pushUndo();
   logEv(`Renamed ${b.name} to ${n}`);
+  const old = b.name;
   b.name = n;
+  if (typeof prtRenameParts === 'function') prtRenameParts(b, old); // v9.55 machine parts follow the name
   changed();
 }
 function streamProps(s) {

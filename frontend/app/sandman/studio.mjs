@@ -113,6 +113,19 @@ export function write(document) {
   }
   restore(JSON.stringify(document))
   /*
+   * The loop's own maintenance, not the one before it.
+   *
+   * The studio's `restore` keeps the maintenance already in memory (so Undo
+   * never takes a logged job away). Opening another loop is not an undo: kept,
+   * it handed every loop the maintenance of whatever was open before — first of
+   * all the 533 plans of the sample loop the studio loads as it starts.
+   */
+  const DOC = peek('DOC')
+  if (DOC) {
+    if (document?.DOC?.maint) DOC.maint = JSON.parse(JSON.stringify(document.DOC.maint))
+    else delete DOC.maint
+  }
+  /*
    * The page before the redraw, so the frame is part of the first paint rather
    * than appearing a moment later — and so the publish fit, which runs
    * immediately after this, already has a page to fit to.
@@ -393,11 +406,25 @@ export function centreEmptyCardOnTheCanvas() {
 
   // Panning and zooming both end up as a transform on the canvas group or a
   // redraw of the page outline; scrolling moves the wrapper under it.
+  /*
+   * Only while the card is on screen. The canvas is a running plant: belts,
+   * valves and readings change their attributes many times a frame, and a
+   * watcher left on it records every one of those changes for a card that is
+   * hidden whenever there is a drawing at all.
+   */
   const canvas = document.getElementById('cv')
-  if (canvas) new MutationObserver(soon).observe(canvas, {
-    attributes: true, subtree: true, childList: true, attributeFilter: ['transform', 'd', 'x', 'y', 'width', 'height'],
-  })
-  new MutationObserver(soon).observe(card, { attributes: true, attributeFilter: ['hidden'] })
+  const onCanvas = canvas ? new MutationObserver(soon) : null
+  const follow = () => {
+    if (!onCanvas) return
+    onCanvas.disconnect()
+    if (!card.hidden) {
+      onCanvas.observe(canvas, {
+        attributes: true, subtree: true, childList: true, attributeFilter: ['transform', 'd', 'x', 'y', 'width', 'height'],
+      })
+    }
+  }
+  new MutationObserver(() => { follow(); soon() }).observe(card, { attributes: true, attributeFilter: ['hidden'] })
+  follow()
   wrap.addEventListener('scroll', soon, { passive: true })
   window.addEventListener('resize', soon)
 

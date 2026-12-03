@@ -21,7 +21,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   openAlertMonitor = function (tab) {
     const r = prev.apply(this, arguments);
     const h = document.querySelector('.em-h h3');
-    if (h) h.textContent = tab === 'rules' ? 'Engineered alert' : 'Alert history';
+    if (h) h.textContent = tab === 'rules' ? 'Calculated field alert' : 'Alert history';
     return r;
   };
 }
@@ -43,7 +43,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 /* ---- v10.4 clean-up round 2 ----
    1 "Deadlines & people" and 2 "Ticket rules" are hidden: tickets are set per parameter with "Ticket after"
-     (Tag alerts / Engineered alerts) and run Open → In progress → Closed, with no deadlines or PINs.
+     (Tag alerts / Calculated field alerts) and run Open → In progress → Closed, with no deadlines or PINs.
    3 old advanced routing rules are removed: only the zone → team and "Critical — any zone" settings remain.
    4 teams with no email address are flagged in red, so an alert is never silently not emailed. */
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -92,7 +92,7 @@ function asAddrWarn() {
   const L = [];
   if (none.length) L.push(`<div>⚠ <b>No email address:</b> ${none.map(esc).join(', ')} — add addresses in Teams &amp; emails, or these teams get nothing.</div>`);
   if (zones.length) L.push(`<div>⚠ <b>Critical alerts from these zones reach nobody by email:</b> ${zones.map(esc).join(', ')} — tick a team that has addresses.</div>`);
-  if (eng.length) L.push(`<div>⚠ <b>Engineered alerts with nobody to email:</b> ${eng.map(esc).join(', ')}.</div>`);
+  if (eng.length) L.push(`<div>⚠ <b>Calculated field alerts with nobody to email:</b> ${eng.map(esc).join(', ')}.</div>`);
   return L.length ? `<div class="as-noaddr">${L.join('')}</div>` : '';
 }
 {

@@ -99,6 +99,7 @@ function eqInspector(b) {
  ${typeof followCapable === 'function' && followCapable(b) ? `<label class="ix-c" title="When everything feeding it has stopped, it runs on for the run-out time and then waits (Idle — no feed); it starts again with its feed"><input type="checkbox" id="ixFollow" ${b.props.follow !== false ? 'checked' : ''}> Follows its feed (idles when its feed stops)</label>${b.props.follow !== false ? `<label class="ix-f">Run-out before idling<select id="ixRunout">${[0, 5, 10, 20, 30, 60, 120].map(s => `<option value="${s}" ${(b.props.runout ?? 10) === s ? 'selected' : ''}>${s ? s + ' s' : 'none'}</option>`).join('')}</select></label>` : ''}` : ''}
  <div class="ix-acts">${typeof rpIsEquipment === 'function' && rpIsEquipment(b) ? `<button class="ib" id="ixRep" ${ed} title="Replace this equipment with another drawing (keeps name, readings and connections)">Replace…</button>` : ''}<button class="ib" id="ixDup" ${ed}>Duplicate</button><button class="ib ix-del" id="ixDel" ${ed}>Delete</button></div>
 </section>
+${typeof prtInspHTML === 'function' ? prtInspHTML(b, ed) : ''}
 ${b.type === 'statusLamp' && typeof lampInspHTML === 'function' ? lampInspHTML(b, ed) : ''}
 ${typeof collectedHTML === 'function' ? collectedHTML(b) : ''}
 ${b.grp && typeof grpInfo === 'function' ? (() => {
@@ -141,6 +142,22 @@ ${
  ${b.tags.some(t => REG[t.id]?.role === 'bent') ? `<button class="ix-row" data-goto="presc"><b>Prescription</b><span>Additive dosing</span></button>` : ''}
 </section></div>`;
 }
+/* v9.50 — the rest of the alert configuration (see alBand in 02-model): set-point band, persistence, no data,
+ * valid range, incidents on/off, and "Suggest from data" when plant data is loaded for this reading */
+function alFieldsHTML(b, t, ed) {
+  const others = b.tags.map(x => x.id).filter(id => id !== t.id && REG[id] && !REG[id].text);
+  const spOpt = `<option value="">none — use Low / High</option>${others.map(id => `<option value="${esc(id)}" ${t.alSp === id ? 'selected' : ''}>${esc(REG[id].desc || id)}</option>`).join('')}${t.alSp && !others.includes(t.alSp) ? `<option value="${esc(t.alSp)}" selected>${esc(t.alSp)}</option>` : ''}`;
+  const sug = typeof plOn === 'function' && plOn() && plKeyOf(t.id) && plKeyOf(t.id) !== '@comp';
+  return `<div class="ix-al">
+  <div class="ix-2"><label class="ix-f">Set point reading<select data-ix="alSp" ${ed}>${spOpt}</select></label><label class="ix-f">± tolerance<input type="number" step="any" data-ix="alTol" value="${t.alTol ?? ''}" placeholder="—" ${ed}></label></div>
+  <div class="ix-2"><label class="ix-f">Breach must last<input type="number" step="any" min="0" data-ix="alN" value="${t.alN ?? ''}" placeholder="1" ${ed}></label><label class="ix-f">&nbsp;<select data-ix="alNU" ${ed}><option value="rows" ${t.alNU !== 'min' ? 'selected' : ''}>readings</option><option value="min" ${t.alNU === 'min' ? 'selected' : ''}>minutes</option></select></label></div>
+  <div class="ix-2"><label class="ix-f">No data after (min)<input type="number" step="any" min="0" data-ix="alNoData" value="${t.alNoData ?? ''}" placeholder="—" ${ed}></label><label class="ix-f">Valid range<span class="ix-rng"><input type="number" step="any" data-ix="alVmin" value="${t.alVmin ?? ''}" placeholder="min" ${ed}><input type="number" step="any" data-ix="alVmax" value="${t.alVmax ?? ''}" placeholder="max" ${ed}></span></label></div>
+  <label class="ix-c"><input type="checkbox" data-ix="alInc" ${t.alInc !== false ? 'checked' : ''} ${ed}> Record incidents for traceability</label>
+  <p class="ix-hint">A set point reading replaces Low / High with set point ± tolerance. A breach becomes an incident when it lasts as set. Outside the valid range the sensor is not measuring.</p>
+  ${t.limSug ? `<p class="ix-hint ix-sug">Suggested from the plant data on ${esc(t.limSug)} — check and change if needed.</p>` : ''}
+  ${sug ? `<div class="ix-acts"><button class="ib" data-ixa="sug" ${ed} title="Fill the limits from the plant data loaded for this reading">Suggest from data</button></div>` : ''}
+ </div>`;
+}
 function readingCard(b, bt, t, i, ed) {
   const v = typeof val === 'function' ? val(t.id) : null,
     own = bt.own || (t.link && t.link.src !== eqSource(b)) || (!t.link && eqSource(b)),
@@ -160,13 +177,14 @@ function readingCard(b, bt, t, i, ed) {
   <label class="ix-f">Parameter<input data-ix="desc" value="${esc(t.desc || '')}" ${ed}></label>
   <div class="ix-2"><label class="ix-f">Unit<input data-ix="unit" value="${esc(t.unit || '')}" ${ed}></label><label class="ix-f">Decimals<select data-ix="d" ${ed}>${[0, 1, 2, 3].map(x => `<option ${x === (t.d ?? 1) ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
  </div>
- ${b.type === 'statusLamp' ? '' : `<div class="ix-grp"><h5>Limits</h5>
+ ${b.type === 'statusLamp' ? '' : `<div class="ix-grp"><h5>Limits and alerts</h5>
   <div class="ix-4"><label class="ix-f">Low-low<input type="number" step="any" data-ix="ll" value="${t.ll ?? ''}" placeholder="—" ${ed}></label><label class="ix-f">Low<input type="number" step="any" data-ix="lo" value="${t.lo ?? ''}" placeholder="—" ${ed}></label><label class="ix-f">High<input type="number" step="any" data-ix="hi" value="${t.hi ?? ''}" placeholder="—" ${ed}></label><label class="ix-f">High-high<input type="number" step="any" data-ix="hh" value="${t.hh ?? ''}" placeholder="—" ${ed}></label></div>
   <p class="ix-hint">Outside Low–High the value turns amber; outside Low-low / High-high it raises an alarm.</p>
+  ${alFieldsHTML(b, t, ed)}
  </div>`}
  <div class="ix-grp"><h5>On the canvas</h5>
   <label class="ix-c"><input type="checkbox" data-ix="show" ${bt.show ? 'checked' : ''} ${ed}> Show this value next to the equipment</label>
-  <div class="ix-acts">${b.type === 'statusLamp' ? '' : '<button class="ib" data-ixa="trend">↗ Trend</button>'}<button class="ib" data-ixa="full" ${ed}>All tag settings…</button><button class="ib ix-del" data-ixa="rm" ${ed}>Remove</button></div>
+  <div class="ix-acts">${b.type === 'statusLamp' ? '' : '<button class="ib" data-ixa="trend">↗ Trend</button>'}<button class="ib" data-ixa="score" title="Design a score card (KPI tile) from this reading">▣ Score card</button><button class="ib" data-ixa="full" ${ed}>All tag settings…</button><button class="ib ix-del" data-ixa="rm" ${ed}>Remove</button></div>
  </div>
 </div></details>`;
 }
@@ -185,7 +203,8 @@ function bindEqInspector(b) {
     fn();
     changed();
   };
-  if (b.type === 'statusLamp' && typeof lampWire === 'function') lampWire(root, b, edit); // status lamp rules
+  if (typeof prtWire === 'function') prtWire(root, b); // v9.55 machine parts
+  if (b.type === 'statusLamp' && typeof lampWire === 'function') lampWire(root, b, edit); // v9.54 status lamp rules
   if (typeof dbWire === 'function') dbWire(root, b); // v4.2 Database → Table → Tag +
   // v6.1 follow the feed / group control
   on('#ixFollow', 'onchange', e => edit(() => (e.target.checked ? delete b.props.follow : (b.props.follow = false))));
@@ -325,6 +344,10 @@ function bindEqInspector(b) {
         if (k === 'show') return edit(() => (bt.show = el.checked));
         if (k === 'desc' || k === 'unit') return edit(() => (t[k] = el.value));
         if (k === 'd') return edit(() => (t.d = +el.value));
+        if (k === 'alSp') return edit(() => (el.value ? (t.alSp = el.value) : delete t.alSp));
+        if (k === 'alNU') return edit(() => (t.alNU = el.value));
+        if (k === 'alInc') return edit(() => (t.alInc = el.checked));
+        if (['ll', 'lo', 'hi', 'hh', 'alTol'].includes(k)) delete t.limSug; // the engineer has set it
         // numbers: limits and demo value
         edit(() => {
           const v = el.value === '' ? null : +el.value;
@@ -342,7 +365,12 @@ function bindEqInspector(b) {
         (x.onclick = () => {
           const a = x.dataset.ixa;
           if (a === 'trend') openTrend(t.id);
+          else if (a === 'score') scOpen(t.id);
           else if (a === 'full') tagForm(t.id, b);
+          else if (a === 'sug') {
+            const r = typeof plSuggest === 'function' ? edit(() => plSuggest(t.id, b)) : null;
+            toast(t.limSug ? `Limits suggested from ${(plS().SER[plKeyOf(t.id)]?.n || 0).toLocaleString()} plant values — check them` : 'No plant data for this reading');
+          }
           else if (a === 'rm')
             edit(() => {
               b.tags.splice(+card.dataset.i, 1);

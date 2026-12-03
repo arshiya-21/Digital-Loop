@@ -1,0 +1,45 @@
+/* v9.49 — Plant data for traceability */
+.pl-d{display:flex;flex-direction:column;gap:12px;min-width:min(1100px,94vw)}
+.pl-d h3{margin:0;padding-right:30px}
+.pl-d .note{line-height:1.5}
+.pl-st{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:8px;padding:9px 12px;background:var(--panel2)}
+.pl-st.on{border-left-color:#1f9d55}
+.pl-st span{color:var(--muted);font-size:12.5px}
+.pl-load{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pl-file{cursor:pointer}
+.pl-set{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:10px;align-items:center}
+.pl-ln{display:flex;align-items:center;gap:6px;font-size:13px}
+.pl-ln select{min-width:120px}
+.pl-t td{vertical-align:middle}
+.pl-t input[type=number]{width:74px;padding:3px 5px;font:12px var(--mono)}
+.pl-li{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12.5px}
+.pl-src{display:block;margin-top:2px}
+.pl-on{font:11.5px var(--mono);color:#15803d}
+.pl-more summary{cursor:pointer;margin:8px 0 4px;color:var(--muted);font-size:12.5px}
+.pl-cs{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.45}
+.pl-c.warn::marker{color:#d97706}
+.pl-c.warn{color:var(--text)}
+.pl-c.info{color:var(--muted)}
+.ib.pl-on,#plBar.pl-on{border-color:#1f9d55;color:#15803d}
+.tw-lim{margin:2px 0 4px;font-size:12px}
+.ix-al{display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--line)}
+.ix-rng{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.ix-sug{color:#a16207}
+.pl-al{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:12.5px}
+.pl-sg{font:600 10.5px var(--sans);color:#a16207;background:#fbf3d0;border-radius:4px;padding:0 5px}
+
+/* v9.63 — PLC log on the loop */
+#plogBar{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:12px;z-index:60;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:calc(100vw - 32px);padding:7px 10px;border-radius:12px;background:var(--panel,#fff);color:var(--ink,#0f172a);border:1px solid var(--line,#d0d7de);box-shadow:0 8px 28px rgba(15,23,42,.18);font-size:13px}
+#plogBar .pl-dot{width:9px;height:9px;border-radius:50%;background:#2f8f46;box-shadow:0 0 0 3px rgba(47,143,70,.18);animation:plPulse 1.6s infinite}
+@keyframes plPulse{50%{opacity:.35}}
+#plogBar .pl-nm{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut,#64748b)}
+#plogBar input[type=range]{width:220px;accent-color:#2f8f46}
+#plogBar .pl-t{min-width:150px;font-variant-numeric:tabular-nums}
+#plogBar .ib{padding:4px 10px}
+.plg .pl-rg{display:inline-flex;gap:4px}
+.plg .pl-rg input{width:64px;padding:3px 5px}
+.plg .pl-rg input[data-k=unit]{width:56px}
+.plg select{max-width:220px}
+.plg .pl-ck{display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:600}
+@media (max-width:700px){#plogBar input[type=range]{width:120px}#plogBar .pl-nm{display:none}}
+.pbar .p-plog{background:#2f8f46;color:#fff}

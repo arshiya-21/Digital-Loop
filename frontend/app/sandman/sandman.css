@@ -310,10 +310,12 @@ body.dl-viewer #left {
    than no exit at all. The way out of Digital Loop is Back, which is in the
    bar beside these. */
 body.dl-viewer #pExit,
-body.dl-viewer #pExit2,
-body.dl-viewer #pMain {
+body.dl-viewer #pExit2 {
   display: none !important;
 }
+/* Main screen is not a way out: it brings the whole loop back into view (and
+   closes Tickets, Maintenance, an area). It follows SandMan user access like
+   every other bar button — see publish-view.mjs. */
 
 /* In the publish view the strip sits in that view's own bar, which is dark,
    roomy and the only chrome an operator sees. It keeps its meaning and drops
@@ -363,9 +365,7 @@ body.dl-viewer #pMain {
  * administrator's question, and it is still there in the header, where
  * designing is done.
  */
-#pbar .pinfo {
-  display: none !important;
-}
+/* ORBIX v59 shows the state and the clock in the right island (see the bar styles below). */
 
 .dl-linebar.dl-in-publish .dl-publish {
   display: none !important;
@@ -381,10 +381,14 @@ body.dl-viewer #pMain {
  * studio's own demo sources, which this build does not use: the foundry's
  * database arrives with the launch and the tagging is done per reading.
  */
-.docA .bc,
-header .gw {
-  display: none !important;
-}
+/* ORBIX v59 shows the breadcrumb ("ORBIX ›", orbix-shell.mjs) and the data
+   sources chip. The chip now counts the plant's own registered databases
+   (databases.mjs replaced the demo sources), so it says something true:
+   "1 data sources · 152/269 tags linked". Its text is held short, as ORBIX
+   does on screens under 1700 px, so the theme button never runs off the end. */
+body.ox-shell .hdrA .gw span { max-width: 120px !important; }
+body.ox-shell header.hdr .r { min-width: 0; flex-wrap: nowrap; }
+body.ox-shell header.hdr .r > * { flex: none; }
 
 /*
  * One foundry name, not two.
@@ -430,9 +434,10 @@ body.present #cwrap {
  * somebody leaves this screen. `!important` because the studio sets `display`
  * on several of these itself as it shows and hides the bar.
  */
-body.dl-no-loop #pbar > button,
-body.dl-no-loop #pbar > .pinfo,
-body.dl-no-loop #pbar > .pfit {
+body.dl-no-loop #pbar .ox-isl > button:not(#pExit):not(#oxFs):not(#oxHd),
+body.dl-no-loop #pbar .ox-seg > button,
+body.dl-no-loop #pbar .pinfo,
+body.dl-no-loop #pbar .pfit {
   display: none !important;
 }
 
@@ -449,9 +454,9 @@ body.dl-no-loop #pbar > .pfit {
  * Fault alarm stays — it lists what the readings themselves are saying, and
  * that is real.
  */
-#pbar > #pDiag,
-#pbar > #pSound,
-#pbar > #pReset {
+#pbar #pDiag,
+#pbar #pSound,
+#pbar #pReset {
   display: none !important;
 }
 
@@ -486,7 +491,7 @@ body.dl-no-loop #pbar > .pfit {
  * The overlay itself is kept: the dock's Alerts tab still opens it, and it is
  * the only view that lists alarms in Design mode.
  */
-#pbar > #pAlarm {
+#pbar #pAlarm {
   display: none !important;
 }
 
@@ -644,7 +649,7 @@ body.mpon .mp-p1 span {
  * and a button that disappears reads as something broken where this is
  * something coming.
  */
-#pbar > .dl-under-development {
+#pbar .dl-under-development {
   opacity: 0.55;
   cursor: not-allowed;
   filter: grayscale(1);
@@ -1332,3 +1337,586 @@ body.present .dl-empty {
   border: 1px solid var(--line);
   border-radius: 999px;
 }
+
+/* ===== Production records (production.mjs) ===== */
+.dlprod { min-width: min(980px, 92vw); max-width: 100%; }
+.dlprod h3 { margin: 0 0 4px; }
+.dlprod h3 small { font-weight: 500; color: var(--muted); margin-left: 8px; font-size: 0.7em; }
+.dlprod-bar-row { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin: 12px 0 6px; }
+.dlprod-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dlprod-field > label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.dlprod-grow { flex: 1 1 240px; }
+.dlprod-grow select { width: 100%; }
+.dlprod-datebox { display: flex; gap: 4px; align-items: center; }
+.dlprod-datebox input[type='date'], .dlprod select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
+.dlprod-segs { display: flex; gap: 4px; flex-wrap: wrap; }
+.dlprod-seg { display: flex; flex-direction: column; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; line-height: 1.2; }
+.dlprod-seg small { font-weight: 400; font-size: 10px; color: var(--muted); }
+.dlprod-seg:hover { border-color: var(--accent); }
+.dlprod-seg.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dlprod-seg.on small { color: rgba(255, 255, 255, 0.85); }
+.dlprod-title { font-weight: 700; margin: 10px 0 8px; }
+.dlprod-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 4px; }
+.dlprod-tile { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel2); display: flex; flex-direction: column; gap: 2px; }
+.dlprod-tile span { font-size: 11px; color: var(--muted); }
+.dlprod-tile b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.dlprod-h { margin: 14px 0 6px; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dlprod-tools { display: inline-flex; gap: 10px; align-items: center; font-weight: 400; }
+.dlprod-chk { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; cursor: pointer; }
+.dlprod-chart { width: 100%; height: auto; display: block; }
+.dlprod-bar { fill: var(--accent); opacity: 0.85; }
+.dlprod-bad { fill: #d93636; }
+.dlprod-grid { stroke: var(--line); stroke-width: 1; }
+.dlprod-ax { fill: var(--muted); font-size: 9px; }
+.dlprod-legend { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.dlprod-key { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); display: inline-block; }
+.dlprod-key-bad { background: #d93636; margin-left: 8px; }
+.dlprod-tbl { overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.dlprod-list { max-height: 320px; }
+.dlprod-tbl table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dlprod-tbl th { position: sticky; top: 0; background: var(--panel2); text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); font-weight: 600; white-space: nowrap; }
+.dlprod-tbl td { padding: 5px 10px; border-bottom: 1px solid var(--line); }
+.dlprod-tbl .n { text-align: right; font-variant-numeric: tabular-nums; }
+.dlprod-tbl .mono { font-family: var(--mono, monospace); }
+.dlprod-tbl small { color: var(--muted); }
+.dlprod-tbl tr[data-pattern] { cursor: pointer; }
+.dlprod-tbl tr[data-pattern]:hover td, .dlprod-tbl tr.sel td { background: var(--accent-l); }
+.dlprod-msg { padding: 28px 12px; text-align: center; color: var(--muted); }
+.dlprod-err { color: #b42318; }
+.dlprod-src { margin: 10px 0 0; font-size: 11px; color: var(--muted); }
+
+/* The demo loop banner — shown over a line with nothing saved; see showDemo in index.mjs. */
+.dl-demo-note {
+  position: absolute;
+  bottom: 14px;
+  left: 226px; /* clear of the overview map in the corner */
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid #e3c27a;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #6b4a0d;
+  font: 500 12.5px "IBM Plex Sans", system-ui, sans-serif;
+  box-shadow: 0 8px 22px -14px rgba(60, 40, 0, .45);
+  white-space: nowrap;
+}
+.dl-demo-note b { font-weight: 700; color: #8a5a00; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.dl-demo-note span { overflow: hidden; text-overflow: ellipsis; }
+.dl-demo-note button {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #6c8a1d;
+  color: #fff;
+  font: 600 12px "IBM Plex Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+.dl-demo-note button:hover { background: #5f7b17; }
+
+/* ======================================================================
+ * Administration (ORBIX v59) — see admin.mjs
+ *
+ * One page for teams, alert emails, tag alerts and tickets, opened from the
+ * line strip by administrators and by viewers with "Administration" in
+ * SandMan user access. No Data Management: that is ORBIX's, not ours.
+ * ==================================================================== */
+
+/*
+ * ORBIX v59's base changes to the studio (BASE_CSS in its index.html).
+ *
+ * Administration is in the header, not the ribbon. Calculated tags and the
+ * calculated-field (engineered) alerts are switched off there; so they are
+ * here. "New equipment" is a plain blue button.
+ */
+.rtabs [data-rt="admin"],
+.rpanel[data-rp="admin"] {
+  display: none !important;
+}
+#bCalc, [data-ads="ctag"], #adCtNew, #adCtEdit, .ad-fxb { display: none !important; }
+/* Calculated-field (engineered) alerts and routing stay: they are part of Digital
+   Loop's Administration (ORBIX v59 hides them; this product keeps what it built). */
+.left .libbar #bNewEq {
+  background: #1f6feb !important; background-image: none !important; border-color: #1f6feb !important;
+  color: #fff !important; box-shadow: 0 2px 6px rgba(31, 111, 235, .3) !important;
+}
+.left .libbar #bNewEq:hover { background: #1a5fd0 !important; border-color: #1a5fd0 !important; }
+.plh-att2 .sc span.bd { background: transparent !important; }
+#cvbox { will-change: auto !important; }
+body.present .pbar { box-sizing: border-box; }
+/* The ORBIX header's lockup: MPM INFOSOFT / ORBIX / LIVE PLANT INTELLIGENCE. */
+.oxlk { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1; text-decoration: none; flex: none; }
+.oxlk span { display: block !important; }
+.oxlk .co { font: 700 9.5px Inter, system-ui, sans-serif; letter-spacing: .18em; color: #111827; }
+.oxlk img { height: 24px; width: auto; display: block; }
+.oxlk .tg { font: 600 8px Inter, system-ui, sans-serif; letter-spacing: .22em; white-space: nowrap; color: #5f7b17; }
+
+/* ======================================================================
+ * ORBIX v59 application header — see orbix-shell.mjs
+ * ==================================================================== */
+body.ox-shell .app {
+  height: calc(100vh - 60px);
+  height: calc(100dvh - 60px);
+  margin-top: 60px;
+}
+.ox-hb {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 57;
+  height: 60px;
+  display: flex; align-items: center; gap: 24px;
+  padding: 0 20px;
+  background: #fff;
+  color: #1f2937;
+  border-bottom: 1px solid #e3e8ef;
+  box-shadow: 0 1px 0 rgba(20, 30, 10, .02), 0 6px 18px -14px rgba(20, 30, 10, .25);
+  font-family: "Inter", "IBM Plex Sans", system-ui, sans-serif;
+  transition: transform .25s ease;
+}
+.ox-logo { display: flex; align-items: center; flex: none; }
+.ox-tabs { display: flex; align-items: center; gap: 4px; height: 100%; }
+/* !important: the studio styles every <button> on the page, and these are buttons. */
+.ox-hb .ox-mod {
+  display: flex; align-items: center; gap: 9px;
+  height: 40px !important; padding: 0 14px !important;
+  border: 0 !important; border-radius: 10px !important; background: none !important;
+  color: #52525b !important; font: 500 15px "Inter", "IBM Plex Sans", system-ui, sans-serif !important;
+  white-space: nowrap; cursor: pointer; box-shadow: none !important;
+}
+.ox-hb .ox-mod[hidden] { display: none !important; }
+.ox-hb .ox-mod:hover { color: #111827 !important; background: #eef1f5 !important; }
+.ox-hb .ox-mod.on { color: #334155 !important; background: #eaf0f7 !important; font-weight: 600 !important; }
+.ox-hb .ox-mod svg { width: 20px; height: 20px; color: #52525b; }
+.ox-hb .ox-mod.on svg { color: #6c8a1d; }
+.ox-r { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13.5px; min-width: 0; }
+.ox-hb .ox-chip {
+  display: inline-flex; align-items: center; height: 34px !important; flex: none;
+  border: 1px solid #e3e8ef !important; border-radius: 999px !important; padding: 0 13px !important;
+  background: #fff !important; color: #3f3f46 !important; font: 500 13.5px "Inter", system-ui, sans-serif !important;
+  white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: none !important;
+}
+.ox-hb .ox-live { font-size: 13px !important; flex: none; }
+.ox-chip:hover { border-color: #a7cc3c; color: #111827; background: #f8fafc; }
+.ox-plant { cursor: default; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.ox-live { display: flex; gap: 6px; align-items: center; font: 500 12.5px "IBM Plex Mono", monospace; color: #16a34a; white-space: nowrap; }
+.ox-live .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+.ox-live #oxClk { color: #3f3f46; }
+.ox-av {
+  width: 32px; height: 32px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: linear-gradient(180deg, #8cad2c, #5f7b17); color: #fff;
+  border: 1px solid #5f7b17; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
+  font: 600 12.5px "Inter", system-ui, sans-serif;
+}
+/* The cockpit's lines, in the header: the studio's line strip, dressed as ORBIX chips.
+   The plant is the chip beside it; Administration is the header's tab; Back is the
+   header's own link — so the strip shows the line picker and, for admins, the publish pill. */
+/* Nothing in the header shrinks into its neighbour: every item keeps its own
+   width, and the least needed ones give way on narrower screens (below). */
+.ox-hb { gap: 18px !important; }
+.ox-hb .ox-r { gap: 8px !important; flex-wrap: nowrap; }
+.ox-hb .ox-r > * { flex: none; }
+.ox-hb .ox-tabs, .ox-hb .ox-logo { flex: none; }
+.ox-hb .ox-mod svg { width: 18px; height: 18px; }
+.ox-hb .ox-lines { display: flex; align-items: center; flex: none; }
+.ox-hb .ox-lines .dl-linebar { gap: 8px; margin: 0; padding: 0; flex: none; }
+.ox-hb .ox-lines .dl-linebar > * { flex: none; }
+.ox-hb .ox-av { width: 30px; height: 30px; font-size: 12px; }
+.ox-hb .ox-lines #dlPlant,
+.ox-hb .ox-lines .dl-back,
+.ox-hb .ox-lines .dl-adm-btn { display: none !important; }
+.ox-hb .ox-lines #dlLine {
+  height: 34px; min-width: 0; width: auto; max-width: 200px;
+  padding: 0 30px 0 13px; border: 1px solid #e3e8ef; border-radius: 999px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;
+  appearance: none; -webkit-appearance: none;
+  color: #1f2937; font: 500 13.5px Inter, system-ui, sans-serif; cursor: pointer;
+}
+.ox-hb .ox-lines #dlLine:hover { border-color: #a7cc3c; }
+.ox-hb .ox-lines .dl-publish { height: 30px; border-radius: 999px; font-size: 12px; padding: 0 12px; white-space: nowrap; }
+.ox-hb .ox-user { display: flex; align-items: center; gap: 8px; }
+.ox-hb .ox-who { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.ox-hb .ox-who b { font: 600 13px Inter, system-ui, sans-serif; color: #111827; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.ox-hb .ox-who small { font: 500 11px Inter, system-ui, sans-serif; color: #5f7b17; white-space: nowrap; }
+.ox-hb .ox-back { font-weight: 600 !important; color: #2c4458 !important; }
+.ox-hb .ox-back:hover { color: #111827 !important; }
+.ox-hb .ox-plant { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Where ORBIX has "Plant 1 ▾": the foundry above, the line below (a dropdown of
+   every line, or the one line's name), in a single chip. */
+.ox-hb .ox-place {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  height: 42px; padding: 0 6px 0 14px;
+  border: 1px solid #e3e8ef; border-radius: 12px; background: #fff;
+}
+.ox-hb .ox-place.single { padding-right: 14px; }
+.ox-hb .ox-place:hover { border-color: #a7cc3c; }
+.ox-hb .ox-place > small {
+  font: 700 9.5px Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  color: #6b7686; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; line-height: 1.1;
+}
+.ox-hb .ox-place .ox-oneline { font: 600 13.5px Inter, system-ui, sans-serif; color: #1f2937; white-space: nowrap; line-height: 1.2; }
+.ox-hb .ox-place.single .ox-lines { display: none; }
+.ox-hb .ox-place .ox-lines #dlLine {
+  height: 20px !important; min-width: 0; max-width: 220px;
+  padding: 0 22px 0 0 !important; border: 0 !important; border-radius: 0 !important;
+  background-color: transparent !important; background-position: right 4px center !important;
+  font: 600 13.5px Inter, system-ui, sans-serif !important; color: #1f2937; line-height: 20px;
+}
+.ox-hb .ox-pub:empty { display: none; }
+.ox-hb .ox-pub .dl-publish { height: 30px; border-radius: 999px; font-size: 12px; padding: 0 12px; white-space: nowrap; }
+/* ORBIX's spacing on the right: a few items, evenly apart. */
+.ox-hb .ox-r { gap: 14px !important; }
+/* The way back lives in the publish bar, before Exit. The header shows it whenever
+   that bar cannot be seen: while designing, and over the Administration page. */
+body.present:not(.dl-adm-on) .ox-hb .ox-back { display: none !important; }
+body.dl-orbix-bar.present #pbar .ox-bk {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 9px;
+  background: #eef1f5; color: #2c4458; font: 600 13px Inter, "IBM Plex Sans", system-ui, sans-serif;
+  text-decoration: none; white-space: nowrap; flex: none;
+}
+body.dl-orbix-bar.present #pbar .ox-bk:hover { background: #e2e8f0; color: #111827; }
+body.dl-orbix-bar.present #pbar .ox-bk .ox-i { margin-right: 6px; }
+/* Narrower screens: the least needed item goes first. */
+@media (max-width: 1750px) { .ox-hb .ox-fs { display: none !important; } }
+@media (max-width: 1600px) { .ox-hb .ox-who { display: none; } }
+@media (max-width: 1450px) { .ox-hb .ox-pub { display: none !important; } }
+@media (max-width: 1250px) { .ox-hb .ox-live { display: none !important; } .ox-hb .ox-mod .ox-lb { display: none; } }
+
+/* The publish view is the plant and its bar; the header slides away, as in ORBIX. */
+body.ox-shell.present .ox-hb { transform: translateY(-102%); }
+body.ox-shell.present .app { height: 100vh; height: 100dvh; margin-top: 0; }
+/* Administration page and its bar sit under the ORBIX header. */
+body.ox-shell .dl-adm { top: 60px; }
+body.ox-shell .dl-adm-bar { top: 60px; }
+body.ox-shell.dl-adm-on.dl-adm-card #modal { top: 108px; }
+body.ox-shell.present .dl-adm, body.ox-shell.present .dl-adm-bar { top: 0; }
+body.ox-shell.present.dl-adm-on.dl-adm-card #modal { top: 48px; }
+/* While Administration is open the header is shown even from the publish view. */
+body.ox-shell.present.dl-adm-on .ox-hb { transform: none; }
+body.ox-shell.present.dl-adm-on .dl-adm { top: 60px; }
+body.ox-shell.present.dl-adm-on .dl-adm-bar { top: 60px; }
+body.ox-shell.present.dl-adm-on.dl-adm-card #modal { top: 108px; }
+/* The header's Administration tab replaces the strip's button there. */
+body.ox-shell .dl-linebar:not(.dl-in-publish) .dl-adm-btn { display: none !important; }
+@media (max-width: 1200px) { .ox-live, .ox-fs { display: none; } }
+@media (max-width: 900px) { .ox-mod .ox-lb { display: none; } .ox-hb { gap: 10px; padding: 0 10px; } }
+
+.dl-adm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d5dce6;
+  border-radius: 9px;
+  background: #fff;
+  color: #344054;
+  font: 600 12.5px "IBM Plex Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dl-adm-btn[hidden] { display: none !important; }
+.dl-adm-btn svg { color: #6c8a1d; flex: none; }
+.dl-adm-btn:hover { border-color: #9cc22f; color: #111827; background: #f8faf3; }
+.dl-adm-btn[aria-pressed="true"] { background: #eef4dc; border-color: #9cc22f; color: #3f5410; }
+/* The design header is crowded (name, modes, plant, line, publish, Back):
+   there the button is its icon until the window is wide. */
+@media (max-width: 1919px) {
+  .dl-linebar:not(.dl-in-publish) .dl-adm-btn { width: 32px; padding: 0; justify-content: center; }
+  .dl-linebar:not(.dl-in-publish) .dl-adm-btn span { display: none; }
+}
+
+.dl-adm {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 58; /* over the studio and its publish bar, under the studio's dialogs (60) */
+  overflow: auto;
+  background: #f3f6f9;
+  color: #0b1320;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+body.dl-adm-on .dl-adm { display: block; }
+.dl-adm-in { padding: 28px 40px 40px; }
+.dl-adm-h { display: flex; align-items: flex-start; gap: 16px; }
+.dl-adm-h h2 { font: 600 24px "IBM Plex Sans", system-ui, sans-serif; margin: 0 0 4px; }
+.dl-adm-h p { color: #5b6678; margin: 0; font-size: 14px; }
+.dl-adm-live {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid #e3e8ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #344054;
+  font: 600 13.5px "IBM Plex Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+.dl-adm-live svg { color: #6c8a1d; }
+.dl-adm-live:hover { border-color: #7c9c24; color: #3f5410; }
+.dl-adm-loop { margin: 10px 0 0; font: 500 12.5px "IBM Plex Mono", ui-monospace, monospace; color: #7c9c24; }
+.dl-adm-g { margin-top: 26px; }
+.dl-adm-gh { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.dl-adm-gh em {
+  font: 600 13px "IBM Plex Mono", ui-monospace, monospace;
+  font-style: normal;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: #0b0b0c; color: #fff;
+  display: grid; place-items: center; flex: none;
+}
+.dl-adm-gh h3 { font: 600 17px "IBM Plex Sans", system-ui, sans-serif; margin: 0; }
+.dl-adm-gh p { margin: 2px 0 0; color: #5b6678; font-size: 13.5px; }
+.dl-adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.dl-adm-card {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, #fff, #fbfaf9);
+  border: 1px solid #e3e8ef;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 30px -18px rgba(20, 20, 20, .2);
+  cursor: pointer;
+  transition: border-color .2s, transform .2s;
+}
+.dl-adm-card:hover { border-color: #9cc22f; transform: translateY(-2px); }
+.dl-adm-card:focus-visible { outline: 2px solid #9cc22f; outline-offset: 3px; }
+.dl-adm-card i {
+  width: 38px; height: 38px; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  background: linear-gradient(180deg, #f4f8e6, #e6efc4);
+  color: #7c9c24;
+}
+.dl-adm-card div { flex: 1; min-width: 0; }
+.dl-adm-card b { display: block; font: 600 15.5px "IBM Plex Sans", system-ui, sans-serif; margin-bottom: 3px; }
+.dl-adm-card span { color: #5b6678; font-size: 13.5px; }
+.dl-adm-card u { text-decoration: none; color: #9aa3b2; font-size: 22px; flex: none; transition: transform .2s, color .2s; }
+.dl-adm-card:hover u { transform: translateX(3px); color: #7c9c24; }
+
+/* ORBIX v59 Administration "control centre" (its kpi.js, design B): a strip of
+   numbers, then cards with a status pill, a count line and "Open →". */
+/* ORBIX v59 (latest) layout: the strip across the top, then one white panel per
+   group side by side, each a list of compact rows — icon, title and status pill
+   on the first line, the count and "Open →" on the second. */
+.dl-adm .dl-adm-in.cc {
+  max-width: none; margin: 0; padding: 22px 28px 28px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px; align-content: start;
+  font-feature-settings: "cv11", "tnum"; font-family: Inter, "IBM Plex Sans", system-ui, sans-serif;
+}
+.dl-adm .cc > .adh, .dl-adm .cc > .cc-k { grid-column: 1 / -1; }
+.dl-adm .cc .adh h2 { font: 700 28px/1.2 Inter, sans-serif; letter-spacing: -.02em; margin: 0 0 4px; color: #0f172a; }
+.dl-adm .cc .adh p { margin: 0; color: #64748b; font-size: 15px; }
+.dl-adm .cc-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 14px 0 18px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.dl-adm .cc-k > div { padding: 12px 18px; border-right: 1px solid #f1f5f9; }
+.dl-adm .cc-k > div:last-child { border: 0; }
+.dl-adm .cc-k span { display: block; font: 500 12.5px Inter, sans-serif; color: #64748b; }
+.dl-adm .cc-k b { display: block; margin-top: 2px; font: 700 26px/1.2 Inter, sans-serif; letter-spacing: -.02em; color: #0f172a; }
+.dl-adm .cc-k b.warn { color: #b54708; }
+.dl-adm .cc-k b.bad { color: #b42318; }
+.dl-adm .cc > .adg {
+  margin: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;
+  display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+}
+.dl-adm .cc .adgh { display: flex; gap: 12px; align-items: center; padding-bottom: 10px; margin: 0 0 10px; border-bottom: 1px solid #f1f5f9; }
+.dl-adm .cc .adgh em { width: 26px; height: 26px; border-radius: 50%; background: #0f172a; color: #fff; display: grid; place-items: center; font: 600 12.5px Inter, sans-serif; font-style: normal; flex: none; }
+.dl-adm .cc .adgh h3 { margin: 0; font: 650 16px Inter, sans-serif; color: #0f172a; }
+.dl-adm .cc .adgh p { margin: 0; font-size: 13px; color: #64748b; }
+.dl-adm .cc-cards { display: flex; flex-direction: column; gap: 6px; }
+.dl-adm .cc-card {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-areas: "ic tt ps" "ic sb go";
+  column-gap: 12px; row-gap: 1px; align-items: center;
+  padding: 10px 12px; background: #fff; border: 1px solid #eef2f6; border-radius: 10px;
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.dl-adm .cc-card:hover { border-color: #b9cc7a; background: #fafcf5; }
+.dl-adm .cc-card:focus-visible { outline: 2px solid #9cc22f; outline-offset: 2px; }
+.dl-adm .cc-card i { grid-area: ic; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; }
+.dl-adm .cc-card > b { grid-area: tt; font: 600 14px Inter, sans-serif; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-adm .cc-card .cc-ps { grid-area: ps; justify-self: end; }
+.dl-adm .cc-line { grid-area: sb; font-size: 12.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-adm .cc-go { grid-area: go; justify-self: end; display: flex; align-items: center; gap: 5px; font: 600 12.5px Inter, sans-serif; color: #0f172a; }
+.dl-adm .cc-p { flex: none; font: 600 11.5px Inter, sans-serif; border-radius: 999px; padding: 2px 8px; white-space: nowrap; border: 1px solid transparent; }
+.dl-adm .cc-p.ok { background: #ecfdf3; color: #067647; border-color: #abefc6; }
+.dl-adm .cc-p.warn { background: #fffaeb; color: #b54708; border-color: #fedf89; }
+.dl-adm .cc-p.bad { background: #fef3f2; color: #b42318; border-color: #fecdca; }
+.dl-adm .cc-p.info { background: #eff8ff; color: #175cd3; border-color: #b2ddff; }
+@media (max-width: 1400px) { .dl-adm .dl-adm-in.cc { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .dl-adm .dl-adm-in.cc { grid-template-columns: 1fr; } .dl-adm .cc > .adg { margin-bottom: 14px; } .dl-adm .cc-k { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dl-adm .dl-adm-in.cc { padding: 20px 16px; } }
+
+/* A card's screen: the studio's own dialog, full page, under a bar back to the page. */
+.dl-adm-bar {
+  display: none;
+  position: fixed; left: 0; right: 0; top: 0; height: 48px;
+  z-index: 61;
+  align-items: center; gap: 10px;
+  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid #e3e8ef;
+  font: 500 14px "IBM Plex Sans", system-ui, sans-serif;
+  color: #344054;
+}
+body.dl-adm-on.dl-adm-card .dl-adm-bar { display: flex; }
+.dl-adm-bar .sep { color: #b6bdc9; }
+.dl-adm-bar b { font-weight: 600; color: #0b1320; }
+#dlAdmBack {
+  border: 1px solid #e3e8ef; background: #fff; border-radius: 999px;
+  padding: 6px 14px; font: inherit; color: #344054; cursor: pointer;
+}
+#dlAdmBack:hover { border-color: #7c9c24; color: #7c9c24; }
+#dlAdmX {
+  margin-left: auto; width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid #e3e8ef; background: #fff; color: #344054;
+  font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+}
+#dlAdmX:hover { background: #7c9c24; border-color: #7c9c24; color: #fff; }
+
+body.dl-adm-on.dl-adm-card #modal {
+  top: 48px;
+  padding: 0 !important;
+  background: #f3f6f9 !important;
+  place-items: stretch !important;
+  backdrop-filter: none !important;
+}
+body.dl-adm-on.dl-adm-card #mbox {
+  width: 100% !important; max-width: none !important;
+  height: 100% !important; max-height: none !important;
+  margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 24px 40px !important;
+  overflow: auto !important;
+}
+body.dl-adm-on.dl-adm-card #mbox > .mclose { display: none !important; }
+
+
+@media (max-width: 700px) {
+  .dl-adm-in { padding: 20px 16px 32px; }
+  .dl-adm-cards { grid-template-columns: 1fr; }
+  .dl-adm-live span { display: none; }
+  body.dl-adm-on.dl-adm-card #mbox { padding: 16px !important; }
+}
+
+/* ======================================================================
+ * Publish bar — ORBIX v59 (see publish-bar.mjs)
+ *
+ * ORBIX's own bar styles (BAR_CSS in its index.html): two white floating
+ * islands — the controls on the left with the navigation segment at their
+ * head, the state, clock, screen buttons and Exit on the right. Digital
+ * Loop's line strip (Administration, line, Back) sits in the right island.
+ * ==================================================================== */
+body.dl-orbix-bar.present #pbar.pbar{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0!important;padding:0 12px 10px!important;gap:12px!important;align-items:center;overflow:visible!important;flex-wrap:nowrap!important}
+body.dl-orbix-bar.present #pbar .ox-isl{display:flex;align-items:center;gap:4px;padding:6px;border-radius:16px;background:rgba(255,255,255,.96);border:1px solid #E3E8EF;box-shadow:0 10px 28px -8px rgba(20,30,10,.28);backdrop-filter:blur(8px);min-width:0}
+body.dl-orbix-bar.present #pbar .ox-left{flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+body.dl-orbix-bar.present #pbar .ox-left::-webkit-scrollbar{display:none}
+body.dl-orbix-bar.present #pbar .ox-right{margin-left:auto;flex:none}
+body.dl-orbix-bar.present #pbar .ox-seg{display:flex;align-items:center;gap:2px;padding:3px;border-radius:12px;background:#EEF2E7;margin-right:4px;flex:none}
+body.dl-orbix-bar.present #pbar .ox-isl button{height:36px!important;padding:0 12px!important;border-radius:9px!important;background:transparent!important;color:#3A4352!important;border:0!important;font:600 13px Inter,"IBM Plex Sans",system-ui,sans-serif!important;letter-spacing:0!important;box-shadow:none!important;white-space:nowrap;margin:0!important;animation:none!important;flex:none;min-width:0!important;transition:background .15s;align-items:center}
+body.dl-orbix-bar.present #pbar .ox-isl button:not([hidden]){display:inline-flex}
+body.dl-orbix-bar.present #pbar .ox-isl button:hover{background:#F1F5EA!important}
+body.dl-orbix-bar.present #pbar .ox-i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:7px;flex:none}
+body.dl-orbix-bar.present #pbar .p10t{margin:0!important;font:inherit!important;display:inline!important}
+body.dl-orbix-bar.present #pbar #pMain{background:#6C8A1D!important;color:#fff!important}
+body.dl-orbix-bar.present #pbar #pMain:hover{background:#5F7B17!important}
+body.dl-orbix-bar.present #pbar #pAlarm,body.dl-orbix-bar.present #pbar #pMon{background:#B42318!important;color:#fff!important}
+body.dl-orbix-bar.present #pbar #pAlarm:hover,body.dl-orbix-bar.present #pbar #pMon:hover{background:#9A1D14!important}
+body.dl-orbix-bar.present #pbar .ox-c,body.dl-orbix-bar.present #pbar .mnt-badge,body.dl-orbix-bar.present #pbar .tkp-n{display:inline-grid!important;place-items:center;min-width:20px;height:18px;padding:0 6px!important;border-radius:9px!important;font:700 11px Inter,sans-serif!important;font-style:normal!important;margin:0 0 0 7px!important;position:static!important;vertical-align:1px;line-height:18px!important;box-shadow:none!important;border:0!important}
+body.dl-orbix-bar.present #pbar .ox-c{background:#fff;color:#B42318}
+body.dl-orbix-bar.present #pbar .mnt-badge{background:#E8892B!important;color:#fff!important}
+body.dl-orbix-bar.present #pbar .tkp-n{background:#E5484D!important;color:#fff!important}
+body.dl-orbix-bar.present #pbar #pExit{background:#282830!important;color:#fff!important}
+body.dl-orbix-bar.present #pbar #pExit:hover{background:#000!important}
+body.dl-orbix-bar.present #pbar .ox-ib{width:36px;padding:0!important;background:#EEF1F5!important;justify-content:center}
+body.dl-orbix-bar.present #pbar .ox-ib .ox-i{margin:0}
+body.dl-orbix-bar.present #pbar .ox-ib.on{outline:2px solid #1F6FEB;outline-offset:-2px}
+body.dl-orbix-bar.present #pbar .pinfo{display:flex!important;align-items:center;gap:8px;margin:0 6px!important;padding:0!important;color:#5B6678!important;font:500 12.5px Inter,sans-serif!important;white-space:nowrap;background:none!important;border:0!important}
+body.dl-orbix-bar.present #pbar .pinfo #pState{display:inline-flex;align-items:center;gap:7px;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+body.dl-orbix-bar.present #pbar .pinfo #pState i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;margin:0!important}
+body.dl-orbix-bar.present #pbar .pinfo #pClk{font:500 12.5px "IBM Plex Mono",monospace;color:#3A4352}
+body.dl-orbix-bar.present #pbar .p8.on{background:#E3F2E2!important;color:#2F7A33!important}
+/* Digital Loop's strip inside the right island. */
+body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish{margin:0;padding:0 4px;gap:6px}
+body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish #dlPlant{display:none}
+body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish #dlLine{height:36px;border-radius:9px;border:1px solid #E3E8EF;background:#fff;color:#1F2937;min-width:0;max-width:150px}
+body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish .dl-back,body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish .dl-adm-btn{height:36px!important;border-radius:9px!important}
+@media (max-width:1560px){body.dl-orbix-bar.present #pbar .ox-left > button:not(#pMon):not(#pAlarm) .ox-l,body.dl-orbix-bar.present #pbar .ox-left .p10t{display:none!important}body.dl-orbix-bar.present #pbar .ox-left > button:not(#pMon):not(#pAlarm) .ox-i{margin-right:0}body.dl-orbix-bar.present #pbar .pinfo #pState{max-width:150px}body.dl-orbix-bar.present #pbar .dl-adm-btn span{display:none}}
+@media (max-width:1180px){body.dl-orbix-bar.present #pbar .pinfo #pState{display:none}body.dl-orbix-bar.present #pbar .ox-seg .ox-l{display:none}body.dl-orbix-bar.present #pbar .ox-seg .ox-i{margin-right:0}}
+/* "Show header": the ORBIX header over the plant in the publish view. */
+body.ox-shell.present.ox-hb-open .ox-hb{transform:none}
+
+/* ---------------------------------------------------------------------------
+   Equipment KPIs (ORBIX kpi.js, see kpi.mjs). Its pages — Equipment KPI
+   alerts, the KPI library, Component spec limits — are sections beside the
+   Administration home; one is shown at a time, as ORBIX's .view does.
+   --------------------------------------------------------------------------- */
+#dlAdmPage .ox-view { display: none !important; }
+#dlAdmPage .ox-view.on { display: block !important; }
+#dlAdmPage .dl-adm-in.cc.ox-view.on { display: grid !important; }
+#dlAdmPage .ox-view > .ph { min-height: 100%; overflow: auto; padding: 28px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #0f172a; }
+#dlAdmPage .ox-view > .ph h2 { font: 600 24px Inter, system-ui, sans-serif; margin: 0 0 4px; }
+#dlAdmPage .ox-view > .ph > p { color: #5b6678; margin: 0 0 22px; }
+/* The KPI dialogs and pop-overs sit over the Administration page as well as the studio. */
+#kpDlg, #kpTour, .kp-pop, #kpToast { z-index: 70; }
+/* "✦ What's new" (the KPI tour) in the ORBIX header. */
+#oxHeader #kpNew { flex: none; }
+@media (max-width: 1500px) { #oxHeader #kpNew { display: none; } }
+
+/* ---------------------------------------------------------------------------
+   Loading — ORBIX's: the spinning ORBIX mark on black, then the plant.
+   The cover is painted by index.html before any script (see #dlLocked); this
+   dresses it. When opening fails the reason replaces "Opening…" and the mark
+   stops turning.
+   --------------------------------------------------------------------------- */
+/* Stage 1 (ORBIX's page loader): black, the turning mark only, while the page itself downloads. */
+#dlLocked.dl-locked-screen { background: #0b0b0c !important; transition: background-color .35s; }
+#dlLocked:not(.dl-stage2):not(.dl-failed) .ox-load-hb,
+#dlLocked:not(.dl-stage2):not(.dl-failed) #dlLockedReason { visibility: hidden; }
+#dlLocked:not(.dl-stage2):not(.dl-failed) .ox-load-mark { filter: drop-shadow(0 0 14px rgba(156,194,47,.5)); }
+/* Stage 2 (ORBIX's "Opening Live Cockpit…"): white, under the ORBIX header, while the plant is opened. */
+#dlLocked.dl-stage2.dl-locked-screen, #dlLocked.dl-failed.dl-locked-screen { background: #f4f2f1 !important; }
+#dlLocked .ox-load-hb { position: absolute; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: center; gap: 22px; padding: 0 24px; background: #fff; border-bottom: 1px solid #e3e8ef; box-shadow: 0 6px 18px -14px rgba(20,30,10,.25); }
+#dlLocked .ox-load-hb .oxlk { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1; }
+#dlLocked .ox-load-hb .oxlk .co { font: 700 9.5px Inter, system-ui, sans-serif; letter-spacing: .18em; color: #111827; }
+#dlLocked .ox-load-hb .oxlk img { height: 24px; width: auto; display: block; }
+#dlLocked .ox-load-hb .oxlk .tg { font: 600 8px Inter, system-ui, sans-serif; letter-spacing: .22em; color: #5f7b17; white-space: nowrap; }
+#dlLocked .ox-load-tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; background: #eaf0f7; color: #334155; font: 600 15px Inter, system-ui, sans-serif; }
+#dlLocked .ox-load-tab svg { color: #6c8a1d; }
+#dlLocked .dl-locked-card { background: none !important; border: 0 !important; box-shadow: none !important; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; max-width: 520px; padding: 0 !important; }
+#dlLocked .dl-locked-eyebrow, #dlLocked .dl-locked-card h1 { display: none !important; }
+#dlLocked .ox-load-mark { width: 84px; height: 84px; display: block; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite; }
+#dlLocked #dlLockedReason { color: #5f6066 !important; font: 600 15px/1.5 Inter, system-ui, sans-serif !important; margin: 0; }
+#dlLocked.dl-failed .ox-load-mark { animation: none; opacity: .45; }
+#dlLocked.dl-failed #dlLockedReason { color: #b42318 !important; }
+@keyframes oxSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #dlLocked .ox-load-mark { animation: none; } }
+
+/* Opening another loop or line: ORBIX's "Opening Live Cockpit…" over the plant. */
+#oxLoad { position: fixed; inset: 0; z-index: 8000; display: grid; place-items: center; background: rgba(244, 242, 241, .92); transition: opacity .3s, visibility .3s; }
+#oxLoad.done { opacity: 0; visibility: hidden; pointer-events: none; }
+#oxLoad > div { display: flex; flex-direction: column; align-items: center; gap: 12px; font: 600 14px Inter, system-ui, sans-serif; color: #5f6066; }
+#oxLoad img { width: 64px; height: 64px; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite; }
+
+/* A line with no loop: no plant status ("Warning active") and no empty button group. */
+body.dl-orbix-bar.present.dl-no-loop #pbar .pinfo,
+body.dl-no-loop .ox-left { display: none !important; }
+.dl-empty-card .dl-empty-go + .dl-empty-go { margin-left: 8px; }
+
+/* KaTeX names a closing bracket `.mclose`, which is also the studio's dialog
+   close button (app.css). Inside a formula it is a bracket: undo the button. */
+.katex .mclose,
+.katex .mclose:hover {
+  position: static; top: auto; float: none; z-index: auto;
+  width: auto; height: auto; margin: 0; padding: 0;
+  border: 0; background: none; border-radius: 0; box-shadow: none;
+  font-size: inherit; color: inherit; display: inline-block; place-items: normal;
+}
+
+/* While Administration covers the plant, the browser skips drawing the plant
+   behind it (its animation and restyling were spent on something nobody saw).
+   Its state is kept; it is drawn again the moment Administration closes. */
+body.dl-adm-on:not(.dl-adm-card) > .app { content-visibility: hidden; }

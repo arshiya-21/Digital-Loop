@@ -248,3 +248,4 @@ await transaction(async tx => {
 
 // The pool keeps the process alive otherwise.
 await close()
+

@@ -1,11 +1,11 @@
 /*! SandMan Digital Loop Studio — 27y-alert-routing.js
  *  v10.4 — process-wise alert routing: who gets an email when an alert fires.
  *   Teams        — created by the user (none hard-coded), each with any number of email recipients; team and each
- *                  recipient can be switched off without deleting. Same teams as Engineered alerts and Tickets.
+ *                  recipient can be switched off without deleting. Same teams as Calculated field alerts and Tickets.
  *   Zones        — the process areas drawn on the loop (Sand preparation, Moulding …); each can be muted (shutdown).
  *   Routing      — rules: zone (or all) × alert type (limit alarm / engineered / ticket) × lowest severity ×
  *                  category (quality / equipment / process) → one or more teams; on/off per rule.
- *                  A rule for one specific alert (a tag or an engineered alert) replaces the general rules for it.
+ *                  A rule for one specific alert (a tag or a calculated field alert) replaces the general rules for it.
  *   Sending      — when an alert starts (or gets worse) the app finds its equipment → zone → matching rules → teams →
  *                  active recipients, and queues ONE email per alert with all addresses (no duplicates). The same
  *                  alert is not emailed again within the repeat time. Emails are sent by the SandMan server from the
@@ -14,7 +14,7 @@
  *  and engDoc().teams[i] = { id, name, on, recips: [{ name, email, on }] (+ old email / phone kept). */
 
 const RT_CATS = { quality: 'Quality', equipment: 'Equipment', process: 'Process' };
-const RT_KINDS = { limit: 'Limit alarm', eng: 'Engineered alert', ticket: 'Ticket' };
+const RT_KINDS = { limit: 'Limit alarm', eng: 'Calculated field alert', ticket: 'Ticket' };
 const RT_SEV = { 1: 'Advisory and worse', 2: 'Warning and worse', 3: 'Critical only' };
 const RT = { tab: 'teams', test: '', testSev: 2, last: {} };
 
@@ -184,9 +184,9 @@ function rtSend(key, what) {
         sevN = ['', 'Advisory', 'Warning', 'Critical'][+inst.sev || +r.sev || 2],
         zone = info.zone ? afName(info.zone) : (B(inst.equip) || {}).name || '',
         where = [info.zone ? afName(info.zone) : '', (B(inst.equip) || {}).name || ''].filter(Boolean).join(' · ');
-      const subject = `[${sevN}] ${inst.name || r.name || 'Engineered alert'}${zone ? ' — ' + zone : ''}`;
+      const subject = `[${sevN}] ${inst.name || r.name || 'Calculated field alert'}${zone ? ' — ' + zone : ''}`;
       const msg = String(text || '').trim();
-      const L = [subject, '', `Alert     : ${inst.name || r.name}`, `Where     : ${where || '—'}`, `Type      : Engineered alert`, `Severity  : ${sevN}`, ...rtWhyLines(key, info, { sev: +inst.sev || +r.sev }), ...(msg && msg !== '—' ? [`Message   : ${msg}`] : []), `Time      : ${new Date().toLocaleString('en-GB')}`, `Sent to   : ${team}`];
+      const L = [subject, '', `Alert     : ${inst.name || r.name}`, `Where     : ${where || '—'}`, `Type      : Calculated field alert`, `Severity  : ${sevN}`, ...rtWhyLines(key, info, { sev: +inst.sev || +r.sev }), ...(msg && msg !== '—' ? [`Message   : ${msg}`] : []), `Time      : ${new Date().toLocaleString('en-GB')}`, `Sent to   : ${team}`];
       return rtQueue({ inst: inst.id, team, to, subject, text: L.join('\n') });
     }
     return eoPrev.apply(this, arguments);
@@ -197,7 +197,7 @@ function rtSend(key, what) {
 function rtOpen(tab) {
   RT.tab = tab || RT.tab;
   openModal(
-    `<div class="rt-h"><h3>Alert routing</h3><span class="note">Who gets an email when an alert fires — by process zone, alert type, severity and process parameter.</span></div>
+    `<div class="rt-h"><h3>Alert routing</h3><span class="note">Who gets an email when an alert fires — by process zone, alert type, severity and category.</span></div>
      <div class="lc2-seg rt-tabs">${[['teams', 'Teams & emails'], ['routing', 'Routing rules'], ['zones', 'Zones'], ['test', 'Test'], ['log', 'Sent log']].map(([k, l]) => `<button data-rtt="${k}" aria-pressed="${RT.tab === k}">${l}</button>`).join('')}</div>
      <div id="rtBody" class="rt-body"></div><div class="mact"><button class="ib pri" id="rtClose">Done</button></div>`,
     'xl',
@@ -227,12 +227,12 @@ function rtRender() {
          )
          .join('')}<button class="lk" data-rtra="${i}">＋ Add email</button><textarea data-rtrp="${i}" rows="1" placeholder="…or paste several emails (comma, semicolon or new line)"></textarea></div>`,
     ).join('')}</div><button class="sb" id="rtTNew">＋ New team</button>
-    <p class="note">Teams are shared with Engineered alerts and Tickets. A team that is off, or a recipient that is off, receives nothing — nothing is deleted.</p>`;
+    <p class="note">Teams are shared with Calculated field alerts and Tickets. A team that is off, or a recipient that is off, receives nothing — nothing is deleted.</p>`;
   } else if (RT.tab === 'routing') {
     const alerts = rtAlertList();
     const sel = (k, i, cur, opts) => `<select data-rtf="${i}|${k}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(cur ?? '') === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     h = `<div class="note" style="margin-bottom:8px">Every rule that matches an alert adds its teams (one email per alert, no duplicates). A rule for <b>one specific alert</b> replaces the general rules for that alert. Severity = the lowest level that is sent.</div>
-     <div class="rt-tw"><table class="rt-tb"><thead><tr><th>On</th><th>Zone</th><th>Alert type</th><th>Severity</th><th>Process parameter</th><th>Specific alert</th><th>Teams</th><th></th></tr></thead><tbody>${R.rules
+     <div class="rt-tw"><table class="rt-tb"><thead><tr><th>On</th><th>Zone</th><th>Alert type</th><th>Severity</th><th>Category</th><th>Specific alert</th><th>Teams</th><th></th></tr></thead><tbody>${R.rules
        .map(
          (r, i) => `<tr class="${r.on === false ? 'off' : ''}"><td>${tg(r.on !== false, `data-rton="${i}"`)}</td>
          <td>${r.alert ? '<span class="note">—</span>' : sel('zone', i, r.zone || '', [['', 'All zones'], ...Z.map(z => [z.id, afName(z)])])}</td>
@@ -259,11 +259,11 @@ function rtRender() {
       m = info ? rtMatch(info, RT.testSev) : null;
     h = `<div class="rt-test"><select id="rtTA">${alerts.map(([v, l]) => `<option value="${esc(v)}" ${RT.test === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><div class="lc2-seg">${[[1, 'Advisory'], [2, 'Warning'], [3, 'Critical']].map(([v, l]) => `<button data-rtsv="${v}" aria-pressed="${RT.testSev === v}">${l}</button>`).join('')}</div></div>
      ${info ? `<div class="rt-res"><div><span>Equipment</span><b>${esc(info.b ? info.b.name : '—')}</b></div><div><span>Zone</span><b>${esc(info.zone ? afName(info.zone) : 'not in a zone')}</b>${info.zoneId && R.zoneOff[info.zoneId] ? ' <em class="rt-warn">muted</em>' : ''}</div><div><span>Type</span><b>${RT_KINDS[info.kind]}</b></div>
-       <div><span>Process parameter</span><select id="rtTC">${Object.entries(RT_CATS).map(([k, l]) => `<option value="${k}" ${info.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${info.tagId ? `<small class="note">${R.cat[info.tagId] ? 'set by you' : 'worked out from the tag'}</small>` : ''}</div>
+       <div><span>Category</span><select id="rtTC">${Object.entries(RT_CATS).map(([k, l]) => `<option value="${k}" ${info.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${info.tagId ? `<small class="note">${R.cat[info.tagId] ? 'set by you' : 'worked out from the tag'}</small>` : ''}</div>
        <div><span>Rules</span><b>${m.rules.length ? m.rules.map(r => (r.alert ? 'specific rule' : [r.zone ? afName(B(r.zone) || {}) : 'all zones', r.kind ? RT_KINDS[r.kind] : 'all types', r.cat ? RT_CATS[r.cat] : 'all'].join(' · '))).join(' | ') : 'none match'}</b></div>
        <div><span>Teams</span><b>${m.teams.map(t => esc(t.name) + (t.on === false ? ' (off)' : '')).join(', ') || '—'}</b></div>
        <div><span>Emails</span><b class="mono">${m.emails.map(esc).join(', ') || (m.muted ? 'none — zone muted' : 'none')}</b></div></div>
-       <button class="sb" id="rtTSend" ${m.emails.length ? '' : 'disabled'}>Queue a test email to these ${m.emails.length}</button>` : '<p class="note">No alert sources yet — set tag limits or engineered alerts.</p>'}`;
+       <button class="sb" id="rtTSend" ${m.emails.length ? '' : 'disabled'}>Queue a test email to these ${m.emails.length}</button>` : '<p class="note">No alert sources yet — set tag limits or calculated field alerts.</p>'}`;
   } else {
     const O = (engDoc().outbox || []).filter(o => o.ch === 'email').slice(0, 60);
     h = `<table class="rt-tb"><thead><tr><th>Time</th><th>Subject</th><th>Team</th><th>To</th><th>Status</th></tr></thead><tbody>${O.map(o => `<tr><td>${esc(typeof emTime === 'function' ? emTime(o.t) : new Date(o.t).toLocaleString())}</td><td title="${esc(o.text || '')}">${esc(o.subject || o.text || '')}</td><td>${esc(o.team || '')}</td><td class="mono">${esc((o.to || []).join(', ') || '— no address')}</td><td>${esc(o.status || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="note" style="padding:14px">Nothing sent yet.</td></tr>'}</tbody></table><p class="note">Emails are queued here and sent by the SandMan server. Hover a subject to see the full text.</p>`;

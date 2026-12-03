@@ -108,7 +108,14 @@ export async function adopt(id, { isAdmin: canDesign = false } = {}) {
   call('mntDoc')
   const local = d.maint
 
-  if (!hasAny(answer)) {
+  /*
+   * Upload only for a loop the server has never stored maintenance for. A
+   * loop whose plans were all deleted is `stored` with nothing in it, and
+   * that empty record is the truth: it used to count as "never uploaded", and
+   * whatever the studio held in memory — the 533 plans of its built-in
+   * sample loop — went up again, which is why cleared plans kept coming back.
+   */
+  if (!hasAny(answer) && !answer.stored) {
     // Nothing stored yet. A loop with maintenance in its drawing is uploaded once.
     if (hasAny(local)) {
       try {

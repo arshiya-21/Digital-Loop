@@ -223,6 +223,41 @@ document.head.insertAdjacentHTML(
 </style>`,
 );
 
+/* ---------- v9.81 smoothness: pause canvas motion while a dialog covers it ---------- */
+var FXPAUSE = new Set();
+function fxPause(why, on) {
+  const had = FXPAUSE.size > 0;
+  on ? FXPAUSE.add(why) : FXPAUSE.delete(why);
+  const now = FXPAUSE.size > 0;
+  if (had === now) return;
+  const cv = document.getElementById('cv');
+  if (cv) cv.classList.toggle('fxpause', now);
+  if (typeof eqAnimApply === 'function') eqAnimApply();
+}
+document.head.insertAdjacentHTML('beforeend', '<style>#cv.fxpause *,#cv.fxpause{animation-play-state:paused!important}</style>');
+{
+  const m = document.getElementById('modal');
+  if (m) new MutationObserver(() => fxPause('modal', m.classList.contains('on'))).observe(m, { attributes: true, attributeFilter: ['class'] });
+}
+/* v9.81 — the plant keeps moving while you watch; while you work (pan, zoom, click, type) the motion pauses so every
+   click and drag answers at once, and it starts again 1.2 s after the last action */
+{
+  let t = 0;
+  const busy = () => {
+    if (typeof MODE === 'undefined' || MODE !== 'monitor') return;
+    fxPause('busy', true);
+    clearTimeout(t);
+    t = setTimeout(() => fxPause('busy', false), 1200);
+  };
+  ['pointerdown', 'wheel', 'keydown'].forEach(ev => document.addEventListener(ev, busy, { capture: true, passive: true }));
+  document.addEventListener(
+    'pointermove',
+    e => {
+      if (e.buttons) busy();
+    },
+    { capture: true, passive: true },
+  );
+}
 
 /* ---------- v9.83 rotation: ‹ › step, pointer on the card holds the page ---------- */
 function rotRefresh(g) {

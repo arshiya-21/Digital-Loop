@@ -811,3 +811,31 @@ CREATE TABLE IF NOT EXISTS category_card (
   CONSTRAINT category_of_design FOREIGN KEY (design_id)
     REFERENCES design(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/*
+ * EQUIPMENT KPIs (ORBIX kpi.js) — one row per document the KPI module keeps.
+ *
+ * The module was written against a small document store (collections of
+ * documents by path: `kpis/<id>`, `typelib/<id>`, `nameplate/<block>`,
+ * `audit/<id>`, `settings/builtin`, `settings/meta`). This is that store, so
+ * the module runs unchanged and what it keeps is in the database rather than
+ * in one browser.
+ *
+ * `scope` says whose it is:
+ *   loop:<design id>     the KPIs on that loop's equipment, their nameplates,
+ *                        the change history — block ids are per loop
+ *   foundry:<id>         the formula library (own formulas and the built-in
+ *                        list), which is the same for every line
+ *
+ * Component spec limits (`cspec/…`, `settings/components`) are not stored
+ * here yet: that screen is UI only until it has a backend of its own.
+ */
+CREATE TABLE IF NOT EXISTS kpi_doc (
+  scope            VARCHAR(80)   NOT NULL,
+  path             VARCHAR(200)  NOT NULL,
+  doc              LONGTEXT      NOT NULL,
+  updated_by       VARCHAR(160)  NULL,
+  updated_by_name  VARCHAR(200)  NULL,
+  updated_at       VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (scope, path)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

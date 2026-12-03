@@ -43,7 +43,7 @@ setInterval(() => {
   if (typeof followTick === 'function') followTick(); // v6.1 follow the feed + group interlocks
   simTick();
   evalAlerts();
-  liveCanvas();
+  if (!(typeof FV !== 'undefined' && FV.on)) liveCanvas(); // v9.81 — not mid pan / zoom: catches up on release
   if (SIMT % 3 === 0) miniRender();
   renderDock();
   renderHeader();

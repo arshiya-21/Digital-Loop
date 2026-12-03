@@ -1,5 +1,5 @@
 /*! SandMan Digital Loop Studio — 27zb-eng-basis.js
- *  v10.4 — engineered alerts get the same one-click choice as tags: "Alert on (pick one)"
+ *  v10.4 — calculated field alerts get the same one-click choice as tags: "Alert on (pick one)"
  *    Limits · Nelson rules · Drift · Forecast · Stuck / no data — on the alert's value (the calculation, or tag A)
  *    Conditions — the combination of several tags (A > x AND B < y), as before
  *  Limits: Critical low · Min · Max · Critical high on the value; Warning / Critical follows the limit crossed.

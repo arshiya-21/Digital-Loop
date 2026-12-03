@@ -325,9 +325,25 @@ function tagsSVG(b) {
   if (!SHOWTAGS || E.widget) return '';
   const L = tagLayout(b);
   if (!L.length) return '';
-  const A = tagAnchor(b);
-  // no dotted leader lines from moved labels back to their equipment: they cluttered the drawing
+  const { W, H } = dims(b),
+    A = tagAnchor(b);
   let s = `<g class="tagg${DOC.tagStyle === 'card' ? ' card' : ''}" data-tg="${b.id}" transform="translate(${A.x},${A.y})">`;
+  // leader lines from labels that sit away from their equipment (equipment rectangle in anchor coordinates)
+  const ex0 = b.x - A.x,
+    ey0 = b.y - A.y,
+    ex1 = ex0 + W,
+    ey1 = ey0 + H;
+  L.forEach(o => {
+    if (!o.bt.pos) return;
+    const cx = Math.max(ex0, Math.min(o.x + o.w / 2, ex1)),
+      cy = Math.max(ey0, Math.min(o.y + o.h / 2, ey1));
+    const lx = Math.max(o.x, Math.min(cx, o.x + o.w)),
+      ly = Math.max(o.y, Math.min(cy, o.y + o.h));
+    // v9.65 — a dotted leader line joins a label that sits away from its equipment; off for the whole layout
+    // (DOC.tagLeaders === false) or for one equipment (b.props.noLead)
+    // v9.75 — off by default (on request); DOC.tagLeaders = true turns them back on
+    if (DOC.tagLeaders === true && !b.props?.noLead && Math.hypot(lx - cx, ly - cy) > 26) s += `<path class="tlead" d="M${lx} ${ly}L${cx} ${cy}"/><circle class="tlead-dot" cx="${cx}" cy="${cy}" r="2"/>`;
+  });
   L.forEach(o => {
     const t = o.t,
       sv = tagSev(t.id),
@@ -342,7 +358,6 @@ function freezeTags(b) {
     if (!o.bt.pos) o.bt.pos = { x: Math.round(o.x), y: Math.round(o.y) };
   });
 }
-/* a label's box is sized from an estimate of its text; measure the drawn text and widen the box if it does not fit */
 /* Larger / Smaller from the right-click menu: scale the box (and so the text) by a factor */
 function tagGrow(bt, f) {
   if (bt.W > 0 && bt.H > 0) {
@@ -394,22 +409,59 @@ function tagSoon(b) {
     } else renderCanvas();
   });
 }
-/* replace every label group of one equipment: with data label cards a machine can draw several <g data-tg> (one per
-   card), so swapping only the first would leave the old cards behind */
-function tagSwap(b, html) {
+function tagSoon(b) {
+  if (tagSoon.p) return;
+  tagSoon.p = true;
+  requestAnimationFrame(() => {
+    tagSoon.p = false;
+    if ($('#Ltags')._c) tagLayerSync([b]);
+    else renderCanvas();
+  });
+}
+/* v9.75 — performance: the label layer holds one <g data-tw> per equipment; a tick re-draws only the equipment
+   whose labels / cards changed (was: the whole layer every second in Simulate) */
+function tagLayerFull() {
   const lt = $('#Ltags'),
-    els = lt.querySelectorAll(`[data-tg="${b.id}"]`);
-  if (!els.length) {
-    if (html) lt.insertAdjacentHTML('beforeend', html);
-    return;
+    C = new Map();
+  lt.innerHTML = DOC.blocks
+    .map(b => {
+      const h = tagsSVG(b);
+      C.set(b.id, h);
+      return h ? `<g data-tw="${b.id}">${h}</g>` : '';
+    })
+    .join('');
+  lt._c = C;
+  lt._n = DOC.blocks.length;
+  fitTags(lt);
+}
+function tagLayerSync(only) {
+  const lt = $('#Ltags');
+  if (!lt._c || lt._n !== DOC.blocks.length) return tagLayerFull();
+  const list = only || DOC.blocks;
+  for (const b of list) {
+    const h = tagsSVG(b);
+    if (lt._c.get(b.id) === h) continue;
+    let w = lt.querySelector(`:scope > g[data-tw="${b.id}"]`);
+    if (!w) {
+      if (!h) {
+        lt._c.set(b.id, h);
+        continue;
+      }
+      w = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      w.setAttribute('data-tw', b.id);
+      lt.appendChild(w);
+    }
+    w.innerHTML = h;
+    lt._c.set(b.id, h);
+    fitTags(w);
   }
-  for (let i = 1; i < els.length; i++) els[i].remove();
-  svgSwap(els[0], html);
 }
-/* the canvas's place on screen (used by the score card designer to drop a new tile in the middle of the view) */
-function cvRect() {
-  return $('#cv').getBoundingClientRect();
-}
+const setHTML = (el, h) => {
+  if (el._h !== h) {
+    el.innerHTML = h;
+    el._h = h;
+  }
+};
 function renderCanvas() {
   if (typeof renderPageFrame === 'function') setTimeout(renderPageFrame, 0); // v8.9 publish page frame
   const svg = $('#cv');
@@ -422,9 +474,7 @@ function renderCanvas() {
   const zl = $('#Lzones');
   if (zl) zl.innerHTML = DOC.blocks.filter(b => b.type === 'areaBox').map(blockSVG).join('');
   $('#Lblocks').innerHTML = DOC.blocks.filter(b => !zl || b.type !== 'areaBox').map(blockSVG).join('') + groupFrames() + selFrame();
-  $('#Ltags').innerHTML = DOC.blocks.map(tagsSVG).join('');
-  $('#Ltags')._html = null;
-  fitTags();
+  tagLayerFull();
   liveCanvas(true);
   miniRender();
   applyView();
@@ -450,20 +500,20 @@ function liveCanvas(skipStruct) {
       const { w, h } = dims(b);
       if (d) {
         const dd = drawDims(b);
-        d.innerHTML = E.dyn(dd.dw, dd.dh, symState(b), b);
+        setHTML(d, E.dyn(dd.dw, dd.dh, symState(b), b));
       }
     }
-    if (typeof smLvSync === 'function') smLvSync(b, g); // storage drawings at their real level, drawings at their driven speed
     const n = document.getElementById('bn_' + b.id);
-    if (n) n.innerHTML = bnameInner(b, st);
+    if (n) setHTML(n, bnameInner(b, st));
+    if (typeof smLvSync === 'function') smLvSync(b, g); // v9.47 — storage drawings at their real level
     const ha = document.getElementById('ha_' + b.id);
     if (ha) {
       const sv = MODE === 'monitor' ? blkSev(b) : 0,
         { W, H } = dims(b);
-      ha.innerHTML =
+      setHTML(ha,
         sv > 0 && !E.inst
           ? `<rect class="s${sv}" x="-6" y="-6" width="${W + 12}" height="${H + 12}" rx="6" stroke="${sevC(sv)}"/>`
-          : '';
+          : '');
     }
   });
   DOC.streams.forEach(s => {
@@ -471,22 +521,18 @@ function liveCanvas(skipStruct) {
     if (!g) return;
     const f = MODE === 'monitor' && streamFlows(s);
     g.classList.toggle('flow', f);
+    g.classList.toggle('rev', typeof streamReversed === 'function' && streamReversed(s)); // v9.47
     if (s.tag && REG[s.tag]) {
       const t = document.getElementById('stl_' + s.id);
-      if (t)
-        t.textContent = MODE === 'monitor' ? `${fmtN(val(s.tag), REG[s.tag].d)} ${REG[s.tag].unit}` : s.name;
+      if (t) {
+        const tx = MODE === 'monitor' ? `${fmtN(val(s.tag), REG[s.tag].d)} ${REG[s.tag].unit}` : s.name;
+        if (t.textContent !== tx) t.textContent = tx;
+      }
     }
   });
   if (!skipStruct && !drag) {
     // v4.9 — rebuild the labels only when their content changed (in Design nothing changes from tick to tick)
-    const html = DOC.blocks.map(tagsSVG).join(''),
-      lt = $('#Ltags');
-    if (lt._html !== html || lt.childElementCount !== lt._n) {
-      lt.innerHTML = html;
-      lt._html = html;
-      lt._n = lt.childElementCount;
-      fitTags();
-    }
+    tagLayerSync();
   }
   try {
     if (PREF.mbOverlay) mbOverlay();
@@ -524,8 +570,13 @@ function fastMove(bs) {
       const g = document.getElementById('bk_' + b.id);
       if (!g) return renderCanvas();
       g.setAttribute('transform', `translate(${b.x},${b.y})`);
-      tagSwap(b, tagsSVG(b));
-      fitTags();
+      if (lt._c) tagLayerSync([b]);
+      else {
+        const html = tagsSVG(b),
+          tg = lt.querySelector(`[data-tg="${b.id}"]`);
+        if (tg) svgSwap(tg, html);
+        else if (html) lt.insertAdjacentHTML('beforeend', html);
+      }
     }
     DOC.streams.forEach(st => {
       if (!ids.has(st.from.b) && !ids.has(st.to.b)) return;
@@ -587,7 +638,62 @@ function sizeHandles() {
   });
   $('#cv').style.setProperty('--hw', clamp(14 / VIEW.k, 8, 40) + 'px');
 }
+/* v9.81 — fast pan / wheel: while a gesture runs, the whole canvas moves as one ready-drawn layer (no redraw of the
+   plant on every mouse event); 160 ms after the last event the real view is applied once. */
+const FV = { on: false, base: null, rect: null, t: 0 };
+/* the canvas's place on screen, cached: reading it forces the browser to lay out the whole drawing, which made every
+   mouse move slow. It is refreshed whenever the canvas changes size or place (panels, ribbon, window). */
+let CVR = null;
+function cvRect() {
+  if (FV.on && FV.rect) return FV.rect;
+  if (!CVR) CVR = $('#cv').getBoundingClientRect();
+  return CVR;
+}
+{
+  const drop = () => (CVR = null);
+  try {
+    new ResizeObserver(drop).observe($('#cv'));
+    new ResizeObserver(drop).observe(document.body);
+  } catch (e) {}
+  addEventListener('resize', drop);
+  addEventListener('scroll', drop, true);
+  /* a panel opening on the left moves the canvas without always resizing it: check its place once a second */
+  setInterval(drop, 1000);
+}
+function viewFast() {
+  if (PRESENT || VIEW.ky) return applyView();
+  const c = $('#cv');
+  if (!FV.on) {
+    FV.rect = c.getBoundingClientRect();
+    FV.base = { tx: VIEW.tx, ty: VIEW.ty, k: VIEW.k };
+    FV.on = true;
+    c.classList.add('fxpause', 'fvmove');
+  }
+  const f = VIEW.k / FV.base.k;
+  /* the HTML wrapper moves, not the <svg> itself: a transform on the svg made Chrome lay the whole drawing out again */
+  ($('#cvbox') || c).style.transform = `translate(${VIEW.tx - FV.base.tx * f}px,${VIEW.ty - FV.base.ty * f}px) scale(${f})`;
+  clearTimeout(FV.t);
+  FV.t = setTimeout(viewCommit, 160);
+}
+function viewCommit() {
+  clearTimeout(FV.t);
+  if (!FV.on) return;
+  FV.on = false;
+  const c = $('#cv');
+  ($('#cvbox') || c).style.transform = '';
+  c.classList.remove('fvmove');
+  if (!(typeof FXPAUSE !== 'undefined' && FXPAUSE.size)) c.classList.remove('fxpause');
+  applyView();
+  if (MODE === 'monitor') liveCanvas();
+}
 function applyView() {
+  if (FV.on) {
+    FV.on = false;
+    clearTimeout(FV.t);
+    ($('#cvbox') || $('#cv')).style.transform = '';
+    $('#cv').classList.remove('fvmove');
+    if (!(typeof FXPAUSE !== 'undefined' && FXPAUSE.size)) $('#cv').classList.remove('fxpause');
+  }
   // v7.8 — publish "Fill screen" scales width and height separately (VIEW.ky); everywhere else one zoom
   const ky = PRESENT && VIEW.ky ? VIEW.ky : null;
   $('#vp').setAttribute('transform', `translate(${VIEW.tx},${VIEW.ty}) scale(${VIEW.k}${ky ? ' ' + ky : ''})`);
@@ -603,7 +709,7 @@ function applyView() {
   miniView();
 }
 function toWorld(e) {
-  const r = $('#cv').getBoundingClientRect();
+  const r = cvRect();
   return { x: (e.clientX - r.left - VIEW.tx) / VIEW.k, y: (e.clientY - r.top - VIEW.ty) / (PRESENT && VIEW.ky ? VIEW.ky : VIEW.k) };
 }
 function bounds() {
@@ -666,11 +772,11 @@ function fit(mode, instant) {
   } else animateView(T);
 }
 function zoomTo(k) {
-  const r = $('#cv').getBoundingClientRect();
+  const r = cvRect();
   zoomAt(k / VIEW.k, r.width / 2, r.height / 2, true);
 }
 function zoomAt(f, cx, cy, smooth) {
-  const r = $('#cv').getBoundingClientRect();
+  const r = cvRect();
   if (cx == null) {
     cx = r.width / 2;
     cy = r.height / 2;
@@ -682,7 +788,7 @@ function zoomAt(f, cx, cy, smooth) {
   if (smooth) animateView(T, 180);
   else {
     Object.assign(VIEW, T);
-    applyView();
+    viewFast();
   }
 }
 function center(b) {
@@ -692,10 +798,10 @@ function center(b) {
   VIEW.ty = r.height / 2 - (b.y + H / 2) * VIEW.k;
   applyView();
 }
-function panBy(dx, dy) {
+function panBy(dx, dy, fast) {
   VIEW.tx += dx;
   VIEW.ty += dy;
-  applyView();
+  fast ? viewFast() : applyView();
 }
 
 /* ===== Commands from HMI widgets (Simulate mode; internally MODE === 'monitor') ===== */
@@ -1174,6 +1280,15 @@ cv.addEventListener('pointerdown', e => {
       drag = gmoveDrag(w, [...SELM]);
       return;
     }
+    // v9.55 — a machine and its parts (motor, gearbox, rotor) move together; the clicked item stays selected
+    if (MODE === 'design' && !b.grp && typeof prtFamily === 'function' && !b.lock && !layoutLocked()) {
+      const fam = prtFamily(b);
+      if (fam.length > 1) {
+        if (!(SEL && SEL.id === b.id)) select({ t: 'b', id: b.id });
+        drag = gmoveDrag(w, fam);
+        return;
+      }
+    }
     if (MODE === 'design' && b.grp) {
       const mem = grpMembers(b.grp);
       if (mem.length > 1) {
@@ -1250,7 +1365,12 @@ let LASTW = null; // v2.8 — last mouse position on the canvas (world coordinat
 cv.addEventListener('pointermove', e => {
   const w = toWorld(e);
   LASTW = { x: w.x, y: w.y, t: Date.now() };
-  $('#stXY').textContent = `x ${Math.round(w.x)} · y ${Math.round(w.y)}`;
+  /* v9.81 — the x / y read-out is not rewritten while panning (each change re-laid out the page and the drawing) */
+  if (!(drag && drag.k === 'pan')) {
+    const xy = `x ${Math.round(w.x)} · y ${Math.round(w.y)}`,
+      st = $('#stXY');
+    if (st.textContent !== xy) st.textContent = xy;
+  }
   if (!drag) {
     if (CONNSRC) {
       const aim = aimAt(e, w, CONNSRC.b, CONNSRC.p);
@@ -1265,7 +1385,7 @@ cv.addEventListener('pointermove', e => {
     VIEW.tx = drag.tx + e.clientX - drag.sx;
     VIEW.ty = drag.ty + e.clientY - drag.sy;
     if (PRESENT && typeof presentClamp === 'function') presentClamp(); // v8.0: never drag the loop off screen
-    applyView();
+    viewFast();
   } else if (drag.k === 'gmove') {
     let dx = sn(w.x - drag.sx),
       dy = sn(w.y - drag.sy);
@@ -1486,6 +1606,7 @@ function endDrag(e) {
   const d = drag;
   drag = null;
   cv.classList.remove('panning');
+  if (d.k === 'pan') viewCommit(); // v9.81 — settle the fast pan at once
   if (d.lockedAll && d.mb && !d.moved) lockedNotice();
   if (d.mb && !d.moved && !CONNMODE && !CONNSRC && !PLACE && (!e || e.button === 0) && (!studioMouse() || MODE !== 'design'))
     menuSoon(e, d.mb);
@@ -2151,10 +2272,10 @@ $('#cwrap').addEventListener(
       applyView();
       return;
     }
-    const r = cv.getBoundingClientRect();
+    const r = cvRect();
     if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
-    else if (e.shiftKey) panBy(-e.deltaY, 0);
-    else panBy(-e.deltaX, -e.deltaY);
+    else if (e.shiftKey) panBy(-e.deltaY, 0, true);
+    else panBy(-e.deltaX, -e.deltaY, true);
   },
   { passive: false },
 );

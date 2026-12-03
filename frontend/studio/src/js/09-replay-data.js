@@ -10,21 +10,37 @@
    =================================================================== */
 const HOUR = 3600e3,
   SHIFT_MS = 8 * HOUR;
-/*
- * The plant's shifts: [letter, start in minutes after midnight], in the
- * order of the production day — the first one starts the day. Shifts need not
- * be eight hours: each runs until the next one starts. The defaults are the
- * plant's (01:00, 08:00, 16:30); the app replaces them with the backend's
- * through `setShiftStarts`, so they are set in one place.
+/* v9.45 — shift times are a plant setting (DOC.plant.shiftStart = start hour of shift A; B and C follow every 8 h).
+ * The production day runs from shift A's start to the same time next day; shift codes and
+ * casting IDs carry the production day.
+ *
+ * Digital Loop: the plant's shifts come from the backend.
+ *
+ * SHIFTS is [letter, start in hours after midnight] (fractional for a start
+ * such as 16:30), in the order of the production day — the first one starts
+ * the day. Shifts need not be eight hours: each runs until the next one
+ * starts, so a shift's own length is sh.t1 - sh.t0, not SHIFT_MS. The defaults
+ * are the plant's (01:00, 08:00, 16:30); the app replaces them with the
+ * backend's through `setShiftStarts`, so they are set in one place. Once the
+ * backend has answered, the studio's own "shift A starts at" setting
+ * (`setShiftStart`) no longer moves them.
  */
 let SHIFTS = [
-  ['A', 60],
-  ['B', 480],
-  ['C', 990],
-];
-let TPATH = new Set(),
-  RPsave = null;
-let _shC = null;
+    ['A', 1],
+    ['B', 8],
+    ['C', 16.5],
+  ],
+  SHIFT_H0 = SHIFTS[0][1],
+  SHIFTS_FROM_PLANT = false;
+function setShiftStart(h0) {
+  if (SHIFTS_FROM_PLANT) return false; // the backend's shifts win
+  h0 = ((+h0 || 0) % 24 + 24) % 24;
+  if (h0 === SHIFT_H0 && SHIFTS.every((s, i) => s[1] === (h0 + i * 8) % 24)) return false;
+  SHIFT_H0 = h0;
+  SHIFTS = ['A', 'B', 'C'].map((L, i) => [L, (h0 + i * 8) % 24]);
+  _shC = null;
+  return true;
+}
 /** Take the shift start times, as "HH:MM" strings in production-day order. */
 function setShiftStarts(list) {
   const mins = (Array.isArray(list) ? list : [])
@@ -32,11 +48,27 @@ function setShiftStarts(list) {
     .filter(m => m && +m[1] < 24 && +m[2] < 60)
     .map(m => +m[1] * 60 + +m[2]);
   if (!mins.length || new Set(mins).size !== mins.length) return false;
-  SHIFTS = mins.map((m, i) => [String.fromCharCode(65 + i), m]);
+  SHIFTS = mins.map((m, i) => [String.fromCharCode(65 + i), m / 60]);
+  SHIFT_H0 = SHIFTS[0][1];
+  SHIFTS_FROM_PLANT = true;
   _shC = null;
+  if (typeof chainFor === 'function') chainFor.c = {};
   return true;
 }
 const hhmm = mins => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+/* hours → "HH", or "HH:MM" for a start that is not on the hour */
+const shiftHH = h => {
+  const m = Math.round(((((h % 24) + 24) % 24) * 60)) % 1440;
+  return m % 60 ? hhmm(m) : String(m / 60).padStart(2, '0');
+};
+const shiftMin = i => Math.round(SHIFTS[i][1] * 60);
+function shiftLabelShort(i) {
+  if (!SHIFTS[i]) return '';
+  return `${SHIFTS[i][0]} · ${shiftHH(SHIFTS[i][1])}–${shiftHH(SHIFTS[(i + 1) % SHIFTS.length][1])}`;
+}
+let TPATH = new Set(),
+  RPsave = null;
+let _shC = null;
 function shiftOf(t) {
   if (_shC && t >= _shC.t0 && t < _shC.t1) return _shC;
   return (_shC = shiftOf_(t));
@@ -44,7 +76,7 @@ function shiftOf(t) {
 function shiftOf_(t) {
   const d = new Date(t),
     now = d.getHours() * 60 + d.getMinutes(),
-    byTime = [...SHIFTS].sort((a, b) => a[1] - b[1]);
+    byTime = SHIFTS.map((s, i) => [s[0], shiftMin(i)]).sort((a, b) => a[1] - b[1]);
   // The latest start at or before this time of day; before the first start
   // of the day, it is the previous day's last shift still running.
   let i = byTime.length - 1;
@@ -68,7 +100,8 @@ function shiftOf_(t) {
    * day before.
    */
   const day = new Date(s);
-  if (start < SHIFTS[0][1]) day.setDate(day.getDate() - 1);
+  if (start < shiftMin(0)) day.setDate(day.getDate() - 1);
+  day.setHours(0, 0, 0, 0);
   const k = s.getTime();
   const dc =
     String(day.getFullYear()).slice(2) +
@@ -79,6 +112,7 @@ function shiftOf_(t) {
     t0: k,
     t1: e.getTime(),
     L,
+    pday: day.getTime(),
     code: dc + L,
     label: `Shift ${L} · ${day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${hhmm(start)}–${hhmm(end)}`,
   };
@@ -151,7 +185,30 @@ function incFx(role, t) {
   });
   return o;
 }
-/* v10.4 — role of a reading: its REG role, else worked out from its name (cpRoleOf, 12e) — cached; REG is not changed */
+/* v9.44 — traceability stage of a piece of equipment. Built-in types as before; Digital Loop drawings (dl_…) by their
+ * type name (pouring unit, shakeout, muller, DISA moulding line, furnace); props.tstage overrides it (equipment panel,
+ * Design mode) so any future drawing can be placed in the chain. 'none' takes it out of traceability. */
+const TSTAGE_NAMES = { mixer: 'Sand mixer', mold: 'Moulding line', pour: 'Pouring', furnace: 'Melting furnace', shake: 'Shakeout', line: 'Mould line / conveyor' };
+function traceStageAuto(b) {
+  const t = b.type,
+    base = EQ[t]?.def?.base,
+    s = String(t).toLowerCase();
+  if (['disaMini', 'disa', 'hmold'].includes(t) || ['disaMini', 'disa', 'hmold'].includes(base)) return 'mold';
+  if (EQ[t]?.batch || /mixer|muller/.test(s)) return 'mixer';
+  if (['pourLadle', 'pourUnit'].includes(t) || /pour/.test(s)) return 'pour';
+  if (['shakeoutUnit', 'shakeout'].includes(t) || /shakeout/.test(s)) return 'shake';
+  if (/furnace/.test(s)) return 'furnace';
+  if (/disa|moulding_line|molding_line|moulder|molder/.test(s)) return 'mold';
+  if (['moldLine', 'moldConv', 'coolConv', 'holdingHopper', 'moldHopper'].includes(t)) return 'line';
+  return null;
+}
+function traceStage(b) {
+  if (!b) return null;
+  const o = b.props && b.props.tstage;
+  if (o) return o === 'none' ? null : o;
+  return traceStageAuto(b);
+}
+/* role of a reading: its REG role, else worked out from its name (cpRoleOf, 12e) — cached; REG is not changed */
 const ROLEC = new Map();
 function roleOf(id) {
   const t = REG[id];
@@ -163,11 +220,7 @@ function roleOf(id) {
   return r;
 }
 function moldingMachines() {
-  return DOC.blocks.filter(
-    b =>
-      ['disaMini', 'disa', 'hmold'].includes(b.type) ||
-      (EQ[b.type]?.def?.base && ['disaMini', 'disa', 'hmold'].includes(EQ[b.type].def.base)),
-  );
+  return DOC.blocks.filter(b => traceStage(b) === 'mold');
 }
 function stoppedAt(b, t) {
   const sh = shiftOf(t),
@@ -258,9 +311,9 @@ function downFind(b, test, depth = 6) {
   }
   return null;
 }
-const isMixer = b => EQ[b.type]?.batch || /mixer/i.test(b.type);
+const isMixer = b => traceStage(b) === 'mixer';
 function ladleFor(m) {
-  const pu = downFind(m, b => b.type === 'pourUnit' || b.type === 'pourLadle');
+  const pu = downFind(m, b => traceStage(b) === 'pour');
   if (pu) return pu;
   const line = dstBlocks(m)[0];
   if (!line) return null;
@@ -283,12 +336,12 @@ function tagRole(block, role, suf) {
 }
 function tagRole_(block, role, suf) {
   if (block) {
-    const t = block.tags.find(
-      x => REG[x.id] && (REG[x.id].role === role || (suf && x.id.endsWith('.' + suf))),
-    );
+    const t =
+      block.tags.find(x => REG[x.id] && (REG[x.id].role === role || (suf && x.id.endsWith('.' + suf)))) ||
+      block.tags.find(x => REG[x.id] && !REG[x.id].role && roleOf(x.id) === role);
     if (t) return t.id;
   }
-  const any = Object.values(REG).find(x => x.role === role);
+  const any = Object.values(REG).find(x => x.role === role) || Object.values(REG).find(x => !x.role && roleOf(x.id) === role);
   return any ? any.id : null;
 }
 function chainFor(m) {
@@ -303,12 +356,16 @@ function chainFor(m) {
   return (chainFor.c[k] = { mixer, hopper, ladle, so, line });
 }
 const DELAY = { sand: 14 * 60e3, pour: 4 * 60e3, cool: 46 * 60e3 };
-function mphOf(m) {
+function mphOf(m, t) {
+  if (t != null && typeof bkMph === 'function') {
+    const r = bkMph(m, t);
+    if (r) return r;
+  }
   const id = tagRole(m, 'mph', 'MPH');
   return Math.max(60, id ? REG[id].typ : 300);
 }
 function moldAt(m, sh, i) {
-  const int = 3600e3 / mphOf(m),
+  const int = 3600e3 / mphOf(m, sh.t0 + 1),
     t = sh.t0 + i * int;
   if (i < 0 || t > sh.t1) return null;
   const C = chainFor(m),
@@ -336,6 +393,10 @@ function moldAt(m, sh, i) {
     const T = f.t;
     if (dir > 0 && T.hi != null) return Math.max(0, (f.v - T.typ) / (T.hi - T.typ));
     if (dir < 0 && T.lo != null) return Math.max(0, (T.typ - f.v) / (T.typ - T.lo));
+    // v9.44: readings without limits use the starting limits of their role (pouring / furnace temperature)
+    const D = typeof CP_ROLE_DEF !== 'undefined' ? CP_ROLE_DEF[roleOf(f.id)] : null;
+    if (D && dir < 0 && T.lo == null) return Math.max(0, (T.typ - f.v) / Math.max(1, T.typ - D[0]));
+    if (D && dir > 0 && T.hi == null) return Math.max(0, (f.v - T.typ) / Math.max(1, D[1] - T.typ));
     return 0;
   };
   const DRV = {
@@ -394,7 +455,7 @@ function moldAt(m, sh, i) {
     sandT,
     pourT,
     soT,
-    group: groupAt(t),
+    group: typeof compAt === 'function' ? compAt(m, t) : groupAt(t),
     batch: `B${sh.code}-${String(batch).padStart(4, '0')}`,
     heat: `H${sh.code}-${String(heat).padStart(2, '0')}`,
     F,
@@ -424,7 +485,7 @@ function moldsIn(m, from, to) {
 function moldsIn_(m, from, to) {
   const out = [];
   const sh = shiftOf(to),
-    int = 3600e3 / mphOf(m);
+    int = 3600e3 / mphOf(m, sh.t0 + 1);
   let i = Math.max(0, Math.floor((Math.max(from, sh.t0) - sh.t0) / int));
   const iEnd = Math.floor((Math.min(to, sh.t1) - sh.t0) / int);
   for (; i <= iEnd; i++) {
@@ -441,22 +502,18 @@ function parseMold(id) {
   const y = 2000 + +m[2].slice(0, 2),
     mo = +m[2].slice(2, 4) - 1,
     d = +m[2].slice(4, 6),
-    shift = SHIFTS.find(s => s[0] === m[3]);
-  if (!shift) return null;
-  const h = shift[1] + (shift[1] < SHIFTS[0][1] ? 1440 : 0);
-  const t0 = new Date(y, mo, d, 0, h, 0, 0).getTime();
+    i = SHIFTS.findIndex(s => s[0] === m[3]);
+  if (i < 0) return null;
+  const h = shiftMin(i) + (shiftMin(i) < shiftMin(0) ? 1440 : 0);
+  const t0 = new Date(y, mo, d, 0, h, 0, 0).getTime(); // production day + shift
   return moldAt(mc, shiftOf(t0 + 1000), +m[4] - 1);
 }
 
 /* --- traceability panel --- */
 let TRW = 15;
 function traceKind(b) {
-  if (moldingMachines().includes(b)) return 'mold';
-  if (isMixer(b)) return 'mixer';
-  if (b.type === 'pourLadle' || b.type === 'pourUnit') return 'pour';
-  if (['shakeoutUnit', 'shakeout'].includes(b.type)) return 'shake';
-  if (['moldLine', 'moldConv', 'coolConv', 'holdingHopper', 'moldHopper'].includes(b.type)) return 'line';
-  return null;
+  const k = traceStage(b);
+  return k === 'furnace' ? null : k; // furnaces are shown through their pouring unit
 }
 function machinesFor(b, k) {
   const mm = moldingMachines();

@@ -143,14 +143,15 @@ function smlibDraw(d, w, h, b) {
     paint = b && b.props && 'paint' in b.props ? b.props.paint || '' : d.paint || '', // an explicit choice (even "original") wins
     live = !!(b && b.id); // library tiles and previews only need the still picture
   // v3.2 — the picture is attached by smlibHydrate (no huge data: strings inside the markup = fast rendering)
-  const img = (v, c) => `<image class="smi ${c}" data-smi="${id}|${v}|${pal}|${paint}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+  const lv = live && typeof lvKey === 'function' ? lvKey(b) : ''; // v9.47 — fill at the vessel's level
+  const img = (v, c) => `<image class="smi ${c}" data-smi="${id}|${v}|${pal}|${paint}${lv ? '|' + lv : ''}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
   const run = live && d.anim2,
     flt = live && d.st;
   return `<g class="smw${run ? ' has-run' : ''}${flt ? ' has-fault' : ''}">${img('still', 'smi-still')}${run ? img('run', 'smi-run') : ''}${flt ? img('fault', 'smi-fault') : ''}</g>`;
 }
 const smlibSet = el => {
   const [id, v, pal, paint, lv, dk] = el.getAttribute('data-smi').split('|'),
-    u = smlibUrl(id, v, pal, paint, lv, dk); // lv = level key (19b-level-fill.js) · dk = drive key (27e / 27k)
+    u = smlibUrl(id, v, pal, paint, lv, dk); // v9.47: lv = level key (19b-level-fill.js) · v9.83: dk = drive key (27e)
   if (el.getAttribute('href') !== u) el.setAttribute('href', u);
 };
 // library tiles get their picture only when scrolled into view (the canvas is drawn at once)
@@ -310,9 +311,6 @@ try {
   if (EQANIM === 'auto' && !localStorage.getItem('sandman-eqanim-v923')) EQANIM = 'full';
   localStorage.setItem('sandman-eqanim-v923', '1');
 } catch (e) {}
-let EQ_BUDGET = 60; // how many drawings may move at once in Auto
-const EQ_MIN = 16; // Auto never animates fewer than this
-const EQ_ON = new Set(); // block ids allowed to move
 /* Performance: every moving drawing is a picture that the browser redraws completely on every frame, so 50+ moving
    drawings (the Mueller loop at fit-to-screen) kept the page busy all the time and Simulate / Publish hung.
    Full and Auto now animate only drawings that are on screen and big enough to see the motion (smaller side at least
@@ -320,10 +318,13 @@ const EQ_ON = new Set(); // block ids allowed to move
    selected equipment always moves. Measured on the Mueller loop: 55 moving → 977 ms of every second busy; 19 visible
    ones moving → 385 ms. */
 const EQ_MINPX = 36;
+let EQ_BUDGET = 60; // how many drawings may move at once in Auto
+const EQ_MIN = 16; // Auto never animates fewer than this
+const EQ_ON = new Set(); // block ids allowed to move
 function eqAnimApply() {
   document.querySelectorAll('#Lblocks .blk .smw.has-run').forEach(w => {
     const id = w.closest('.blk')?.dataset.b;
-    w.classList.toggle('noanim', EQANIM === 'still' || !EQ_ON.has(id));
+    w.classList.toggle('noanim', EQANIM === 'still' || (typeof FXPAUSE !== 'undefined' && FXPAUSE.size > 0) || !EQ_ON.has(id));
   });
 }
 function eqAnimRank() {
@@ -351,13 +352,15 @@ function eqAnimRank() {
 (() => {
   let frames = 0,
     t0 = performance.now();
+  /* v9.75 — the frame-rate watch runs only in Simulate / Publish; in Design it stops (a never-ending frame loop kept
+     the browser drawing all the time) and the 1 s check below starts it again */
+  let on = false;
   const loop = t => {
-    requestAnimationFrame(loop);
     if (typeof MODE === 'undefined' || MODE !== 'monitor' || document.hidden) {
-      frames = 0;
-      t0 = t;
+      on = false;
       return;
     }
+    requestAnimationFrame(loop);
     frames++;
     if (t - t0 < 1500) return;
     const fps = (frames * 1000) / (t - t0);
@@ -369,7 +372,14 @@ function eqAnimRank() {
     else if (fps >= 36 && EQ_BUDGET < 200) EQ_BUDGET += 6;
     eqAnimRank();
   };
-  requestAnimationFrame(loop);
+  setInterval(() => {
+    if (!on && typeof MODE !== 'undefined' && MODE === 'monitor' && !document.hidden) {
+      on = true;
+      frames = 0;
+      t0 = performance.now();
+      requestAnimationFrame(loop);
+    }
+  }, 1000);
   // re-rank after zoom / pan / mode changes
   ['wheel', 'pointerup'].forEach(ev => document.addEventListener(ev, () => setTimeout(eqAnimRank, 120), { passive: true }));
 })();

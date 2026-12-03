@@ -184,25 +184,28 @@ check('column types are mapped to what the studio understands',
 check('the studio took it, rather than its demo customer',
   (await evaluate('window.SandmanStudio?.getCustomerContext()?.id')) === PLANT.foundry)
 
+/*
+ * The ORBIX v59 layout: the line strip lives in the ORBIX header (#oxHeader)
+ * in every view, with the foundry named above it (#oxFoundry) and
+ * "‹ Back to SandMan" beside it (#oxBack). The publish view hides that header
+ * until "Show header", and its own bar carries "Back" (#oxBarBack) before Exit.
+ */
 console.log('\nCHROME — the foundry and line stay ours')
 const strip = await evaluate(`(() => {
   const bar = document.getElementById('dlLineBar')
   if (!bar) return null
   return {
-    placed: !!bar.closest('header.hdr') || bar.parentElement?.id === 'pbar',
-    visible: bar.getBoundingClientRect().height > 0,
-    plant: document.getElementById('dlPlant')?.textContent,
+    placed: !!bar.closest('#oxHeader'),
+    plant: document.getElementById('oxFoundry')?.textContent,
     lines: [...document.getElementById('dlLine').options].map(o => o.textContent),
-    chipHidden: document.getElementById('custChip')?.hidden,
-    back: document.getElementById('dlBack')?.textContent.trim(),
+    back: document.getElementById('oxBack')?.textContent.trim(),
   }
 })()`)
-check('the strip is on the page with every line',
-  strip?.placed && strip.visible &&
+check('the strip is in the ORBIX header with every line, under the foundry',
+  strip?.placed &&
   strip.plant === PLANT.foundryName &&
   strip.lines.join() === PLANT.lines.map(l => l.name).join(),
   strip)
-check('the studio\'s own customer chip gives way to it', strip?.chipHidden === true)
 
 /*
  * One foundry name in the header, not two, and nothing that belongs to the
@@ -214,22 +217,19 @@ const header = await evaluate(`(() => {
     const el = document.querySelector(sel)
     return !el || getComputedStyle(el).display === 'none' || el.getBoundingClientRect().width === 0
   }
-  /* The two places the foundry could be named: the studio's chip and our
-     own label. Counted by id rather than by searching the page, because the
-     strip moves into the publish bar — which is in the footer, not the
-     header — and because the drawing itself may contain the word. */
-  const shows = ['#custChip', '#dlPlant'].filter(sel => !gone(sel))
+  /* In the ORBIX header the foundry is named once, above the line; the
+     strip's own label (#dlPlant) gives way to it. */
   return {
     breadcrumb: gone('.docA .bc'),
     gateway: gone('header .gw'),
-    chip: gone('#custChip'),
-    namedBy: shows,
+    stripLabel: gone('#oxHeader #dlPlant'),
+    foundry: !gone('#oxFoundry'),
   }
 })()`)
 check('the SandMan breadcrumb and the gateway chip are gone',
   header?.breadcrumb === true && header.gateway === true, header)
-check('the foundry is named once, not twice',
-  header?.chip === true && header.namedBy?.length === 1 && header.namedBy[0] === '#dlPlant',
+check('the foundry is named once in the ORBIX header, not twice',
+  header?.foundry === true && header.stripLabel === true,
   header)
 
 check('Back is there', /Back/.test(strip?.back || ''), strip?.back)
@@ -254,19 +254,28 @@ const bar = await evaluate(`(() => {
   return {
     status: gone('#pbar .pinfo'),
     versionPill: gone('#dlLineBar.dl-in-publish .dl-publish'),
-    line: !gone('#dlLine'),
-    back: !gone('#dlBack'),
-    controls: !gone('#pAlarm'),
+    line: !!document.querySelector('#oxHeader #dlLine'),
+    back: !gone('#oxBarBack'),
+    controls: !gone('#pMon') || !gone('#pAlarm'),
+    // A line with nothing on it shows "No loop published" and no plant controls (sandman.css, dl-no-loop).
+    emptyLine: document.body.classList.contains('dl-no-loop'),
   }
 })()`)
 check('the published view shows no status, clock or version',
   bar?.status === true && bar.versionPill === true, bar)
-check('but keeps the controls, the line and the way back',
-  bar?.controls === true && bar.line === true && bar.back === true, bar)
+check('but keeps the controls (when the line has a loop), the line and the way back',
+  bar?.controls === !bar?.emptyLine && bar.line === true && bar.back === true, bar)
 
-check('and the strip followed into it, where it is the only chrome',
-  (await evaluate(`document.getElementById('dlLineBar')?.parentElement?.id`)) === 'pbar' &&
-  (await evaluate(`document.getElementById('dlLineBar')?.getBoundingClientRect().height > 0`)) === true)
+check('and the header, with the line, is one press away (Show header)',
+  (await evaluate(`(() => {
+    const button = document.getElementById('oxHd')
+    if (!button || getComputedStyle(button).display === 'none') return false
+    button.click()
+    const r = document.getElementById('dlLine').getBoundingClientRect()
+    const shown = r.height > 0 && r.bottom > 0
+    button.click()
+    return shown
+  })()`)) === true)
 
 /*
  * A design drawn in the previous studio.
@@ -385,7 +394,8 @@ check('the whole loop is on screen, not just its width',
  * that is read rather than pressed. The whole of it is on the title.
  */
 const headerFit = await evaluate(`(() => {
-  const hdr = document.querySelector('header.hdr')
+  // The ORBIX header carries the line and the way back (see CHROME above).
+  const hdr = document.getElementById('oxHeader')
   if (!hdr || getComputedStyle(hdr).display === 'none') return { notShowing: true }
   const box = hdr.getBoundingClientRect()
   const fits = el => {
@@ -393,10 +403,10 @@ const headerFit = await evaluate(`(() => {
     const r = el.getBoundingClientRect()
     return r.width > 0 && r.right <= box.right + 0.5 && r.left >= box.left - 0.5
   }
-  const plant = document.getElementById('dlPlant')
+  const plant = document.getElementById('oxPlace')
   return {
     overflowBy: hdr.scrollWidth - hdr.clientWidth,
-    backFits: fits(document.getElementById('dlBack')),
+    backFits: fits(document.getElementById('oxBack')),
     lineFits: fits(document.getElementById('dlLine')),
     plantTitled: !!plant?.getAttribute('title'),
   }
@@ -519,8 +529,8 @@ const viewer = await evaluate(`(() => {
     design: gone('mDesign'), save: gone('bSave'), open: gone('bOpen'),
     library: gone('left'), exit: gone('pExit'), main: gone('pMain'),
     publishPill: gone('dlPublish'),
-    back: !gone('dlBack'),
-    line: !gone('dlLine'),
+    back: !gone('oxBarBack'),
+    line: !!document.querySelector('#oxHeader #dlLine'),
   }
 })()`)
 check('an operator is marked as a viewer', viewer?.marked === true, viewer)

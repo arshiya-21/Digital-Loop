@@ -1,9 +1,11 @@
 import { db, uid, now, audit, transaction } from '../config/db.js'
 import { createRouter } from '../utils/router.js'
 import { created } from '../utils/respond.js'
-import { notFound } from '../utils/errors.js'
+import { notFound, forbidden, unprocessable } from '../utils/errors.js'
 import { validateLayout, requireDataTags, layoutTags } from '../services/layout-validation.js'
-import { loopToDesign, publicLoop } from '../utils/loop-access.js'
+import { readSettings, applySettings } from '../services/admin-settings.js'
+import { canAdminister } from '../middleware/auth.js'
+import { loopToDesign, loopToView, publicLoop } from '../utils/loop-access.js'
 
 /**
  * Saving and publishing.
@@ -134,6 +136,97 @@ loopVersions.post('/:loopId/publish', async ({ user, params, body }) => {
     publishedVersion: target.version,
     /** What this took off the plant's screens, if anything. */
     replaced: replaced.map(other => other.name),
+  }
+})
+
+/**
+ * Administration: save the alert and ticket settings, and nothing else.
+ *
+ * For whoever may use the Administration tab — an administrator, or a viewer
+ * whose SandMan user access ticks "Administration". The body carries only the
+ * settings (see services/admin-settings.js); the drawing they are laid over is
+ * the one already stored, so this cannot be used to change equipment, lines
+ * or readings.
+ *
+ * Settings take effect at once, which is what Administration means on a
+ * running line: the published version gets a new version with the settings,
+ * and the loop is pointed at it. If an administrator has saved work ahead of
+ * what is published, that newest version gets them too — as the version after
+ * — so their draft stays the newest and does not lose the change.
+ */
+loopVersions.post('/:loopId/settings', async ({ user, params, body }) => {
+  if (!canAdminister(user)) {
+    throw forbidden('Administration is not in your SandMan user access for Digital Loop.')
+  }
+  // A viewer may only reach a published loop; an administrator any of theirs.
+  const loop = await loopToView(user, params.loopId)
+  const settings = readSettings(body)
+
+  const store = () => transaction(async tx => {
+    // Locked first, as in Save: two saves at once take consecutive numbers.
+    const row = await tx.prepare('SELECT * FROM design WHERE id = ? FOR UPDATE').get(loop.id)
+    const published = row.published_version_id
+      ? await tx.prepare('SELECT * FROM design_version WHERE id = ?').get(row.published_version_id)
+      : null
+    const latest = await tx
+      .prepare('SELECT * FROM design_version WHERE design_id = ? ORDER BY version DESC LIMIT 1')
+      .get(loop.id)
+    if (!latest) throw notFound('This loop has no saved version yet.')
+
+    const bases = []
+    if (published) bases.push(published)
+    if (!published || latest.version > published.version) bases.push(latest)
+
+    let version = latest.version
+    const made = {}
+    for (const base of bases) {
+      const layout = applySettings(JSON.parse(base.layout), settings)
+      if (!layout) {
+        throw unprocessable('old_format',
+          'This loop was drawn in the previous studio and has no Administration settings.')
+      }
+      await validateLayout(layout)
+      version += 1
+      const versionId = uid('ver')
+      await tx.prepare(
+        `INSERT INTO design_version (id, design_id, version, layout, note, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(versionId, loop.id, version, JSON.stringify(layout),
+            `Administration settings (from v${base.version})`, user.id, now())
+      for (const [nodeId, dataTag] of layoutTags(layout)) {
+        await tx.prepare('INSERT INTO design_tag (version_id, node_id, data_tag) VALUES (?, ?, ?)')
+          .run(versionId, nodeId, dataTag)
+      }
+      if (base === published) made.published = { id: versionId, version }
+      if (base === latest) made.latest = version
+    }
+
+    if (made.published) {
+      await tx.prepare('UPDATE design SET published_version_id = ?, updated_at = ? WHERE id = ?')
+        .run(made.published.id, now(), loop.id)
+    } else {
+      await tx.prepare('UPDATE design SET updated_at = ? WHERE id = ?').run(now(), loop.id)
+    }
+    await audit(user.id, 'loop.settings', 'design', loop.id, {
+      parts: Object.keys(settings),
+      publishedVersion: made.published?.version ?? null,
+      latestVersion: made.latest ?? made.published?.version ?? null,
+    }, tx)
+    return made
+  })
+
+  let made
+  try {
+    made = await store()
+  } catch (error) {
+    if (error?.code !== 'ER_LOCK_DEADLOCK' && error?.errno !== 1213) throw error
+    made = await store()
+  }
+
+  return {
+    ...publicLoop(await db.prepare('SELECT * FROM design WHERE id = ?').get(loop.id)),
+    publishedVersion: made.published?.version ?? null,
+    latestVersion: made.latest ?? made.published?.version,
   }
 })
 

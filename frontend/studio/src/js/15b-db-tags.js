@@ -58,6 +58,13 @@ function dbFetchTables(srcId, db) {
     }, DBT.delay);
   });
 }
+/* v9.47.4 — readings linked to a database column move with the demo disturbances like built-in readings of the same kind */
+const DB_SIMROLE = [[/moist/, 'moist'], [/compact|co_final/, 'compact'], [/^water|total_water/, 'water'], [/(^|_)gcs($|_)|green_comp/, 'gcs'], [/active_clay|(^|_)ac_pct$/, 'aclay'], [/squeeze/, 'squeeze'], [/hardness/, 'hard'], [/batch_time/, 'btime'], [/pour(ing)?_temp/, 'pourT']];
+function simRole(t) {
+  if (t && t.role) return t.role;
+  const c = t && t.link && !t.link.tall && String(t.link.col || '').toLowerCase();
+  return (c && (DB_SIMROLE.find(([re]) => re.test(c)) || [, ''])[1]) || '';
+}
 const DB_UNIT = [
   [/_pct$/, '%'],
   [/moisture/, '%'],

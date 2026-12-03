@@ -186,6 +186,19 @@ export function requireLineScope(user, lineId) {
 export const canDesign = user => user.role === 'admin'
 
 /**
+ * Whether the caller may use the Administration tab: teams and emails, who
+ * gets emails, tag alert limits, ticket rules, deadlines and people.
+ *
+ * An administrator always may. A viewer may only when SandMan › User access ›
+ * Digital Loop ticked "Administration" — an explicit list naming it. A viewer
+ * whose SandMan sent no list at all (null, an older SandMan) is not given it:
+ * "every publish button" never meant "change the plant's alert settings".
+ */
+export const canAdminister = user =>
+  user.role === 'admin' ||
+  (Array.isArray(user.buttons) && user.buttons.includes('administration'))
+
+/**
  * ============================================================================
  * CROSS-SITE REQUEST FORGERY
  * ============================================================================

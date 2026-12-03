@@ -436,30 +436,6 @@ function parseSvg(src, uid) {
       const P = parseSvg(d.svg, uid);`,
   },
   {
-    name: 'Traceability says it is under development, and stays unpressable',
-    file: join('js', '12g-publish-trace.js'),
-    anchor: `  b.classList.toggle('on', !!RP);
-  b.textContent = RP ? '● Back to live' : 'Traceability';
-  b.title = RP ? 'Leave traceability and go back to live values' : 'Traceability — look back at a past shift (read-only)';`,
-    replacement: `  /*
-   * Traceability is still being built, so the button says so and does nothing.
-   *
-   * It replays a past shift out of the recorded history, and the part of it
-   * that reads this plant's history is not finished — so the control is on
-   * the bar and the thing behind it is not there yet. It stays rather than
-   * being taken off, because it is coming: a control that vanishes reads as
-   * something broken, where this is something on the way.
-   *
-   * Written here rather than over the top of it, because this function runs
-   * on a one-second interval and would paint the old label back.
-   */
-  b.classList.remove('on');
-  b.classList.add('dl-under-development');
-  b.disabled = true;
-  b.textContent = 'Traceability · under development';
-  b.title = 'Traceability is under development and is not available yet.';`,
-  },
-  {
     name: 'the live panel button carries the alarm count',
     file: join('js', '05-panels.js'),
     anchor: `  pa.classList.toggle(
@@ -682,9 +658,15 @@ function beep() {
 -->
 <style>
   body.dl-locked > *:not(#dlLocked) { visibility: hidden }
+  #dlLocked:not(.dl-stage2):not(.dl-failed) .ox-load-hb,
+  #dlLocked:not(.dl-stage2):not(.dl-failed) #dlLockedReason,
+  #dlLocked:not(.dl-stage2):not(.dl-failed) h1,
+  #dlLocked:not(.dl-stage2):not(.dl-failed) .dl-locked-eyebrow { visibility: hidden }
+  #dlLocked .ox-load-mark { display: block; width: 84px; height: 84px; margin: 0 auto; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite }
+  @keyframes oxSpin { to { transform: rotate(360deg) } }
   #dlLocked {
     position: fixed; inset: 0; z-index: 9000; display: flex;
-    align-items: center; justify-content: center; background: #0d1b26;
+    align-items: center; justify-content: center; background: #0B0B0C;
   }
 </style>
 <!--
@@ -703,10 +685,15 @@ function beep() {
   This screen says what happened and nothing else.
 -->
 <div id="dlLocked" class="dl-locked-screen">
+  <div class="ox-load-hb" aria-hidden="true">
+    <span class="oxlk l"><span class="co">MPM INFOSOFT</span><img src="sandman/orbix/ox-lockup-light.png" alt=""><span class="tg">LIVE PLANT INTELLIGENCE</span></span>
+    <span class="ox-load-tab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 12l5-3M12 3v2M21 12h-2M5 12H3"/></svg>Live Cockpit</span>
+  </div>
   <div class="dl-locked-card">
     <span class="dl-locked-eyebrow">SANDMAN</span>
     <h1>Digital Loop</h1>
-    <p id="dlLockedReason">Opening…</p>
+    <img class="ox-load-mark" src="sandman/orbix/ox-mark.png" alt="" aria-hidden="true">
+    <p id="dlLockedReason">Opening Live Cockpit…</p>
   </div>
 </div>`,
   },

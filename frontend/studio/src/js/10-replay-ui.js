@@ -17,10 +17,11 @@ function dstr(t) {
 }
 function shiftsFor(ds) {
   const [y, m, d] = ds.split('-').map(Number);
-  // A shift that starts before the day's first shift is the next morning's.
-  return SHIFTS.map(([L, mins]) =>
-    shiftOf(new Date(y, m - 1, d, 0, mins + (mins < SHIFTS[0][1] ? 1440 : 0), 1).getTime()),
-  );
+  // Production day. A shift that starts before the day's first shift is the next morning's.
+  return SHIFTS.map((x, i) => {
+    const mins = shiftMin(i);
+    return shiftOf(new Date(y, m - 1, d, 0, mins + (mins < shiftMin(0) ? 1440 : 0), 1).getTime());
+  });
 }
 function lastDoneShift() {
   return shiftOf(shiftOf(Date.now()).t0 - 1);
@@ -109,7 +110,7 @@ function buildReplayIndex() {
   RP.mm = mm;
   RP.M = {};
   mm.forEach(m => {
-    const int = 3600e3 / mphOf(m),
+    const int = 3600e3 / mphOf(m, sh.t0 + 1),
       n = Math.floor((sh.t1 - sh.t0) / int),
       arr = new Array(n + 1);
     for (let i = 0; i <= n; i++) {
@@ -351,11 +352,11 @@ function rpHeader() {
     bin = RP.bins[Math.min(k, RP.bins.length - 1)],
     al = RP.almOn.filter(a => a.a <= RP.T && a.b > RP.T).length;
   $('#rpSub').innerHTML =
-    `${esc(groupAt(RP.T))} · ${bin && bin.n ? `<span class="${bin.rate > 0.05 ? 'tx3' : bin.rate > 0.03 ? 'tx2' : 'tx0'}">${(bin.rate * 100).toFixed(1)}% defects</span>` : '—'} · ${al ? `<span class="tx2">${al} alarm${al > 1 ? 's' : ''} active</span>` : 'no alarms'}`;
+    `${esc(typeof compSummaryAt === 'function' ? compSummaryAt(RP.T) : groupAt(RP.T))} · ${al ? `<span class="tx2">${al} alarm${al > 1 ? 's' : ''} active</span>` : 'no alarms'}`; // v9.46: defects not linked
   $('#rpPlay').innerHTML = RP.play ? '⏸' : '▶';
   $('#rpPlay').title = RP.play ? 'Pause (Space)' : 'Play (Space)';
   $$('#rpSpeeds button').forEach(b => b.classList.toggle('on', +b.dataset.sp === RP.speed));
-  const ds = dstr(RP.sh.t0);
+  const ds = dstr(RP.sh.pday ?? RP.sh.t0); // production day (shift C can start after midnight)
   $('#rpDate').value = ds;
   $('#rpDate').max = dstr(Date.now());
   // One button per plant shift, named by its own hours — the plant may run
@@ -366,7 +367,7 @@ function rpHeader() {
   while (box.children.length > day.length) box.lastElementChild.remove();
   $$('#rpShifts button').forEach((b, i) => {
     const s = day[i];
-    b.textContent = `${s.L} · ${fmtHM(s.t0)}–${fmtHM(s.t1)}`;
+    b.textContent = typeof shiftLabelShort === 'function' ? shiftLabelShort(i) : `${s.L} · ${fmtHM(s.t0)}–${fmtHM(s.t1)}`;
     b.disabled = s.t0 > Date.now();
     b.classList.toggle('on', s.t0 === RP.sh.t0);
     b.title = s.label + (s.t1 > Date.now() ? ' (in progress)' : '');
@@ -393,7 +394,7 @@ function rpGeom() {
   const sm = innerHeight < 760;
   Object.assign(
     LANE,
-    sm ? { axis: 18, ev: 20, def: 28, stop: 10, grp: 14 } : { axis: 20, ev: 26, def: 46, stop: 14, grp: 18 },
+    sm ? { axis: 18, ev: 20, def: 0, stop: 20, grp: 0 } : { axis: 20, ev: 26, def: 0, stop: 26, grp: 0 }, // v9.46: no defect-rate lane (defects not linked); one lane per moulding line
   );
   const c = $('#rpTl'),
     r = c.getBoundingClientRect(),
@@ -432,13 +433,15 @@ function rpDraw() {
   let y = LANE.axis;
   lanes.push(['Events', y, LANE.ev]);
   y += LANE.ev;
-  lanes.push(['Defect rate', y, LANE.def]);
-  y += LANE.def;
+  if (LANE.def > 0) {
+    lanes.push(['Defect rate', y, LANE.def]);
+    y += LANE.def;
+  }
+  const L0 = LANE.def > 0 ? 2 : 1; // first line lane
   RP.stops.forEach(o => {
     lanes.push([o.m.name, y, LANE.stop]);
     y += LANE.stop;
   });
-  lanes.push(['Product', y, LANE.grp]);
   lanes.forEach(([n, ly, lh], i) => {
     x.fillStyle = i % 2 ? p2 : css('--panel');
     x.fillRect(0, ly, W, lh);
@@ -462,7 +465,8 @@ function rpDraw() {
   const span = RP.v1 - RP.v0,
     step = span > 4 * HOUR ? HOUR : span > HOUR ? 15 * 60e3 : 5 * 60e3;
   x.textAlign = 'center';
-  for (let t = Math.ceil(RP.v0 / step) * step; t <= RP.v1; t += step) {
+  const tz = -new Date(RP.v0).getTimezoneOffset() * 60e3; // v9.49: local whole hours
+  for (let t = Math.ceil((RP.v0 + tz) / step) * step - tz; t <= RP.v1; t += step) {
     const px = X(t);
     x.strokeStyle = line;
     x.beginPath();
@@ -503,43 +507,55 @@ function rpDraw() {
       x.fill();
     }
   });
+  if (LANE.def > 0) {
   const [, dy, dh] = lanes[1],
-    mx = Math.max(0.08, ...RP.bins.map(b => b.rate));
-  x.strokeStyle = 'rgba(217,54,54,.35)';
-  x.setLineDash([3, 3]);
-  const by = dy + dh - (RP.tot.base / mx) * (dh - 6);
-  x.beginPath();
-  x.moveTo(LANE.gut, by);
-  x.lineTo(W, by);
-  x.stroke();
-  x.setLineDash([]);
-  RP.bins.forEach(b => {
-    const a = X(b.a),
-      w = Math.max(1, X(b.a + RP.bw) - a - 1),
-      h = (b.rate / mx) * (dh - 6);
-    x.fillStyle = b.rate > 0.05 ? '#d93636' : b.rate > 0.03 ? '#ec7a15' : '#94a3b8';
-    x.fillRect(a, dy + dh - h - 1, w, h);
-  });
+      mx = Math.max(0.08, ...RP.bins.map(b => b.rate));
+    x.strokeStyle = 'rgba(217,54,54,.35)';
+    x.setLineDash([3, 3]);
+    const by = dy + dh - (RP.tot.base / mx) * (dh - 6);
+    x.beginPath();
+    x.moveTo(LANE.gut, by);
+    x.lineTo(W, by);
+    x.stroke();
+    x.setLineDash([]);
+    RP.bins.forEach(b => {
+      const a = X(b.a),
+        w = Math.max(1, X(b.a + RP.bw) - a - 1),
+        h = (b.rate / mx) * (dh - 6);
+      x.fillStyle = b.rate > 0.05 ? '#d93636' : b.rate > 0.03 ? '#ec7a15' : '#94a3b8';
+      x.fillRect(a, dy + dh - h - 1, w, h);
+    });
+  }
+  // v9.44 — one lane per moulding line: the component it was making (colour), stops (grey), defective moulds (red ticks)
+  const gc = { 'Brake Disc': '#c7d7f5', Hub: '#d9ccf3', Housing: '#c6ead7' },
+    gcx = ['#c7d7f5', '#d9ccf3', '#c6ead7'];
   RP.stops.forEach((o, i) => {
-    const [, sy, sh2] = lanes[2 + i];
-    x.fillStyle = 'rgba(31,157,85,.55)';
-    x.fillRect(X(RP.t0), sy + 3, X(RP.t1) - X(RP.t0), sh2 - 6);
+    const [, sy, sh2] = lanes[L0 + i];
+    ((typeof bkLineGrp === 'function' && bkLineGrp(o.m)) || RP.grp).forEach((g, gi) => {
+      const a = X(g.a),
+        b = X(Math.min(g.b, RP.t1));
+      if (b <= a) return;
+      x.fillStyle = gc[g.n] || (typeof bkCompCol === 'function' ? bkCompCol(g.n, 0.32) : gcx[gi % 3]);
+      x.fillRect(a, sy + 2, b - a - 1, sh2 - 4);
+      const tc = typeof TW_COMP !== 'undefined' ? TW_COMP : '';
+      if (tc && g.n !== tc) {
+        x.fillStyle = css('--panel2');
+        x.fillRect(a, sy + 2, b - a - 1, sh2 - 4);
+      } else if (tc) {
+        x.strokeStyle = '#5b3fc4';
+        x.lineWidth = 2;
+        x.strokeRect(a + 1, sy + 3, b - a - 3, sh2 - 6);
+        x.lineWidth = 1;
+      }
+      if (b - a > 60 && sh2 >= 18 && (!tc || g.n === tc)) {
+        x.fillStyle = '#152238';
+        x.textAlign = 'left';
+        x.fillText(typeof compLabel === 'function' ? compLabel(g.n) : g.n, a + 5, sy + sh2 / 2 + 3);
+      }
+    });
     x.fillStyle = '#7b8794';
     o.iv.forEach(([a, b]) => x.fillRect(X(a), sy + 2, Math.max(2, X(b) - X(a)), sh2 - 4));
-  });
-  const [, gy, gh] = lanes[lanes.length - 1],
-    gc = ['#c7d7f5', '#d9ccf3', '#c6ead7'];
-  RP.grp.forEach((g, i) => {
-    const a = X(g.a),
-      b = X(Math.min(g.b, RP.t1));
-    if (b <= a) return;
-    x.fillStyle = gc[i % 3];
-    x.fillRect(a, gy + 2, b - a - 1, gh - 4);
-    if (b - a > 60) {
-      x.fillStyle = '#152238';
-      x.textAlign = 'left';
-      x.fillText(g.n, a + 5, gy + gh / 2 + 4);
-    }
+
   });
   if (TSTEP)
     TSTEP.steps.forEach((s, i) => {
@@ -627,7 +643,7 @@ function rpPane(b) {
       down = RP.stops.reduce((s, o) => s + o.iv.reduce((a, [x, y]) => a + (y - x), 0), 0),
       nal = RP.ev.filter(e => e.kind === 'alm').length;
     return `<div class="sec"><div class="row2"><div class="tile2"><span>Castings made</span><b>${RP.tot.n.toLocaleString()}</b></div><div class="tile2"><span>Defect rate</span><b class="${RP.tot.rate > 0.04 ? 'tx3' : RP.tot.rate > 0.025 ? 'tx2' : 'tx0'}">${(RP.tot.rate * 100).toFixed(1)}%</b></div><div class="tile2"><span>Alarms raised</span><b>${nal}</b></div><div class="tile2"><span>Molding downtime</span><b>${fmtDur(down)}</b></div></div></div>
-  <div class="sec rp-now-box"><h5>At ${fmtHM(T)} <span class="note" style="font-weight:400">· ${esc(groupAt(T))}</span></h5>${inc.length ? inc.map(e => `<div class="kv"><span>${evChip(e)} ${esc(e.msg)}</span></div>`).join('') : ''}
+  <div class="sec rp-now-box"><h5>At ${fmtHM(T)} <span class="note" style="font-weight:400">· ${esc(typeof compSummaryAt === 'function' ? compSummaryAt(T) : groupAt(T))}</span></h5>${inc.length ? inc.map(e => `<div class="kv"><span>${evChip(e)} ${esc(e.msg)}</span></div>`).join('') : ''}
    ${
      al.length
        ? al

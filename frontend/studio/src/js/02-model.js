@@ -299,6 +299,8 @@ function simTick() {
       continue;
     }
     if (t.cyc) {
+      // v9.47 — sand level from the material balance (no more saw-tooth cycle): the level rises while the feeding
+      // equipment runs, falls while the outlet draws sand, and is held near its working level when both run.
       const [mn, mx, P] = t.cyc;
       const ups = b ? lvLinks(b, 'in') : [],
         dns = b ? lvLinks(b, 'out') : [];
@@ -357,15 +359,35 @@ function seedHist() {
     if (!t.cyc) V.x = base;
   }
 }
+/* v9.50 — alert configuration of a reading, beyond Low / High:
+ *   alSp + alTol      set-point band: the limit is the value of another reading (the set point) ± tolerance
+ *   alVmin / alVmax   valid range: outside it the sensor is not measuring (no limit alarm; a "not measuring" alert)
+ *   alN + alNU        persistence: how many readings ('rows') or minutes ('min') a breach must last to be an incident
+ *   alNoData          minutes without a new value = no data (e.g. mixer not making batches)
+ *   alInc             record incidents for traceability (default on)
+ * The same configuration drives the live alerts, the replay alarms and the traceability incidents. */
+function alBand(t, sp) {
+  if (!t || !t.alSp || t.alTol == null || !REG[t.alSp]) return null;
+  const v = sp !== undefined ? sp : val(t.alSp);
+  return v == null || !(v > 0) ? null : { sp: v, tol: t.alTol };
+}
+const alValid = (t, v) => v == null || !t || ((t.alVmin == null || v >= t.alVmin) && (t.alVmax == null || v <= t.alVmax));
 /* v9.44 — severity of a value against the tag limits. db = deadband (fraction): every limit is moved toward the
    optimal value by db × (distance limit ↔ optimal). db = 0 is the plain limit check; the alarm engine uses
-   db > 0 only to decide when an ALREADY ACTIVE alarm may clear (hysteresis). */
+   db > 0 only to decide when an ALREADY ACTIVE alarm may clear (hysteresis). v9.50 valid range / set-point band kept. */
 function sevAt(t, v, db = 0) {
   if (!t || v == null || !isFinite(v)) return 0;
+  if (!alValid(t, v)) return 0;
   const hiL = L => (L == null ? null : L - db * Math.abs(L - t.typ)),
     loL = L => (L == null ? null : L + db * Math.abs(t.typ - L));
   const hh = hiL(t.hh), hi = hiL(t.hi), lo = loL(t.lo), ll = loL(t.ll);
   if ((hh != null && v >= hh) || (ll != null && v <= ll)) return 3;
+  const bd = alBand(t);
+  if (bd) {
+    const dv = Math.abs(v - bd.sp),
+      tol = bd.tol * (1 - db);
+    return dv > tol ? 2 : dv > tol * 0.75 ? 1 : 0;
+  }
   if ((hi != null && v >= hi) || (lo != null && v <= lo)) return 2;
   if ((hi != null && v >= t.typ + (hi - t.typ) * 0.75) || (lo != null && v <= t.typ - (t.typ - lo) * 0.75)) return 1;
   return 0;
@@ -512,7 +534,12 @@ function evalAlerts() {
           : pres
             ? `${t.desc} ${fmtN(((v - t.typ) / t.typ) * 100, 1)}% vs prescription (${b.props.group})`
             : `${t.desc} ${hi ? 'high' : 'low'} — limit ${fmtN(lim, t.d)} ${t.unit}`;
-      raise(k, s, { tagId: t.id, blk: b.id, where: b.name, msg, val: v });
+      if (!bad && !alValid(t, v)) {
+        raise(k, 1, { tagId: t.id, blk: b.id, where: b.name, msg: `${t.desc}: not measuring (${fmtN(v, t.d)} ${t.unit || ''})`.trim(), val: v });
+        return;
+      }
+      const bd = s === 2 ? alBand(t) : null;
+      raise(k, s, { tagId: t.id, blk: b.id, where: b.name, msg: bd ? `${t.desc} ${v > bd.sp ? 'high' : 'low'} — set point ${fmtN(bd.sp, t.d)} ± ${bd.tol} ${t.unit || ''}`.trim() : msg, val: v });
     });
     (b.rules || []).forEach(r => {
       const t = REG[r.tag];
@@ -559,7 +586,7 @@ function evalAlerts() {
     });
   });
   Object.keys(ALERTS).forEach(k => {
-    if (!seen.has(k)) {
+    if (!seen.has(k) && !k.startsWith('mnt:') && !k.startsWith('eng:')) {
       delete ALERTS[k];
       ALV++;
     }
@@ -630,11 +657,11 @@ const STC = {
   IDLE: '#94a3b8',
   FAULT: '#d93636',
 };
-/* v10.3 (19b-level-fill.js) — the level shown on a drawing moves smoothly towards the reading (at most ~4 % of the
-   vessel per second), so a new reading, a reset or a redraw of the layout never makes the fill jump */
+/* v9.47 — the level shown on a drawing moves smoothly towards the reading (at most ~4 % of the vessel per second),
+   so a new reading, a reset or a redraw of the layout never makes the fill jump; Traceability shows the recorded value */
 var LVSHOW = {};
-/* the equipment feeding a vessel ('in') or drawing from it ('out'): every material line incl. return sand, through
-   junctions; data, air and water lines do not carry sand */
+/* v9.47 — the equipment feeding a vessel ('in') or drawing from it ('out'): every material line incl. return sand,
+   through junctions; data, air and water lines do not carry sand */
 function lvLinks(b, dir) {
   const out = [],
     seen = new Set([b.id]),
@@ -654,8 +681,8 @@ function lvLinks(b, dir) {
   walk(b.id);
   return out;
 }
-/* does this equipment really deliver sand? It must run, and a belt / elevator / feeder must itself be fed (a running
-   belt behind a stopped elevator carries nothing). Vessels and the start of a line count as fed. */
+/* v9.47 — does this equipment really deliver sand? It must run, and a belt / elevator / feeder must itself be fed
+   (a running belt behind a stopped elevator carries nothing). Vessels and the start of a line count as fed. */
 function lvVessel(u) {
   if (lvTagOf(u)) return true;
   const d = EQ[u.type] && EQ[u.type].def;
@@ -738,7 +765,7 @@ function shakeoutOf(m) {
       for (const y of dstBlocks(x)) {
         if (seen.has(y.id)) continue;
         seen.add(y.id);
-        if (y.type === 'shakeoutUnit' || y.type === 'shakeout') return y;
+        if (y.type === 'shakeoutUnit' || y.type === 'shakeout' || (typeof traceStage === 'function' && traceStage(y) === 'shake')) return y;
         nx.push(y);
       }
     }
@@ -929,6 +956,9 @@ function pushUndo() {
 }
 function restore(sn) {
   const o = JSON.parse(sn);
+  // v9.52 — maintenance records are not part of undo / redo (a logged job never disappears with Ctrl+Z)
+  if (DOC && DOC.maint) o.DOC.maint = DOC.maint;
+  else delete o.DOC.maint;
   registerDocCustom(o.DOC);
   DOC = o.DOC;
   REG = o.REG;
@@ -978,6 +1008,9 @@ function save() {
 ['pagehide', 'beforeunload'].forEach(ev => addEventListener(ev, () => saveT && saveNow()));
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveT && saveNow());
 function changed() {
+  try {
+    if (typeof prtSyncAll === 'function') prtSyncAll(); // v9.55 machine parts sit on their machine
+  } catch (e) {}
   try {
     TRC.clear();
     chainFor.c = {};
