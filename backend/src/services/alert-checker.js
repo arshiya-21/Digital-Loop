@@ -35,7 +35,7 @@ import { writeAlertRecords, CLOSED } from './alert-store.js'
 
 const EVERY = Math.max(10_000, Number(process.env.DL_ALERT_CHECK_MS) || 30_000)
 const ENABLED = process.env.DL_ALERT_CHECKS !== '0'
-const SEVN = ['', 'Advisory', 'Warning', 'Critical']
+const SEVN = ['', 'Cautionary', 'Warning', 'Critical']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 let timer = null

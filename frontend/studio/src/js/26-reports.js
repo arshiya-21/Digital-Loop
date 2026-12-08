@@ -562,7 +562,7 @@ function rptPageOld() {
   if (RPT_TAB === 'alarm') {
     const AL = rptAlarms(),
       n = s => AL.filter(a => a.sev === s).length;
-    return `<div class="rq-kpis">${rptKpi('Total alarms', String(AL.length), '')}${rptKpi('Critical', String(n(3)), '', 'red')}${rptKpi('Warning', String(n(2)), '', 'amb')}${rptKpi('Advisory', String(n(1)), '', 'blu')}${rptKpi('Not acknowledged', String(AL.filter(a => !a.acked).length), '', 'red')}${rptKpi('Still active', String(AL.filter(a => a.active).length), '')}</div>
+    return `<div class="rq-kpis">${rptKpi('Total alarms', String(AL.length), '')}${rptKpi('Critical', String(n(3)), '', 'red')}${rptKpi('Warning', String(n(2)), '', 'amb')}${rptKpi('Cautionary', String(n(1)), '', 'blu')}${rptKpi('Not acknowledged', String(AL.filter(a => !a.acked).length), '', 'red')}${rptKpi('Still active', String(AL.filter(a => a.active).length), '')}</div>
  <div class="rq-row"><section class="rq-card rq-grow"><h4>Alarm list</h4>${rptAlarmTable(AL)}</section>
  <section class="rq-card rq-side"><h4>Alarms by area</h4>${Z.map(z => {
    const A = AL.filter(a => a.area === z),

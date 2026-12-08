@@ -27,16 +27,18 @@ const INSTRUCTIONS =
   '(density, specific heat, gravity, rated values) and "input" for things measured on the plant. ' +
   'name is a short KPI name in plain English; sym is the result symbol; unit is the result unit (empty if none); ' +
   'expr is the right-hand side only. If there is no equation, return an empty expr.\n' +
-  'The left-hand side is not always one symbol. Never merge a left side such as Q/t into a subscript (Q_t means ' +
-  'something else). A quantity per unit time X/t is the rate X_dot: Q/t becomes sym Q_dot (heat flow rate). ' +
-  'Any other expression on the left gets a short new identifier. Either way, write the original left side in ' +
-  'the name, for example "Heat flow rate (Q/t)".'
+  'sym is the left-hand side exactly as written in the picture, in the same ASCII style as expr: keep it the ' +
+  'same as the original, do not rename or simplify it. A left side such as Q/t stays sym "Q/t" (never Q_t or ' +
+  'Q_dot); a single symbol such as P_h stays "P_h". Also write the left side in the name, for example ' +
+  '"Heat flow rate (Q/t)". lhs is the whole left-hand side exactly as written, in the same ASCII ' +
+  'style ("Q/t", "P_h").'
 
 const SCHEMA = {
   type: 'object',
   properties: {
     name: { type: 'string' },
     sym: { type: 'string' },
+    lhs: { type: 'string' },
     unit: { type: 'string' },
     expr: { type: 'string' },
     vars: {
@@ -55,7 +57,7 @@ const SCHEMA = {
       },
     },
   },
-  required: ['name', 'sym', 'unit', 'expr', 'vars'],
+  required: ['name', 'sym', 'lhs', 'unit', 'expr', 'vars'],
   additionalProperties: false,
 }
 
@@ -80,7 +82,7 @@ export async function readEquation({ image, text }) {
   if (!image && !String(text || '').trim()) throw badRequest('missing_equation', 'Send a picture or a formula.')
   if (!configured()) {
     throw unavailable('not_configured',
-      'Reading equation pictures needs a Claude API key on the Digital Loop server (ANTHROPIC_API_KEY in backend/.env). ' +
+      'Reading equation pictures needs the equation reader key on the Digital Loop server (ANTHROPIC_API_KEY in backend/.env). ' +
       'Until then, type the formula in the box below.')
   }
   /*
@@ -106,26 +108,26 @@ export async function readEquation({ image, text }) {
     })
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
-      throw unavailable('not_configured', 'The Claude API key on the Digital Loop server was refused — check ANTHROPIC_API_KEY.')
+      throw unavailable('not_configured', 'The equation reader key on the Digital Loop server was refused — check ANTHROPIC_API_KEY.')
     }
     if (error instanceof Anthropic.RateLimitError) {
-      throw unavailable('busy', 'Claude is busy right now — try again in a minute, or type the formula below.')
+      throw unavailable('busy', 'The equation reader is busy right now — try again in a minute, or type the formula below.')
     }
     if (error instanceof Anthropic.BadRequestError) {
       console.error('Reading an equation failed:', error.status, error.message)
       // The API says why (an unscoped key, a picture it cannot open …): show that, not just a number.
       const reason = error.error?.error?.message || error.message
-      throw unavailable('claude_error', `Claude refused the request: ${reason}`)
+      throw unavailable('claude_error', `The equation reader refused the request: ${reason}`)
     }
     if (error instanceof Anthropic.APIError) {
       console.error('Reading an equation failed:', error.status, error.message)
-      throw unavailable('claude_error', `Claude could not read it (${error.status ?? 'no answer'}). Type the formula below.`)
+      throw unavailable('claude_error', `ORBIX could not read it (${error.status ?? 'no answer'}). Type the formula below.`)
     }
-    throw unavailable('claude_unreachable', 'Claude could not be reached from the Digital Loop server. Type the formula below.')
+    throw unavailable('claude_unreachable', 'The equation reader could not be reached. Type the formula below.')
   }
 
   if (response.stop_reason === 'refusal') {
-    throw unavailable('refused', 'Claude would not read this picture. Type the formula below.')
+    throw unavailable('refused', 'ORBIX could not read this picture. Type the formula below.')
   }
   const textBlock = response.content.find(block => block.type === 'text')
   let result
@@ -135,5 +137,24 @@ export async function readEquation({ image, text }) {
     throw unavailable('unreadable', 'No equation could be read from that. Type the formula below.')
   }
   if (!result.expr) throw unavailable('no_equation', 'No equation was found in the picture. Type the formula below.')
+  result.sym = leftSide(result)
+  delete result.lhs
   return result
+}
+
+/**
+ * The result's left side exactly as the picture writes it — Q/t stays Q/t.
+ *
+ * The model is told so, but a model may still "tidy" Q/t into Q_dot. So the
+ * left side is asked for twice — as `lhs`, and inside the name, e.g.
+ * "Heat flow rate (Q/t)" — and the first one that is a plain formula wins over
+ * a renamed symbol. Only the characters a formula uses are accepted.
+ */
+const LEFT = /^[A-Za-z_][A-Za-z0-9_]*(?:[*/^][A-Za-z0-9_()]+)*$/
+function leftSide({ sym, lhs, name }) {
+  const clean = value => String(value || '').replace(/\s+/g, '')
+  if (LEFT.test(clean(lhs))) return clean(lhs)
+  const inName = /\(([^()]*[*/][^()]*)\)\s*$/.exec(String(name || ''))
+  if (inName && LEFT.test(clean(inName[1]))) return clean(inName[1])
+  return sym
 }

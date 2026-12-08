@@ -22,6 +22,7 @@
  */
 import { peek } from './studio.mjs'
 import { session } from './session.mjs'
+import { buttonLabel } from './publish-bar.mjs'
 
 /** Where the overrides live on the saved loop. */
 const CONFIG_KEY = 'publishView'
@@ -51,7 +52,36 @@ const overrideOf = id => docCfg()?.buttons?.[id] || {}
  * Buttons that start hidden on a loop until somebody ticks "Show" for them.
  * Traceability is optional per line, so it is off unless switched on.
  */
-const DEFAULT_HIDDEN = new Set(['pTrace'])
+/*
+ * Hidden until somebody ticks "Show" in the picker. Reports is held back for
+ * now — not ready for the shop floor yet — but stays in the picker so it can
+ * be switched on per loop.
+ */
+const DEFAULT_HIDDEN = new Set(['pTrace', 'pRpt'])
+
+/** On the bar but not control buttons: the full-screen and header icons. Never in the picker. */
+const NOT_IN_PICKER = new Set(['oxFs', 'oxHd'])
+
+/**
+ * Whether SandMan's user access keeps this button off the bar for this user —
+ * the same rule paintAccess applies: with a list from SandMan, a button it
+ * does not name is not shown.
+ */
+function blockedByAccess(id) {
+  const allowed = session.user?.buttons
+  if (!Array.isArray(allowed) || ALWAYS.includes(id)) return false
+  return !Object.entries(ACCESS_IDS).some(([right, ids]) => allowed.includes(right) && ids.includes(id))
+}
+
+/** A button's name for the picker: its own label, never its count ("Fault alarm", not "Fault alarm54"). */
+function pickerLabel(button) {
+  const known = buttonLabel(button.id)
+  if (known) return known
+  const node = button.querySelector('.ox-l, .rl, .p10t')
+  const text = (node?.textContent || button.getAttribute('aria-label') || button.textContent || button.id)
+    .replace(/\s+/g, ' ').trim()
+  return text.replace(/\s*\d+$/, '') || button.id
+}
 
 /** Whether a button is hidden: its own override, else the default. */
 const isHidden = (id, got = overrideOf(id)) =>
@@ -139,15 +169,14 @@ function discoverButtons() {
   const seen = new Set()
   const out = []
   for (const { button, visible } of measured) {
-    if (seen.has(button.id)) continue
+    if (seen.has(button.id) || NOT_IN_PICKER.has(button.id)) continue
     const hiddenByUs = isHidden(button.id, over[button.id] || {})
-    if (!visible && !hiddenByUs) continue
+    const blocked = blockedByAccess(button.id)
+    // Kept: what is drawn, what this picker hid, and what SandMan's access
+    // hides (marked, so a tick that changes nothing on screen is explained).
+    if (!visible && !hiddenByUs && !blocked) continue
     seen.add(button.id)
-    out.push({
-      id: button.id,
-      label: (button.textContent || button.getAttribute('aria-label') || button.id)
-        .replace(/\s+/g, ' ').trim(),
-    })
+    out.push({ id: button.id, label: pickerLabel(button), blocked })
   }
   return out
 }
@@ -271,7 +300,7 @@ function openPicker() {
       : `<td><label class="dlpv-chk"><input type="checkbox" data-k="show" ${isHidden(button.id, over) ? '' : 'checked'}>Show</label></td>`
     return `<tr data-i="${esc(button.id)}">
       ${showCell}
-      <td>${esc(button.label)}</td>
+      <td>${esc(button.label)}${button.blocked ? '<div class="note" title="SandMan › User access › Digital Loop does not give this user this button, so it stays off their bar whatever is ticked here.">Off in your SandMan user access</div>' : ''}</td>
       <td><input type="text" class="dlpv-alias" data-k="alias" value="${esc(over.alias || '')}" placeholder="${esc(button.label)}" aria-label="Alias for ${esc(button.label)}"></td>
     </tr>`
   }).join('')
@@ -435,7 +464,6 @@ const ACCESS_IDS = {
   parameters_monitoring: ['pLoop'],
   tickets: ['pTk'],
   // ORBIX v59's engine adds these to the bar.
-  sand_health: ['pSHI'],
   reports: ['pRpt'],
   plc_log: ['pPlcLog'],
 }
@@ -466,7 +494,7 @@ export function paintAccess() {
    * And any bar button the list does not name at all.
    *
    * A newer studio brings buttons this file has never heard of — ORBIX v59
-   * added Sand health and Reports, and an operator limited to four buttons
+   * added Reports, and an operator limited to four buttons
    * saw six. With a list from SandMan, what is not on it is not shown.
    */
   const named = [...ALWAYS, ...Object.entries(ACCESS_IDS)

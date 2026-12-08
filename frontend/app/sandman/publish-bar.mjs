@@ -50,7 +50,6 @@ const BUTTONS = {
   pFit: ['fit', 'Fit view'],
   pAreas: ['area', 'Areas'],
   pTrace: ['trace', 'Traceability'],
-  pSHI: ['shi', 'Sand health'],
   pAlarm: ['bell', 'Fault alarm', true],
   pMon: ['bell', 'Fault alarm', true],
   pQR: ['qr', 'QR cards'],
@@ -60,6 +59,9 @@ const BUTTONS = {
   pRpt: ['rep', 'Reports'],
   pExit: ['exit', 'Exit'],
 }
+/** A publish-bar button's own name ("Fault alarm"), without its count; null if this file has none. */
+export const buttonLabel = id => (BUTTONS[id] ? BUTTONS[id][1] : null)
+
 /** The navigation segment at the head of the left island, as ORBIX groups it. */
 const SEGMENT = ['pMain', 'pFit', 'pAreas', 'pTrace', 'pPlcLog']
 

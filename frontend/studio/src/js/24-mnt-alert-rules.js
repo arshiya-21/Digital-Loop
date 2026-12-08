@@ -1,6 +1,6 @@
 /*! SandMan Digital Loop Studio — 24-mnt-alert-rules.js
  *  v9.53 — Maintenance alert rules (one place to configure who is told what, when, and how)
- *  · One row per event: on/off · when (lead time / delay) · level in the Fault alarm list (Off, Advisory, Warning,
+ *  · One row per event: on/off · when (lead time / delay) · level in the Fault alarm list (Off, Cautionary, Warning,
  *    Critical) · desktop pop-up · who is notified (roles) · channels (App now; Email / WhatsApp sent by the ORBIX
  *    server) · escalation (after N hours unanswered → in-charge / production head).
  *  · Condition triggers (condition-based maintenance): a live reading beyond a limit for N minutes opens a service
@@ -10,7 +10,7 @@
  *  Data: DOC.maint.rules {<event>: {...}}, DOC.maint.conds [...], DOC.maint.outbox [...] (last 300). */
 
 const MNT_ROLES = { incharge: 'Maintenance in-charge', tech: 'Technician (assigned / responsible)', prod: 'Production head', store: 'Store keeper' };
-const MNT_SEVN = ['Off', 'Advisory', 'Warning', 'Critical'];
+const MNT_SEVN = ['Off', 'Cautionary', 'Warning', 'Critical'];
 const MNT_EV = [
   ['due', 'Planned work due soon', 'Before a PM / inspection / overhaul falls due', 'lead', 'days before'],
   ['over', 'Planned work overdue', 'A planned task passed its due date or hours', 'grace', 'days after due'],

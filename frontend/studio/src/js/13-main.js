@@ -37,7 +37,7 @@ setInterval(() => {
       mx = a.reduce((m, x) => Math.max(m, x.sev), 0),
       stop = DOC.blocks.filter(b => b.props.oos && !EQ[b.type].widget).length;
     $('#pState').innerHTML =
-      `<i style="background:${sevC(mx)}"></i>${mx === 3 ? 'Critical alarm active' : mx === 2 ? 'Warning active' : mx === 1 ? 'Advisory active' : 'Unit running normally'}${stop ? ` · ${stop} stopped` : ''}`;
+      `<i style="background:${sevC(mx)}"></i>${mx === 3 ? 'Critical alarm active' : mx === 2 ? 'Warning active' : mx === 1 ? 'Cautionary active' : 'Unit running normally'}${stop ? ` · ${stop} stopped` : ''}`;
   }
   if (MODE === 'monitor' && !LIVE) return;
   if (typeof followTick === 'function') followTick(); // v6.1 follow the feed + group interlocks

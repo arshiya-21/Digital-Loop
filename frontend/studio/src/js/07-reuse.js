@@ -896,7 +896,7 @@ function dzRender() {
      .join('') ||
    '<tr><td colspan="14" class="note">No tags yet. Add the measurements this equipment reports.</td></tr>'
  }</tbody></table></div>
- <div class="note" style="margin-top:6px">Tags appear as <span class="mono">${esc(d.pre || 'EQ')}-1.SUFFIX</span>. Limits drive Advisory / Warning / Critical alerts and the control chart.</div>
+ <div class="note" style="margin-top:6px">Tags appear as <span class="mono">${esc(d.pre || 'EQ')}-1.SUFFIX</span>. Limits drive Cautionary / Warning / Critical alerts and the control chart.</div>
  <div class="mact">${!DZnew && CUSTLIB.some(x => x.id === d.id) ? '<button class="ib" id="dzDel" style="color:var(--crit);margin-right:auto">Delete from library</button>' : ''}<button class="ib" id="dzCancel">Cancel</button><button class="ib" id="dzSave">Save to library</button><button class="ib pri" id="dzPlace">Save &amp; place</button></div>`,
     'xl',
   );

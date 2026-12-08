@@ -463,6 +463,20 @@ const DIALECT = {
 DIALECT.mariadb = DIALECT.mysql
 DIALECT.azuresql = DIALECT.sqlserver
 
+/**
+ * True when the database itself answered with an error — a missing table, a bad column, a syntax error.
+ * The connection (and the SSH tunnel under it) is fine then, and other readers may be using that tunnel
+ * at this moment: dropping it for an ordinary SQL error cut their reads off too. Only a failure of the
+ * connection — reset, refused, timed out, lost — drops the tunnel.
+ */
+function answeredByServer(error) {
+  if (!error) return false
+  if (error.sqlState || error.sqlMessage) return true // mysql / mariadb
+  if (error.severity && typeof error.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)) return true // postgres
+  if (typeof error.number === 'number' && error.number > 0) return true // sql server
+  return false
+}
+
 /** Open whatever this row describes, ask one question, and close everything. */
 async function ask(row, question) {
   const engine = ENGINES[row.engine]
@@ -477,7 +491,7 @@ async function ask(row, question) {
      * caller. Dropping it costs one handshake; keeping a dead forward alive
      * costs every request for the next five minutes.
      */
-    where.drop?.()
+    if (!answeredByServer(error)) where.drop?.()
     throw error
   } finally {
     where.release()
@@ -1206,9 +1220,10 @@ export async function latestValues(row, wanted) {
     }
 
     const groups = new Map()
+    const written = []
     for (const tag of usable) {
       // A written statement answers for itself and nothing else.
-      if (tag.sql) { await readOne(tag); continue }
+      if (tag.sql) { written.push(tag); continue }
       const key = groupKey(tag)
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key).push(tag)
@@ -1232,6 +1247,49 @@ export async function latestValues(row, wanted) {
           for (const tag of slice) await readOne(tag)
         }
       }
+    }
+
+    /*
+     * Written statements, several to a round trip.
+     *
+     * Each one is its own reading, and they used to go one after another: a loop with 141 of them, at a
+     * 300 ms round trip to the plant, spent 18 s of every poll waiting on the wire. On MySQL they are
+     * sent together as one UNION ALL of their first rows, each tagged with its place in the batch, and
+     * pulled apart by that tag. Column types across the union may come back as text; `readable` turns a
+     * number written as text back into a number, as it does for every reading.
+     *
+     * A batch that fails — two statements of different widths, a collation clash, one bad statement —
+     * is read one statement at a time instead, so each reading still gets its own answer or error.
+     */
+    const mysqlLike = row.engine === 'mysql' || row.engine === 'mariadb'
+    const batchable = tag => mysqlLike && /^\s*select\b/i.test(tag.sql) && !/\bunion\b|\binto\b/i.test(tag.sql)
+    const alone = written.filter(tag => !batchable(tag))
+    const together = written.filter(batchable)
+    for (const tag of alone) await readOne(tag)
+    const WRITTEN_BATCH = 25
+    for (let at = 0; at < together.length; at += WRITTEN_BATCH) {
+      const slice = together.slice(at, at + WRITTEN_BATCH)
+      if (slice.length === 1) { await readOne(slice[0]); continue }
+      let rows
+      try {
+        const body = tag => firstRowOnly(tag.sql).trim().replace(/;+\s*$/, '')
+        rows = await query(slice.map((tag, i) => `SELECT ${i} AS dl_k, dl_t${i}.* FROM (${body(tag)}) AS dl_t${i}`).join(' UNION ALL '), [])
+      } catch {
+        for (const tag of slice) await readOne(tag)
+        continue
+      }
+      const byPlace = new Map()
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const { dl_k: k, ...rest } = r
+        if (!byPlace.has(Number(k))) byPlace.set(Number(k), rest)
+      }
+      slice.forEach((tag, i) => {
+        out.statements[tag.id] = String(tag.sql)
+        const got = byPlace.get(i)
+        const first = got ? positional(got) : null
+        out.values[tag.id] = first ? { value: readable(first.value), recordedAt: moment(first.at) } : null
+        if (!first) out.errors[tag.id] = 'That query returned no rows.'
+      })
     }
   })
 
@@ -1791,16 +1849,6 @@ export async function readRows(row, sql, params = []) {
   return Array.isArray(rows) ? rows : []
 }
 
-/** `2026-11-17 08:00:00` moved by some seconds, still as wall-clock text. */
-function wallPlus(text, seconds) {
-  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(text)
-  if (!m) return text
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + seconds * 1000)
-  const p = n => String(n).padStart(2, '0')
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ` +
-    `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`
-}
-
 /** Leading columns of every index, by table — which columns a range can use. */
 const indexLists = new Map()
 async function indexedColumns(row) {
@@ -1875,232 +1923,6 @@ export async function indexedTwin(row, table, at) {
   }
   twins.set(key, { at: Date.now(), twin })
   return twin
-}
-
-/**
- * The indexed pre-filter for a window, as SQL, binding its two bounds through
- * `param`. A row with no twin stamp at all is kept rather than lost.
- */
-export function twinRange(twin, from, to, param) {
-  const c = DIALECT.mysql.quote(twin.column)
-  const lo = wallPlus(from, twin.lo - TWIN_SLACK_S)
-  const hi = wallPlus(to, twin.hi + TWIN_SLACK_S)
-  return `((${c} >= ${param(lo)} AND ${c} < ${param(hi)}) OR ${c} IS NULL)`
-}
-
-/* ------------------------------------------------------- a window of time ---*/
-
-/** The most rows one window statement brings back. A shift at one a second is 28,800. */
-const WINDOW_ROWS = 30000
-/** `2026-11-17 08:00:00` — the plant's wall clock, no zone, the way its rows are written. */
-const WALL_CLOCK = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
-
-/**
- * Every record of every reading between two moments, for Traceability.
- *
- * The replay shows each data label as it was at a moment of a past shift, so
- * it needs each label's records across the whole shift. Asked one label at a
- * time that is a statement per label — the cost the poll used to pay. Asked
- * the way the poll asks now, it is **one statement per table**: every label
- * on that table is a column of the same SELECT, the rows come back once, and
- * each label's series is pulled out of them by alias.
- *
- *     SELECT `ts` AS at, `C10` AS v0, `C11` AS v1, …
- *       FROM `additive` WHERE `ts` >= ? AND `ts` < ? ORDER BY `ts`
- *
- * Grouped by exactly what the statement is made of — table, row filter and
- * clock — so no label is ever read through another's filter.
- *
- * Which clock: the reading's own "Newest by" when that is a date or time (or
- * a date-and-time pair the database compares as dates); otherwise the
- * table's own timestamp. A table with none is not something a window can be
- * asked of, and its labels say so rather than showing the newest rows as if
- * they were the shift's.
- *
- * Written statements of the plain shape are folded into their table the same
- * way the poll folds them. Any other statement is run as written and its rows
- * kept where they fall inside the window — it decides its own limit, so a
- * statement that keeps only the newest rows cannot reach an old shift, and
- * that is said.
- *
- * `from` and `to` are wall-clock strings, matched against what the rows hold
- * and always bound as parameters — never written into the statement.
- *
- * Returns `{ series: { id: [[at, value], …] }, errors: { id: why } }`, each
- * series oldest first.
- */
-export async function windowValues(row, wanted, from, to) {
-  const out = { series: {}, errors: {}, truncated: [] }
-  if (!Array.isArray(wanted) || !wanted.length) return out
-
-  const dialect = DIALECT[row.engine]
-  if (!dialect) throw new Error(`"${row.engine}" is not a database engine this understands.`)
-  if (!WALL_CLOCK.test(from) || !WALL_CLOCK.test(to)) {
-    throw new Error('A window is two moments written like 2026-11-17 08:00:00.')
-  }
-
-  const plainOf = tag => (tag.sql ? (safeToRun(tag.sql) ? null : simpleStatement(tag.sql)) : tag)
-  const tables = await tablesFor(row, wanted.map(plainOf).filter(tag => tag && tag.table))
-  const types = typesByTable((await schemaFor(row)).schema)
-  const typeOf = (table, name) => (types.get(table) || []).find(c => c.name === name)?.type || ''
-
-  /** A moment as the rows write it, compared as text: both sides are `YYYY-MM-DD HH:MM:SS`. */
-  const lo = from.replace(' ', 'T')
-  const hi = to.replace(' ', 'T')
-  const inside = at => !!at && at.slice(0, 19) >= lo && at.slice(0, 19) < hi
-
-  const groups = new Map()
-  const asWritten = []
-
-  for (const original of wanted) {
-    const plain = plainOf(original)
-    const columns = plain?.table ? tables.get(plain.table) : null
-    const known = !!columns && columns.has(plain.column) &&
-      (!plain.keyColumn || columns.has(plain.keyColumn))
-
-    if (original.sql && !known) {
-      const refusal = safeToRun(original.sql)
-      if (refusal) out.errors[original.id] = refusal
-      else asWritten.push(original)
-      continue
-    }
-    if (!columns) { out.errors[original.id] = `There is no table "${plain?.table}" in this database.`; continue }
-    if (!known) { out.errors[original.id] = `There is no column "${plain.column}" in "${plain.table}".`; continue }
-
-    /*
-     * The clock — the same one the chart places this reading's points by, so
-     * the replay and the trend agree about when a record was taken:
-     *
-     *   1. a date and a time of day kept in two columns, read as one moment
-     *      (`Det` holds the day at midnight, `Time` the clock — see
-     *      `stampFromParts`, which checks the pair against the rows);
-     *   2. the reading's own "Newest by", when that is a date and time;
-     *   3. the table's own timestamp, the plant's before a copying tool's.
-     *
-     * "Newest by id" is a fine way to find the newest row and says nothing
-     * about when, so an id is never the clock.
-     */
-    const kinds = types.get(plain.table) || []
-    const pair = await stampFromParts(row, plain, kinds)
-    const own = plain.timeColumn && columns.has(plain.timeColumn) ? plain.timeColumn : null
-    const ownType = own ? typeOf(plain.table, own) : ''
-    const tableClock = kinds
-      .filter(c => TEMPORAL.test(c.type) && !CLOCK_ONLY.test(c.type))
-      .sort((a, b) => Number(BOOKKEEPING.test(a.name)) - Number(BOOKKEEPING.test(b.name)))[0]?.name || null
-
-    let clock = null
-    if (pair) clock = { at: pair.sql, day: TEMPORAL.test(typeOf(plain.table, pair.date)) ? pair.date : null, column: null }
-    else if (own && TEMPORAL.test(ownType) && !CLOCK_ONLY.test(ownType)) clock = { at: dialect.quote(own), day: null, column: own }
-    else if (tableClock) clock = { at: dialect.quote(tableClock), day: null, column: tableClock }
-
-    if (!clock) {
-      out.errors[original.id] =
-        `"${plain.table}" has no date or time column, so a past shift cannot be read from it.`
-      continue
-    }
-
-    /*
-     * A clock no index can answer — a text date, a date joined to a time, a
-     * column nobody indexed — gets the table's indexed twin as a pre-filter.
-     * A clock column that is itself indexed needs none.
-     */
-    const indexed = row.engine === 'mysql' || row.engine === 'mariadb'
-      ? (await indexedColumns(row).catch(() => new Map())).get(plain.table) || new Set()
-      : new Set()
-    clock.twin = clock.column && indexed.has(clock.column) ? null : await indexedTwin(row, plain.table, clock.at)
-
-    const filtered = !!(plain.keyColumn && plain.keyValue)
-    const tag = { ...plain, id: original.id, clock, filtered }
-    const key = [
-      plain.table, filtered ? plain.keyColumn : '', filtered ? comparison(plain.keyOp) : '',
-      filtered ? plain.keyValue : '', clock.at,
-    ].join('\u0000')
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key).push(tag)
-  }
-
-  const BATCH = 100
-  const limited = sql => (row.engine === 'sqlserver' || row.engine === 'azuresql')
-    ? sql.replace(/^SELECT /, `SELECT TOP ${WINDOW_ROWS + 1} `)
-    : `${sql} LIMIT ${WINDOW_ROWS + 1}`
-
-  await ask(row, async ({ query }) => {
-    for (const group of groups.values()) {
-      for (let start = 0; start < group.length; start += BATCH) {
-        const slice = group.slice(start, start + BATCH)
-        const first = slice[0]
-        const q = dialect.quote
-        const params = []
-        const p = value => { params.push(value); return dialect.param(params.length) }
-
-        /*
-         * Where the moment is a date column joined to a time column, the date
-         * half is also compared on its own: that is a plain column an index
-         * can answer, and it cuts the table to a day or two before the joined
-         * expression is worked out for each row.
-         */
-        const at = first.clock.at
-        const where = []
-        if (first.filtered) where.push(`${q(first.keyColumn)} ${comparison(first.keyOp)} ${p(String(first.keyValue))}`)
-        if (first.clock.twin) where.push(twinRange(first.clock.twin, from, to, p))
-        if (first.clock.day) {
-          where.push(`${q(first.clock.day)} >= ${p(from.slice(0, 10))}`, `${q(first.clock.day)} <= ${p(to.slice(0, 10))}`)
-        }
-        where.push(`${at} >= ${p(from)}`, `${at} < ${p(to)}`)
-
-        const sql = limited(
-          `SELECT ${at} AS at, ` +
-          slice.map((tag, i) => `${q(tag.column)} AS v${i}`).join(', ') +
-          ` FROM ${q(first.table)} WHERE ${where.join(' AND ')} ORDER BY at`)
-
-        try {
-          const rows = await query(sql, params)
-          const list = Array.isArray(rows) ? rows : []
-          if (list.length > WINDOW_ROWS) out.truncated.push(...slice.map(tag => tag.id))
-          slice.forEach((tag, i) => {
-            const series = []
-            for (const record of list.slice(0, WINDOW_ROWS)) {
-              const when = moment(record.at)
-              const value = readable(record[`v${i}`])
-              if (when && value !== null) series.push([when, value])
-            }
-            out.series[tag.id] = series
-          })
-        } catch (error) {
-          const why = String(error?.message || 'Those records could not be read.').slice(0, 200)
-          for (const tag of slice) out.errors[tag.id] = why
-        }
-      }
-    }
-
-    /*
-     * Statements of somebody's own, which this cannot add a window to. Run
-     * as written; the rows inside the window are kept, value first and time
-     * last, as everywhere else a written statement is read.
-     */
-    for (const tag of asWritten) {
-      try {
-        const rows = await query(String(tag.sql).trim().replace(/;+\s*$/, ''), [])
-        const series = []
-        for (const record of (Array.isArray(rows) ? rows : []).slice(0, WINDOW_ROWS)) {
-          const { value, at } = positional(record)
-          const when = moment(at)
-          const v = readable(value)
-          if (inside(when) && v !== null) series.push([when, v])
-        }
-        series.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-        out.series[tag.id] = series
-        if (!series.length) {
-          out.errors[tag.id] = 'This reading runs a query of its own, and none of its rows fall in this window. ' +
-            'A query that keeps only the newest rows cannot reach an older shift.'
-        }
-      } catch (error) {
-        out.errors[tag.id] = String(error?.message || 'That query could not be run.').slice(0, 200)
-      }
-    }
-  })
-
-  return out
 }
 
 /**

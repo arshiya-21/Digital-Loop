@@ -161,7 +161,24 @@ function mpEnsure() {
   if (!p.dataset.ready) {
     p.dataset.ready = '1';
     p.innerHTML = `<div class="mp-hd"><span class="mp-live"><i></i>LIVE MONITOR</span><span class="mp-clk" id="mpClk"></span><button class="mp-sd" id="mpSide" title="Move the panel to the other side">⇄</button><button class="mp-x" id="mpHide" title="Hide the live panel (the drawing uses the full width)">✕</button></div>
-<section class="mp-sec mp-als"><div class="mp-sh"><b>Alarms</b><span class="mp-cnt" id="mpCnt"></span><button class="mp-b" id="mpAckAll" title="Acknowledge all alarms">Ack all</button></div><div class="mp-list" id="mpAl"></div></section>
+<section class="mp-sec mp-als"><div class="mp-sh"><b>Alarms</b><span class="mp-cnt" id="mpCnt"></span><button class="mp-i" id="mpInfo" title="What the colours mean" aria-label="What the colours mean" aria-expanded="false" aria-controls="mpLeg">i</button><button class="mp-b" id="mpAckAll" title="Acknowledge all alarms">Ack all</button></div>
+<div class="mp-key" aria-label="Alarm colours">
+  <span title="Reading beyond its LL / HH limit. Act now."><i class="mpk3"></i><b>Critical</b></span>
+  <span title="Reading beyond its L / H limit, or a check or maintenance job overdue."><i class="mpk2"></i><b>Warning</b></span>
+  <span title="Reading 75% of the way to a limit, or maintenance due soon."><i class="mpk1"></i><b>Cautionary</b></span>
+</div>
+<div class="mp-leg" id="mpLeg" hidden>
+  <div class="mp-leg-h"><b>Alarm colours</b><button class="mp-leg-x" id="mpLegX" title="Close" aria-label="Close">✕</button></div>
+  <div class="mp-leg-r"><span class="mp-chip mplg3">CRITICAL</span><span>Reading is beyond its <b>LL / HH</b> limit. Act now.</span></div>
+  <div class="mp-leg-r"><span class="mp-chip mplg2">WARNING</span><span>Reading is beyond its <b>L / H</b> limit, or a check or maintenance job is <b>overdue</b>.</span></div>
+  <div class="mp-leg-r"><span class="mp-chip mplg1">CAUTIONARY</span><span>Reading is <b>75%</b> of the way to a limit, or maintenance is <b>due soon</b>.</span></div>
+  <div class="mp-leg-s">Cards</div>
+  <div class="mp-leg-r"><span class="mp-leg-c fl"></span><span><b>Flashing</b>: active and not acknowledged yet. Press <b>Ack</b>.</span></div>
+  <div class="mp-leg-r"><span class="mp-leg-c"></span><span><b>Steady</b>: active and acknowledged. Someone is handling it.</span></div>
+  <div class="mp-leg-r"><span class="mp-leg-c rt"></span><span><b>Faded</b>: back to normal, still waiting for an Ack.</span></div>
+  <div class="mp-leg-n">The numbers beside <b>Alarms</b> count today's active alarms at each level: red, orange, yellow.</div>
+</div>
+<div class="mp-list" id="mpAl"></div></section>
 <section class="mp-sec mp-pas"><div class="mp-sh"><b>Monitored parameters</b><span class="mp-n" id="mpN"></span><button class="mp-b" id="mpEdit" title="Choose the parameters shown here">✎ Choose</button></div><div class="mp-list" id="mpPa"></div></section>`;
     $('#mpHide').onclick = () => mpSet(false);
     $('#mpSide').onclick = () => {
@@ -171,6 +188,14 @@ function mpEnsure() {
       requestAnimationFrame(() => requestAnimationFrame(() => PRESENT && presentFit()));
     };
     $('#mpAckAll').onclick = () => (ackAll(), mpRender(true));
+    // The colour legend: the "i" opens and closes it, ✕ closes it.
+    const leg = (open) => {
+      $('#mpLeg').hidden = !open;
+      $('#mpInfo').setAttribute('aria-expanded', String(open));
+      $('#mpInfo').classList.toggle('on', open);
+    };
+    $('#mpInfo').onclick = () => leg($('#mpLeg').hidden);
+    $('#mpLegX').onclick = () => leg(false);
     $('#mpEdit').onclick = mpPicker;
   }
   return p;
@@ -246,12 +271,12 @@ function mpRender(force) {
             a => `<div class="mp-a mps${a.sev}${a.acked ? ' ack' : ''}${a.active ? '' : ' rtn'}${!a.acked && a.active ? ' flash' : ''}" data-k="${esc(a.key)}">
   <div class="mp-a1"><span class="mp-chip">${SEVN[a.sev].toUpperCase()}</span><b>${esc(a.where)}</b><span class="mp-t">${hms(a.t)}</span></div>
   <div class="mp-a2">${esc(a.msg)}${a.tagId ? ` <span class="mp-v" data-live="${esc(a.tagId)}">${fmtT(a.tagId)}</span>` : ''}</div>
-  <div class="mp-a3">${a.active ? (a.acked ? 'Active · acknowledged' : 'Active · not acknowledged') : 'Back to normal · not acknowledged'}${a.blk ? `<button class="mp-b" data-loc="${a.blk}">⌖ Locate</button>` : ''}${a.acked ? '' : `<button class="mp-b" data-ack="${esc(a.key)}">Ack</button>`}</div></div>`,
+  <div class="mp-a3">${a.active ? (a.acked ? 'Active · acknowledged' : 'Active · not acknowledged') : 'Back to normal · not acknowledged'}${a.blk ? `<button class="mp-b" data-loc="${a.blk}" data-lk="${esc(a.key)}">⌖ Locate</button>` : ''}${a.acked ? '' : `<button class="mp-b" data-ack="${esc(a.key)}">Ack</button>`}</div></div>`,
           )
           .join('')
       : `<div class="mp-ok"><i>✓</i>No alarms today — unit running normally</div>`;
     $$('#mpAl [data-ack]').forEach(x => (x.onclick = () => (ack(x.dataset.ack), mpRender(true))));
-    $$('#mpAl [data-loc]').forEach(x => (x.onclick = () => mpLocate(x.dataset.loc)));
+    $$('#mpAl [data-loc]').forEach(x => (x.onclick = () => mpLocate(x.dataset.loc, x.dataset.lk)));
   }
   // parameters
   const tags = mpTags();
@@ -335,19 +360,298 @@ function mpRender(force) {
     }
   });
 }
-/* ring the equipment of an alarm on the drawing for a few seconds */
-function mpLocate(id) {
-  const b = B(id),
-    g = document.getElementById('bk_' + id);
-  if (!b || !g) return;
-  if (typeof afClear === 'function') afClear(true);
+/* the area (Area Box) whose frame holds the block's centre */
+function mpAreaOf(b) {
+  if (typeof afZones !== 'function' || typeof afRect !== 'function') return null;
   const { W, H } = dims(b),
-    r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  Object.entries({ class: 'mp-ring', x: -10, y: -10, width: W + 20, height: H + 20, rx: 10 }).forEach(([k, v]) => r.setAttribute(k, v));
-  g.appendChild(r);
-  setTimeout(() => r.remove(), 6000);
-  toast(`${b.name} — ${b.props.desc || EQ[b.type].n || ''}`);
+    cx = b.x + W / 2,
+    cy = b.y + H / 2;
+  return afZones().find(z => {
+    const R = afRect(z);
+    return cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h;
+  }) || null;
 }
+/* Locate: in the publish view, zoom into the alarm's area, ring the equipment on the drawing for a few seconds
+   and, when Locate came from an alarm card (key), put the alarm text beside the equipment (mpCallout) */
+function mpLocate(id, key) {
+  let b = B(id);
+  if (!b) return;
+  // an alarm on a tag card or status lamp is shown on its machine (same name, else the nearest — 27zn-run-change.js)
+  if (EQ[b.type] && (EQ[b.type].inst || b.type === 'statusLamp') && typeof rcEquipFor === 'function') b = rcEquipFor(b) || b;
+  const z = typeof PRESENT !== 'undefined' && PRESENT ? mpAreaOf(b) : null;
+  if (z && typeof areaFocus === 'function') areaFocus(z.id);
+  else if (typeof afClear === 'function') afClear(true);
+  // the alarm's rectangle and message (mpCalloutPaint / mpHlPaint) — no separate ring. Without an alarm
+  // (Locate from Maintenance or a ticket), or in Design, the machine is outlined for a few seconds instead.
+  if (key && ALERTS[key]) mpCallout(b, key, z ? z.id : null);
+  else {
+    Object.assign(MPC, { blk: b.id, blkUntil: Date.now() + MPC_HOLD_MS });
+    mpRefresh();
+    toast(`${b.name} — ${b.props.desc || EQ[b.type].n || ''}`);
+  }
+}
+
+/*
+ * ALARM CALLOUTS BESIDE THE EQUIPMENT
+ *
+ *   CRITICAL  POUR-2                          15:00:31
+ *   Pour temp high — limit 1,943.1     1,972.7
+ *
+ *  · Zoomed into an area (publish view): every machine in it with an active
+ *    Critical alarm shows its message beside it — the alarm itself, not a
+ *    highlight on the drawing. A machine with several shows the newest and
+ *    "+ N more critical".
+ *  · Locate from an alarm card also shows that alarm's callout, whatever its
+ *    severity, until the alarm clears, the area changes, or the callout is
+ *    clicked.
+ *  · An alarm on a tag card or status lamp is shown on its machine (rcEquipFor).
+ *  · Drawn on top of the drawing in its own coordinates, so it follows the
+ *    zoom; the value is the live reading, refreshed every second. Steady — no
+ *    blinking.
+ */
+const MPC = { key: null, area: null, sig: '', blk: null, blkUntil: 0 };
+function mpCalloutOff() {
+  MPC.key = null;
+}
+function mpCallout(b, key, area) {
+  // zoomed: until the zoom closes; not in any process (whole loop): for MPC_HOLD_MS
+  Object.assign(MPC, { key, area, until: area ? 0 : Date.now() + MPC_HOLD_MS });
+  mpRefresh();
+}
+const MPC_HOLD_MS = 10e3;
+/* repaint the rectangles and messages now (not at the next second): used when the zoom changes */
+function mpRefresh() {
+  // the zoom glides for about a third of a second (afGlide); the messages wait for it to stop,
+  // so they appear once, at their final size, instead of changing size while the view moves
+  MPC.settleAt = Date.now() + 400;
+  try {
+    mpCalloutPaint();
+    mpHlPaint();
+  } catch (e) {
+    /* the 1 s loop tries again */
+  }
+}
+/* the machine an alarm is shown on */
+function mpCoMachine(a) {
+  let b = a && a.blk && B(a.blk);
+  if (b && EQ[b.type] && (EQ[b.type].inst || b.type === 'statusLamp') && typeof rcEquipFor === 'function') b = rcEquipFor(b) || b;
+  return b || null;
+}
+/* Critical alarms from a reading's value (limits, rules, statistics, engineered alerts) — not NO DATA
+   (nd:, a data-feed problem rather than the machine; it stays in the alarm panel) */
+function mpCoShown(a) {
+  return !!a && a.active && a.sev >= 3 && !String(a.key).startsWith('nd:');
+}
+/* [{ b, list: [alarm, …] }] to show now */
+function mpCoWanted() {
+  const out = new Map(),
+    zid = typeof AF !== 'undefined' ? AF.id : null,
+    z = zid && B(zid);
+  const add = (b, a) => {
+    if (!out.has(b.id)) out.set(b.id, { b, list: [] });
+    const e = out.get(b.id);
+    if (!e.list.includes(a)) e.list.push(a);
+  };
+  // whole loop: nothing (only a Locate); zoomed into a process: its Critical alarms
+  if (z && PRESENT) {
+    const R = afRect(z);
+    Object.values(ALERTS).forEach(a => {
+      if (!mpCoShown(a)) return;
+      const b = mpCoMachine(a);
+      if (!b) return;
+      const { W, H } = dims(b),
+        cx = b.x + W / 2,
+        cy = b.y + H / 2;
+      if (cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h) add(b, a);
+    });
+  }
+  if (MPC.key) {
+    const a = ALERTS[MPC.key],
+      b = a && mpCoMachine(a);
+    // a Located alarm shows even once it is back to normal: the card asked for it
+    if (!a || !b || (MPC.area && zid !== MPC.area) || (MPC.until && Date.now() > MPC.until)) MPC.key = null;
+    else add(b, a);
+  }
+  return [...out.values()].map(e => ((e.list = e.list.sort((x, y) => (x.key === MPC.key ? -1 : y.key === MPC.key ? 1 : y.sev - x.sev || y.t - x.t))), e));
+}
+function mpCoBox(e) {
+  const NS = 'http://www.w3.org/2000/svg',
+    a = e.list[0],
+    col = sevC(a.sev),
+    more = e.list.filter(x => x !== a && x.sev >= 3).length,
+    g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'mp-co');
+  g.dataset.k = a.key;
+  g.dataset.b = e.b.id;
+  g.innerHTML =
+    `<title>${esc(e.list.map(x => `${SEVN[x.sev]}: ${x.msg}`).join('\n'))}\n(click to close)</title>` +
+    `<path class="mp-co-bg" stroke="${col}"/>` +
+    `<circle class="mp-co-dot" fill="${col}" r="5"/><text class="mp-co-sev">${esc(SEVN[a.sev])}</text>` +
+    `<text class="mp-co-nm">${esc(a.where)}</text><text class="mp-co-tm" text-anchor="end">${hms(a.t)}</text>` +
+    `<text class="mp-co-msg"><tspan>${esc(a.msg)}</tspan><tspan class="mp-co-v" dx="8" fill="${col}"></tspan></text>` +
+    (more ? `<text class="mp-co-more" fill="${col}">+ ${more} more critical</text>` : '');
+  g.addEventListener('pointerdown', ev => {
+    ev.stopPropagation();
+    if (MPC.key === a.key) MPC.key = null;
+    g.style.display = 'none'; // closed until the alarms here change
+  });
+  return g;
+}
+/* lay the card out (sizes from the rendered text) and point it at the machine */
+function mpCoPlace(g, b, zid) {
+  const a = ALERTS[g.dataset.k];
+  const v = g.querySelector('.mp-co-v'),
+    tx = a && a.tagId ? fmtT(a.tagId) : '';
+  if (v.textContent !== tx) v.textContent = tx;
+  // measuring text forces a layout: only when the value, the machine or the zoom changed
+  const dm = dims(b),
+    ps = [tx, zid || '', b.x, b.y, dm.W, dm.H].join('|');
+  if (g.dataset.ps === ps) return;
+  g.dataset.ps = ps;
+  const q = c => g.querySelector(c),
+    len = n => (n ? n.getComputedTextLength() : 0),
+    pad = 11,
+    dot = q('.mp-co-dot'),
+    sev = q('.mp-co-sev'),
+    nm = q('.mp-co-nm'),
+    tm = q('.mp-co-tm'),
+    msg = q('.mp-co-msg'),
+    more = q('.mp-co-more');
+  const pw = 14 + len(sev),
+    w = Math.max(pw + 8 + len(nm) + 18 + len(tm), len(msg), len(more)) + pad * 2,
+    h = more ? 72 : 54,
+    tip = 8,
+    { W, H } = dims(b);
+  dot.setAttribute('cx', pad + 5);
+  dot.setAttribute('cy', 17);
+  sev.setAttribute('x', pad + 14);
+  sev.setAttribute('y', 21.5);
+  nm.setAttribute('x', pad + pw + 8);
+  nm.setAttribute('y', 21.5);
+  tm.setAttribute('x', w - pad);
+  tm.setAttribute('y', 21.5);
+  msg.setAttribute('x', pad);
+  msg.setAttribute('y', 43);
+  if (more) more.setAttribute('x', pad), more.setAttribute('y', 62);
+  // one size always (no scaling with the zoom: it would start large and shrink while the view glides in)
+  const sc = 1;
+  let x = b.x + W / 2 - (w * sc) / 2,
+    y = b.y - (h + tip) * sc - 12,
+    up = true;
+  if (zid && B(zid)) {
+    const R = afRect(B(zid));
+    if (y < R.y + 4) (y = b.y + H + tip * sc + 12), (up = false);
+    x = Math.max(R.x + 4, Math.min(x, R.x + R.w - w * sc - 4));
+  }
+  const cx = Math.max(14, Math.min(w - 14, (b.x + W / 2 - x) / sc)),
+    r = 10;
+  g.setAttribute('transform', `translate(${x},${y}) scale(${sc})`);
+  q('.mp-co-bg').setAttribute(
+    'd',
+    up
+      ? `M${r} 0H${w - r}Q${w} 0 ${w} ${r}V${h - r}Q${w} ${h} ${w - r} ${h}H${cx + tip}L${cx} ${h + tip}L${cx - tip} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z`
+      : `M${r} 0H${cx - tip}L${cx} ${-tip}L${cx + tip} 0H${w - r}Q${w} 0 ${w} ${r}V${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z`,
+  );
+}
+function mpCalloutPaint(wanted) {
+  const vp = document.getElementById('vp');
+  if (!vp) return;
+  const wait = (MPC.settleAt || 0) - Date.now();
+  if (wait > 0) {
+    document.getElementById('mpCoL')?.remove();
+    MPC.sig = '';
+    clearTimeout(MPC.settleT);
+    MPC.settleT = setTimeout(mpCalloutPaint, wait + 20);
+    return;
+  }
+  const want = wanted || mpCoWanted(),
+    zid = typeof AF !== 'undefined' ? AF.id : null;
+  let L = document.getElementById('mpCoL');
+  if (!want.length) {
+    if (L) L.remove();
+    MPC.sig = '';
+    return;
+  }
+  if (!L) {
+    L = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    L.id = 'mpCoL';
+  }
+  if (vp.lastChild !== L) vp.appendChild(L); // above the area dimming
+  const sig = (zid || '') + '|' + want.map(e => e.b.id + ':' + e.list.map(a => a.key + a.sev).join(',')).join('|');
+  if (sig !== MPC.sig) {
+    L.innerHTML = '';
+    want.forEach(e => L.appendChild(mpCoBox(e)));
+    MPC.sig = sig;
+  }
+  [...L.children].forEach(g => {
+    const b = B(g.dataset.b);
+    if (b && g.style.display !== 'none') mpCoPlace(g, b, zid);
+  });
+}
+/*
+ * CRITICAL OUTLINE ON THE EQUIPMENT (Live Cockpit)
+ * In the publish view — whole loop and zoomed — every machine with an active
+ * Critical alarm gets a steady red outline (no fill, no blinking); hover it for
+ * the alarm text. Zoomed in, the callout above says it in full.
+ */
+function mpHlPaint(wanted) {
+  // the same machines and alarms as the messages: zoomed-in Critical ones, plus a Locate
+  const NS = 'http://www.w3.org/2000/svg',
+    hot = new Map((wanted || mpCoWanted()).map(e => [e.b.id, e.list]));
+  // a Locate without an alarm: the machine alone, outlined until MPC_HOLD_MS is up
+  if (MPC.blk && Date.now() > MPC.blkUntil) MPC.blk = null;
+  if (MPC.blk && B(MPC.blk) && !hot.has(MPC.blk)) hot.set(MPC.blk, []);
+  document.querySelectorAll('#cv .mp-hl').forEach(r => {
+    if (!hot.has(r.dataset.b)) r.remove();
+  });
+  hot.forEach((list, id) => {
+    const g = document.getElementById('bk_' + id),
+      b = B(id);
+    if (!g || !b) return;
+    let r = g.querySelector(':scope > .mp-hl');
+    if (!r) {
+      // a soft red glow under a crisp line, both outline only
+      r = document.createElementNS(NS, 'g');
+      r.setAttribute('class', 'mp-hl');
+      r.dataset.b = id;
+      r.innerHTML = '<title></title><rect class="mp-hl-glow"/><rect class="mp-hl-line"/>';
+      g.appendChild(r);
+    }
+    const { W, H } = dims(b),
+      at = { x: -10, y: -10, width: W + 20, height: H + 20, rx: 12 };
+    r.querySelectorAll('rect').forEach(q => {
+      for (const k in at) if (q.getAttribute(k) !== String(at[k])) q.setAttribute(k, at[k]);
+    });
+    const tip = list.length ? list.map(a => `${SEVN[a.sev]}: ${a.msg}`).join('\n') : b.name;
+    if (r.firstChild.textContent !== tip) r.firstChild.textContent = tip;
+    // the rectangle takes the colour of the alarm shown (a Located Warning is orange); a Locate without one is blue
+    const col = list.length ? sevC(list[0].sev) : '#2563eb';
+    if (r.dataset.c !== col) {
+      r.dataset.c = col;
+      r.querySelectorAll('rect').forEach(q => (q.style.stroke = col));
+    }
+  });
+}
+setInterval(() => {
+  if (document.hidden) return;
+  let want;
+  try {
+    want = mpCoWanted();
+  } catch (e) {
+    want = [];
+  }
+  try {
+    mpCalloutPaint(want);
+  } catch (e) {
+    document.getElementById('mpCoL')?.remove();
+    MPC.sig = '';
+  }
+  try {
+    mpHlPaint(want);
+  } catch (e) {
+    /* the next second tries again */
+  }
+}, 1000);
 
 /* ---------- picker ---------- */
 function mpPicker() {
@@ -486,3 +790,28 @@ function mpPicker() {
   new MutationObserver(() => mpSync()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   setInterval(() => PRESENT && mpOn() && mpRender(false), 1000);
 })();
+
+/* closing the zoom (Whole loop, Fit view, Main screen, Esc, a click on the dimmed part) or moving to another
+   process takes that process's rectangles and messages away at once */
+{
+  const clearPrev = afClear,
+    focusPrev = areaFocus;
+  afClear = function () {
+    const r = clearPrev.apply(this, arguments);
+    mpRefresh();
+    return r;
+  };
+  areaFocus = function () {
+    const before = typeof AF !== 'undefined' ? AF.id : null;
+    const r = focusPrev.apply(this, arguments);
+    if ((typeof AF !== 'undefined' ? AF.id : null) !== before) mpRefresh();
+    else {
+      // same area, refitted: just re-place the messages at the new size
+      try {
+        mpCalloutPaint();
+        mpHlPaint();
+      } catch (e) {}
+    }
+    return r;
+  };
+}

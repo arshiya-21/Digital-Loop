@@ -1,5 +1,5 @@
 import { createRouter } from '../utils/router.js'
-import { canAdminister } from '../middleware/auth.js'
+import { canAdminister, adminCards } from '../middleware/auth.js'
 
 /**
  * `/api/v1/me` — who the caller is, and what they can reach.
@@ -32,6 +32,8 @@ identity.get('/', ({ user }) => ({
   buttons: user.buttons,
   /** May open the Administration tab (admin, or "administration" ticked in SandMan). */
   administration: canAdminister(user),
+  /** The Administration cards this user may open (SandMan › User access › one tick per card). */
+  adminCards: adminCards(user),
   /**
    * One foundry, always: a launch opens one plant. It is still a list because
    * that is the shape the studio reads, and because an account that can reach

@@ -17,7 +17,7 @@ const ENG_TEAMS0 = [
   { name: 'Shift in-charge', email: '', phone: '' },
 ];
 const ENG_VARS = ['A', 'B', 'C', 'D'];
-const ENG_SEVN = ['', 'Advisory', 'Warning', 'Critical'];
+const ENG_SEVN = ['', 'Cautionary', 'Warning', 'Critical'];
 function engDoc() {
   const E = (DOC.eng = DOC.eng || {});
   E.rules = E.rules || engExamples();
@@ -270,7 +270,7 @@ function emHist(E) {
   const eqs = [...new Set(E.log.map(i => i.equip).filter(Boolean))];
   const sel = (k, opts) => `<select data-emf="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(f[k]) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   return (
-    `<div class="em-f">${sel('days', [[1, 'Today'], [7, '7 days'], [30, '30 days'], [365, '1 year']])}${sel('equip', [['', 'All equipment'], ...eqs.map(id => [id, (B(id) || {}).name || id])])}${sel('team', [['', 'All teams'], ...E.teams.map(t => [t.name, t.name])])}${sel('sev', [['', 'All severities'], [1, 'Advisory'], [2, 'Warning'], [3, 'Critical']])}${sel('st', [['', 'Open and closed'], ['open', 'Open'], ['closed', 'Closed']])}</div>` +
+    `<div class="em-f">${sel('days', [[1, 'Today'], [7, '7 days'], [30, '30 days'], [365, '1 year']])}${sel('equip', [['', 'All equipment'], ...eqs.map(id => [id, (B(id) || {}).name || id])])}${sel('team', [['', 'All teams'], ...E.teams.map(t => [t.name, t.name])])}${sel('sev', [['', 'All severities'], [1, 'Cautionary'], [2, 'Warning'], [3, 'Critical']])}${sel('st', [['', 'Open and closed'], ['open', 'Open'], ['closed', 'Closed']])}</div>` +
     emSummary(E, L) +
     `<table class="em-tb"><thead><tr><th>Start</th><th>Alert</th><th>Equipment</th><th>Severity</th><th>Duration</th><th>Teams</th><th>Status</th><th>Closing note</th></tr></thead><tbody>${L.map(i => `<tr><td>${emTime(i.start)}</td><td>${esc(i.name)}</td><td>${esc((B(i.equip) || {}).name || '')}</td><td><span class="chip sv${i.sev}">${ENG_SEVN[i.sev]}</span></td><td>${emDur((i.cleared || Date.now()) - i.start)}</td><td>${Object.entries(i.teams).map(([t, x]) => `${esc(t)}: ${x.st}`).join('<br>')}</td><td>${i.closed ? 'Closed' : i.cleared ? 'Cleared, note missing' : 'Open'}${i.esc ? ' · escalated' : ''}</td><td>${esc(i.note || '')}</td></tr>`).join('') || '<tr><td colspan="8" class="note">No alerts in this period.</td></tr>'}</tbody></table>`
   );

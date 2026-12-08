@@ -1920,3 +1920,6 @@ body.dl-no-loop .ox-left { display: none !important; }
    behind it (its animation and restyling were spent on something nobody saw).
    Its state is kept; it is drawn again the moment Administration closes. */
 body.dl-adm-on:not(.dl-adm-card) > .app { content-visibility: hidden; }
+
+/* Reports is held back for now: off the Design ribbon too (the publish bar hides it by default — publish-view.mjs). */
+#vRpt { display: none !important; }

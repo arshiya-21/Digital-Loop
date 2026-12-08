@@ -48,7 +48,7 @@ function asRender() {
   if (AS.tab === 2) {
     const zr = z => R.rules.find(r => r.simple === 'zone' && r.zone === z.id);
     const cr = R.rules.find(r => r.simple === 'crit');
-    box.innerHTML = `<p class="note"><b>When an email is sent:</b> a tag or calculated value outside its LL / HH (Critical) · a calculated field alert whenever its own condition fires. Advisory and Warning of tags show in Fault alarm only. A ticket is created only when the same alert was emailed on N days in a row. The ticked teams of the equipment's zone get the email.</p>
+    box.innerHTML = `<p class="note"><b>When an email is sent:</b> a tag or calculated value outside its LL / HH (Critical) · a calculated field alert whenever its own condition fires. Cautionary and Warning of tags show in Fault alarm only. A ticket is created only when the same alert was emailed on N days in a row. The ticked teams of the equipment's zone get the email.</p>
      <table class="as-tb"><thead><tr><th>Email</th><th>Zone</th><th>Teams</th></tr></thead><tbody>
      ${Z.map(z => {
        const r = zr(z);
@@ -101,7 +101,7 @@ function asRender() {
          const k = 'eng:' + r.id,
            tr = tk.rules[k] || {};
          return `<tr class="${r.on ? '' : 'off'}"><td>${sw(r.on, `data-ason="${i}"`)}</td><td><b>${esc(r.name)}</b>${asCalcLine(r)}</td><td>${esc((B(r.equip) || {}).name || 'Plant')}</td><td class="as-cond">${esc(engCondText(r))}</td>
-          <td><select data-assev="${i}">${[[1, 'Advisory'], [2, 'Warning'], [3, 'Critical']].map(([v, l]) => `<option value="${v}" ${+r.sev === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+          <td><select data-assev="${i}">${[[1, 'Cautionary'], [2, 'Warning'], [3, 'Critical']].map(([v, l]) => `<option value="${v}" ${+r.sev === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
           <td>${sw(!R.mute || !R.mute[k], `data-asm="${esc(k)}"`)}</td><td>${asRepSel(k, R.repeat && R.repeat[k], true)}</td><td><span class="as-days">${sw(tr.on !== false, `data-astk="${esc(k)}"`)}<input type="number" min="1" data-astd="${esc(k)}" value="${tr.days || r.tkDays || ''}" placeholder="${tk.set.days}">days</span></td>
           <td><button class="lk" data-ased="${i}">Edit</button></td></tr>`;
        })

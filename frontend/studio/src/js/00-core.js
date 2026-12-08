@@ -30,7 +30,7 @@ const fmtN = (v, d) =>
     : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const hms = d => d.toLocaleTimeString('en-GB', { hour12: false });
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const SEVN = ['Normal', 'Advisory', 'Warning', 'Critical'],
+const SEVN = ['Normal', 'Cautionary', 'Warning', 'Critical'],
   SEVHEX = ['#1f9d55', '#c99a00', '#ec7a15', '#d93636'];
 const sevC = s => SEVHEX[s];
 const lines = (t, x, y, lh, cls, anchor = 'middle') =>

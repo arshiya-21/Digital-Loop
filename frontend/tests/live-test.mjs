@@ -1252,28 +1252,26 @@ check('and an empty window still draws without throwing',
   lonely.emptyPoints === 0 && !lonely.threw, lonely)
 
 /*
- * Sand health is a button of the ORBIX v59 publish bar, given per user by
- * SandMan › User access (`sand_health`, publish-view.mjs). This launch sends
- * no button list — every button allowed — so it is there.
+ * Sand health was removed from Digital Loop. This launch sends no button
+ * list — every button allowed — so if the studio still had it, it would show.
  */
 const bar = await evaluate(`(async () => {
   setPresent(true);
   // pTraceSync runs on a one-second interval; give it one so the label under
   // test is the one it paints rather than the markup's own.
   await new Promise(r => setTimeout(r, 1200));
-  const shi = document.getElementById('pSHI');
   const trace = document.getElementById('pTrace');
   return {
     shown: [...document.querySelectorAll('#pbar button')]
       .filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent.trim()),
-    sandHealthVisible: shi ? getComputedStyle(shi).display !== 'none' : false,
+    sandHealthInPage: /sand health/i.test(document.body.innerText),
     trace: trace ? { text: trace.textContent.trim(), off: trace.disabled } : null,
   };
 })()`)
 
-check('Sand health is in the published view when SandMan allows it',
-  bar.sandHealthVisible === true &&
-  (bar.shown || []).some(t => /Sand health/i.test(t)), bar.shown)
+check('Sand health is nowhere in the published view',
+  !bar.sandHealthInPage &&
+  !(bar.shown || []).some(t => /Sand health/i.test(t)), bar.shown)
 
 /*
  * Three controls that act on a plant this studio does not act on.

@@ -194,9 +194,40 @@ export const canDesign = user => user.role === 'admin'
  * whose SandMan sent no list at all (null, an older SandMan) is not given it:
  * "every publish button" never meant "change the plant's alert settings".
  */
-export const canAdminister = user =>
-  user.role === 'admin' ||
-  (Array.isArray(user.buttons) && user.buttons.includes('administration'))
+export const canAdminister = user => adminCards(user).length > 0
+
+/**
+ * The Administration cards, one tick box each in SandMan › User access ›
+ * Digital Loop. SandMan sends a ticked card as `admin_<id>` in the launch's
+ * `buttons`, the same way it sends the publish-bar buttons.
+ */
+export const ADMIN_CARDS = [
+  'teams', 'who_gets_emails', 'sent_emails', 'alert_history',
+  'kpi_library', 'tag_alerts', 'kpi_alerts', 'spec_limits', 'tickets',
+]
+
+/**
+ * The Administration cards this user may open.
+ *
+ * - An administrator: every card.
+ * - A viewer with any `admin_<card>` ticked: exactly those cards.
+ * - A viewer with only the old single "Administration" tick: every card, so a
+ *   SandMan that has not added the per-card ticks yet keeps working as before.
+ * - Anyone else: none.
+ */
+export function adminCards(user) {
+  if (user.role === 'admin') return [...ADMIN_CARDS]
+  if (!Array.isArray(user.buttons)) return []
+  const ticked = ADMIN_CARDS.filter(card => user.buttons.includes(`admin_${card}`))
+  if (ticked.length) return ticked
+  return user.buttons.includes('administration') ? [...ADMIN_CARDS] : []
+}
+
+/** Whether the user may use at least one of these cards. */
+export const canAdminCard = (user, ...cards) => {
+  const mine = adminCards(user)
+  return cards.some(card => mine.includes(card))
+}
 
 /**
  * ============================================================================

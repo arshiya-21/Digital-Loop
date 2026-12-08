@@ -616,7 +616,7 @@ function cpHowHtml() {
   ];
   return `<div class="cp-how"><h4>How processes, equipment and tags fit together</h4><div class="cp-flow">${st.map(([n, h, b], i) => `<div class="cp-fs"><div class="cp-fn">${n}</div><b>${h}</b><p>${b}</p></div>${i < st.length - 1 ? '<div class="cp-fa">→</div>' : ''}`).join('')}</div>
    <div class="cp-box"><b>Status rules</b><div>Automatic: OK inside Min–Max, Out of limit outside. Manual: OK if recorded within its frequency, Due when the window has passed, Overdue after 1.25× the window or if never recorded, Out of limit when the reading is outside its limits or marked Not OK.</div></div>
-   <div class="cp-box"><b>Alerts</b><div>Manual checks out of limit, and critical checks that are overdue, raise Warnings in the alert list and cockpit; critical checks that are due raise an Advisory.</div></div>
+   <div class="cp-box"><b>Alerts</b><div>Manual checks out of limit, and critical checks that are overdue, raise Warnings in the alert list and cockpit; critical checks that are due raise an Cautionary.</div></div>
    <div class="cp-box"><b>On the flowsheet</b><div>Use ⌖ Zoom to process (or the Process selector in the toolbar) to fit the view to a process and fade everything else. "Show process zones" outlines every process on the canvas.</div></div>
    <button class="ib pri" id="cpHowX" style="margin-top:6px">Back to checkpoints</button></div>`;
 }

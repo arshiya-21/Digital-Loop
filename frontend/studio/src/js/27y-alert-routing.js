@@ -15,7 +15,7 @@
 
 const RT_CATS = { quality: 'Quality', equipment: 'Equipment', process: 'Process' };
 const RT_KINDS = { limit: 'Limit alarm', eng: 'Calculated field alert', ticket: 'Ticket' };
-const RT_SEV = { 1: 'Advisory and worse', 2: 'Warning and worse', 3: 'Critical only' };
+const RT_SEV = { 1: 'Cautionary and worse', 2: 'Warning and worse', 3: 'Critical only' };
 const RT = { tab: 'teams', test: '', testSev: 2, last: {} };
 
 function rtDoc() {
@@ -123,7 +123,7 @@ function rtSend(key, what) {
   if (what === 'start' && last && now - last < rtRepeatMin(key) * 60000) return;
   RT.last[key] = now;
   const a = ALERTS[key] || {},
-    sevN = (typeof SEVN !== 'undefined' && SEVN[a.sev]) || ['', 'Advisory', 'Warning', 'Critical'][a.sev] || '';
+    sevN = (typeof SEVN !== 'undefined' && SEVN[a.sev]) || ['', 'Cautionary', 'Warning', 'Critical'][a.sev] || '';
   const where = [info.zone ? afName(info.zone) : '', info.b ? info.b.name : a.where || ''].filter(Boolean).join(' · ');
   const zoneOnly = info.zone ? afName(info.zone) : where; // subject: zone only, no equipment code
   const subject = what === 'clear' ? `[Back to normal] ${info.name || a.msg || key} — ${zoneOnly}` : `[${sevN}] ${info.name || key} — ${zoneOnly}`;
@@ -181,7 +181,7 @@ function rtSend(key, what) {
       const r = (engDoc().rules || []).find(x => x.id === inst.rule) || {},
         key = 'eng:' + inst.rule,
         info = rtInfo(key),
-        sevN = ['', 'Advisory', 'Warning', 'Critical'][+inst.sev || +r.sev || 2],
+        sevN = ['', 'Cautionary', 'Warning', 'Critical'][+inst.sev || +r.sev || 2],
         zone = info.zone ? afName(info.zone) : (B(inst.equip) || {}).name || '',
         where = [info.zone ? afName(info.zone) : '', (B(inst.equip) || {}).name || ''].filter(Boolean).join(' · ');
       const subject = `[${sevN}] ${inst.name || r.name || 'Calculated field alert'}${zone ? ' — ' + zone : ''}`;
@@ -257,7 +257,7 @@ function rtRender() {
     if (!RT.test && alerts.length) RT.test = alerts[0][0];
     const info = RT.test ? rtInfo(RT.test) : null,
       m = info ? rtMatch(info, RT.testSev) : null;
-    h = `<div class="rt-test"><select id="rtTA">${alerts.map(([v, l]) => `<option value="${esc(v)}" ${RT.test === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><div class="lc2-seg">${[[1, 'Advisory'], [2, 'Warning'], [3, 'Critical']].map(([v, l]) => `<button data-rtsv="${v}" aria-pressed="${RT.testSev === v}">${l}</button>`).join('')}</div></div>
+    h = `<div class="rt-test"><select id="rtTA">${alerts.map(([v, l]) => `<option value="${esc(v)}" ${RT.test === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><div class="lc2-seg">${[[1, 'Cautionary'], [2, 'Warning'], [3, 'Critical']].map(([v, l]) => `<button data-rtsv="${v}" aria-pressed="${RT.testSev === v}">${l}</button>`).join('')}</div></div>
      ${info ? `<div class="rt-res"><div><span>Equipment</span><b>${esc(info.b ? info.b.name : '—')}</b></div><div><span>Zone</span><b>${esc(info.zone ? afName(info.zone) : 'not in a zone')}</b>${info.zoneId && R.zoneOff[info.zoneId] ? ' <em class="rt-warn">muted</em>' : ''}</div><div><span>Type</span><b>${RT_KINDS[info.kind]}</b></div>
        <div><span>Category</span><select id="rtTC">${Object.entries(RT_CATS).map(([k, l]) => `<option value="${k}" ${info.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${info.tagId ? `<small class="note">${R.cat[info.tagId] ? 'set by you' : 'worked out from the tag'}</small>` : ''}</div>
        <div><span>Rules</span><b>${m.rules.length ? m.rules.map(r => (r.alert ? 'specific rule' : [r.zone ? afName(B(r.zone) || {}) : 'all zones', r.kind ? RT_KINDS[r.kind] : 'all types', r.cat ? RT_CATS[r.cat] : 'all'].join(' · '))).join(' | ') : 'none match'}</b></div>

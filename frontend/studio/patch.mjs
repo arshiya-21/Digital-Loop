@@ -496,7 +496,7 @@ function parseSvg(src, uid) {
   } else if (PTAB === 'presc') {`,
   },
   {
-    name: 'the alarm beep wakes the sound card first',
+    name: 'the alarm wakes the sound card first and plays a high-priority pattern',
     file: join('js', '05-panels.js'),
     anchor: `let ACX = null;
 function beep() {
@@ -533,19 +533,53 @@ function audioCtx() {
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
   window.addEventListener(ev, () => audioCtx(), { capture: true, passive: true })
 );
+/*
+ * The critical-alarm sound: a triple beep — three quick, clear beeps
+ * (beep-beep-beep), repeated every 2 s by the tick while a critical alarm is
+ * not acknowledged. Chosen by the plant team from the sample sounds.
+ *
+ * Each beep is 0.1 s at 2 kHz: a sine with a little of its 3rd harmonic, so it
+ * is clear and firm without being buzzy, with a 5 ms fade in and 12 ms fade out
+ * so it never clicks. The three beeps last about 0.46 s, well inside the 2 s
+ * between calls, so they never overlap.
+ */
+const ALARM_BEEPS = [0, 0.18, 0.36]; // start of each beep, seconds
+const ALARM_HZ = 2000;
+const ALARM_BEEP_S = 0.1;
+const ALARM_VOLUME = 0.25;
+let ALARM_UNTIL = 0;
 function beep() {
   if (!SOUND) return;
   const ctx = audioCtx();
   if (!ctx || ctx.state !== 'running') return;
+  if (ctx.currentTime < ALARM_UNTIL) return; // the last triple beep is still playing
   try {
-    const o = ctx.createOscillator(),
-      g = ctx.createGain();
-    o.frequency.value = 880;
-    g.gain.value = 0.06;
-    o.connect(g);
-    g.connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.18);
+    const t0 = ctx.currentTime + 0.02,
+      master = ctx.createGain();
+    master.gain.value = ALARM_VOLUME;
+    master.connect(ctx.destination);
+    ALARM_BEEPS.forEach(at => {
+      const s = t0 + at,
+        e = s + ALARM_BEEP_S,
+        env = ctx.createGain();
+      env.gain.setValueAtTime(0, s);
+      env.gain.linearRampToValueAtTime(1, s + 0.005);
+      env.gain.setValueAtTime(1, e - 0.012);
+      env.gain.linearRampToValueAtTime(0, e);
+      env.connect(master);
+      [[ALARM_HZ, 1], [ALARM_HZ * 3, 0.18]].forEach(([hz, level]) => {
+        const o = ctx.createOscillator(),
+          g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = hz;
+        g.gain.value = level;
+        o.connect(g);
+        g.connect(env);
+        o.start(s);
+        o.stop(e + 0.01);
+      });
+    });
+    ALARM_UNTIL = t0 + ALARM_BEEPS[ALARM_BEEPS.length - 1] + ALARM_BEEP_S;
   } catch (e) {}
 }`,
   },

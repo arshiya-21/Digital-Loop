@@ -110,6 +110,32 @@ swap('else { DL.err = true; DL.msg = ', 'else { DL.err = true; DL.msg = er && er
 swap(String.raw`if (id === 'm_dot') return '\\dot{m}';`,
   String.raw`if (/^[A-Za-z]+_dot$/.test(id)) return '\\dot{' + texBase(id.slice(0, -4)) + '}';`)
 
+// Users see ORBIX, never the name of the AI service behind "Read equation".
+swap('Open ORBIX inside Claude to share with your team.', 'Sign in through SandMan to share with your team.')
+swap('Claude is reading the equation…', 'ORBIX is reading the equation…')
+swap('Open ORBIX inside Claude to record the signed-in engineer automatically.', 'Open ORBIX from SandMan to record the signed-in engineer automatically.')
+swap('Read by Claude. Check the equation below, then press Next.', 'Read by ORBIX. Check the equation below, then press Next.')
+swap('Reading pictures needs permission to use Claude. Allow it, or type the formula in the box below.',
+  'Reading pictures is not allowed for this account. Type the formula in the box below.')
+swap('Reading pictures works only when ORBIX is opened inside Claude, not in a separate browser tab. Open the ORBIX link in Claude and try again, or type the formula below.',
+  'Reading pictures is not available in this view. Open ORBIX from SandMan and try again, or type the formula below.')
+swap('Claude could not be reached from this view (for example a shared or public link). Open ORBIX from your own Claude account, or type the formula below.',
+  'The equation reader could not be reached. Try again in a moment, or type the formula below.')
+swap('upload an equation picture for Claude to read', 'upload an equation picture for ORBIX to read')
+swap('Download works when ORBIX is opened inside Claude.', 'Download is not available in this view.')
+
+// The left side stays as written: "Q/t = …" keeps Q/t, pasted or read, and is drawn as Q/t.
+swap(String.raw`m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([\s\S]+)$/.exec(t);`,
+  String.raw`m = /^\s*([A-Za-z_][A-Za-z0-9_\s*\/^()]*?)\s*=(?!=)\s*([\s\S]+)$/.exec(t);`)
+swap('if (m) { sym = m[1]; expr = m[2] }', "if (m) { sym = m[1].replace(/\\s+/g, ''); expr = m[2] }")
+swap(String.raw`try { if (window.katex && /^[A-Za-z_][A-Za-z0-9_]*$/.test(sym)) return window.katex.renderToString(texId(sym), { throwOnError: true, output: 'html' }); } catch (e) {}`,
+  `try { if (window.katex) return window.katex.renderToString(texLeft(sym), { throwOnError: true, output: 'html' }); } catch (e) {}`)
+swap('  function mathEq(sym, expr) {',
+  '  // The left side as maths: one symbol (P_h), or an expression kept as written (Q/t).\n' +
+  "  function texLeft(sym) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(sym) ? texId(sym) : toTex(sym) }\n" +
+  '  function mathEq(sym, expr) {')
+swap("(sym ? texId(sym) + ' = ' : '') + toTex(expr)", "(sym ? texLeft(sym) + ' = ' : '') + toTex(expr)")
+
 // What admin.mjs reads for its numbers and opens from its cards.
 swap('  load(); initUser(); startSync();',
   '  window.ORBIX_KPI = { openAdmin: openAdmin, openLibPage: openLibPage, openCspec: openCspec, tourStart: tourStart, state: function () { return S }, rerender: rerenderAll };\n' +

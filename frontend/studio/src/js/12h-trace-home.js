@@ -12,7 +12,7 @@
  *  SCREEN (Search… in the workspace bar). Opens on the last completed shift with all components; date + period
  *  (required), line / component (optional; components = only those produced in the period). v9.46: defects are not
  *  linked (no defect filter, counts or types). Results: summary, a timeline per line with the matching production
- *  windows highlighted and incidents shaded, the runs (moulds, poured / unpoured from the booking, sand health,
+ *  windows highlighted and incidents shaded, the runs (moulds, poured / unpoured from the booking,
  *  incidents, Replay), how the sand and pouring readings behaved. Every link is marked WINDOW (line + time); EXACT needs a mould
  *  counter. Replay stays one click away. */
 
@@ -150,15 +150,6 @@ function trSearch(q) {
     const C = r.casts || (r.casts = TDATA.castings(r.line.id, r.start, r.end));
     r.defects = 0; // v9.46: defects not linked
     r.inc = inc.filter(i => i.start < r.end && i.end > r.start && (i.stopIdx == null || moldingMachines()[i.stopIdx] === r.line));
-    // sand health over the run: a few samples
-    if (typeof shiCompute === 'function') {
-      const U = shiUnits().find(u => u.id === r.line.id);
-      if (U) {
-        const S = [0.15, 0.5, 0.85].map(f => shiCompute(U, r.start + (r.end - r.start) * f).score).filter(x => x != null);
-        r.shi = S.length ? Math.round(S.reduce((a, b) => a + b, 0) / S.length) : null;
-        r.shiMin = S.length ? Math.min(...S) : null;
-      }
-    }
   });
   const moulds = runs.reduce((a, r) => a + r.moulds, 0),
     defects = runs.reduce((a, r) => a + r.defects, 0);
@@ -301,8 +292,7 @@ function trResultsHtml(R) {
   const kpi = (l, v, s, c) => `<div class="tr-k"><span>${l}</span><b style="${c ? 'color:' + c : ''}">${v}</b><small>${s}</small></div>`;
   const runRows = R.runs
     .map(r => {
-      const sb = r.shi == null ? '—' : `<span class="shi-pill b-${SHI_BAND(r.shi)[1]}">${r.shi}</span>${r.shiMin != null && r.shiMin < r.shi - 5 ? ` <small class="note">low ${r.shiMin}</small>` : ''}`;
-      return `<tr class="${TRH.sel === r.line.id + '|' + r.start ? 'on' : ''}"><td><b>${esc(r.line.name)}</b></td><td><span class="tr-dot" style="background:${trCol(r.component)}"></span>${esc(r.component)}</td><td class="mono">${trDay(r.start)} ${trHM(r.start)}–${trHM(r.end)}<small class="note"> · ${trDur(r.end - r.start)}</small></td><td class="mono">${r.moulds.toLocaleString()}</td><td class="mono">${r.booking ? `${r.booking.poured} / ${r.booking.unp}` : '<span class="note">—</span>'}</td><td>${sb}</td><td>${r.inc.length ? r.inc.map(i => `<span class="tr-ic" title="${trHM(i.start)}–${trHM(i.end)}">${esc(i.name)}</span>`).join(' ') : '<span class="note">none</span>'}</td><td><span class="tr-conf w" title="Linked by line and time (production booking). Exact mould numbers need the DISA mould counter.">WINDOW</span></td><td style="text-align:right;white-space:nowrap"><button class="sb" data-trp="${r.line.id}|${r.start}">Replay</button></td></tr>`;
+      return `<tr class="${TRH.sel === r.line.id + '|' + r.start ? 'on' : ''}"><td><b>${esc(r.line.name)}</b></td><td><span class="tr-dot" style="background:${trCol(r.component)}"></span>${esc(r.component)}</td><td class="mono">${trDay(r.start)} ${trHM(r.start)}–${trHM(r.end)}<small class="note"> · ${trDur(r.end - r.start)}</small></td><td class="mono">${r.moulds.toLocaleString()}</td><td class="mono">${r.booking ? `${r.booking.poured} / ${r.booking.unp}` : '<span class="note">—</span>'}</td><td>${r.inc.length ? r.inc.map(i => `<span class="tr-ic" title="${trHM(i.start)}–${trHM(i.end)}">${esc(i.name)}</span>`).join(' ') : '<span class="note">none</span>'}</td><td><span class="tr-conf w" title="Linked by line and time (production booking). Exact mould numbers need the DISA mould counter.">WINDOW</span></td><td style="text-align:right;white-space:nowrap"><button class="sb" data-trp="${r.line.id}|${r.start}">Replay</button></td></tr>`;
     })
     .join('');
   const cond = R.cond
@@ -325,7 +315,7 @@ function trResultsHtml(R) {
  <div class="tr-sum"><div class="tr-st">${head}</div><div class="note">${trDay(R.from)} · ${per}${q.line ? ' · ' + esc(B(q.line)?.name || '') : ''}</div></div>
  <div class="tr-ks">${kpi('Moulds', R.moulds.toLocaleString(), q.comp ? 'of ' + esc(typeof compLabel === 'function' ? compLabel(q.comp) : q.comp) : 'all components')}${kpi('Components', [...new Set(R.runs.map(r => r.component))].length, R.runs.some(r => r.booking) ? 'from production booking' : 'simulated schedule')}${kpi('Incidents', R.inc.length, 'in the period', R.inc.length ? '#a16207' : '')}${kpi('Readings out of limit', R.cond.filter(c => c.outPct > 0).length, `of ${R.cond.length} key readings`, R.cond.some(c => c.outPct > 0) ? '#b91c1c' : '')}</div>
  <section class="tr-card"><h4>When it was made <small class="note">· coloured = matching windows · shaded = incidents · click a window to replay it</small></h4>${trTimeline(R)}</section>
- ${R.runs.length ? `<section class="tr-card"><h4>Production windows</h4><div class="tbl-wrap"><table class="tr-t"><thead><tr><th>Line</th><th>Component</th><th>When</th><th>Moulds</th><th>Poured / unpoured</th><th>Sand health</th><th>Incidents</th><th>Link</th><th></th></tr></thead><tbody>${runRows}</tbody></table></div></section>` : ''}
+ ${R.runs.length ? `<section class="tr-card"><h4>Production windows</h4><div class="tbl-wrap"><table class="tr-t"><thead><tr><th>Line</th><th>Component</th><th>When</th><th>Moulds</th><th>Poured / unpoured</th><th>Incidents</th><th>Link</th><th></th></tr></thead><tbody>${runRows}</tbody></table></div></section>` : ''}
  <div class="tr-g2">
   <section class="tr-card"><h4>How the sand and pouring behaved <small class="note">· during these windows, worst first</small></h4><div class="tbl-wrap"><table class="tr-t tr-c"><thead><tr><th>Reading</th><th>Range seen</th><th>vs limit</th><th>Limit</th><th>Result</th></tr></thead><tbody>${cond}</tbody></table></div><p class="note">Mixer readings are taken about ${Math.round(DELAY.sand / 60e3)} min earlier (sand travel time); pouring ${Math.round(DELAY.pour / 60e3)} min later.</p></section>
   <section class="tr-card">${R.inc.length ? `<h4>Incidents</h4>${R.inc.map(i => `<div class="tr-il"><b>${esc(i.name)}</b><span class="mono">${trHM(i.start)}–${trHM(i.end)}</span><small class="note">${esc(i.where.join(' · '))}</small></div>`).join('')}` : '<h4>Incidents</h4><p class="note">None in this period.</p>'}</section>
@@ -426,7 +416,6 @@ function tsIxInsert(T, b) {
       else delete b.props.tstage;
       chainFor.c = {};
       TRC.clear();
-      if (typeof shiUnits === 'function') shiUnits.c = null;
       save();
       logEv(`${b.name}: traceability stage ${s.value ? TSTAGE_NAMES[s.value] || 'none' : 'automatic'}`);
       toast('Traceability stage saved');

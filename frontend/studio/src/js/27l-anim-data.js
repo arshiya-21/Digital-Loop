@@ -271,6 +271,14 @@ function adTagNow(id) {
   const V = VAL[id],
     now = Date.now();
   if (V && V.ts) return { v, age: (now - V.ts) / 1000 };
+  // live plant data (sandman/live.mjs): the age is since this browser saw a new record, not since the value
+  // last changed — a machine running for hours keeps sending TRUE and is not "old". A plant record more than
+  // a day old is no live data at once.
+  if (typeof window.dlRecordSeen === 'function' && window.dlRecordSeen(id) != null) {
+    const at = typeof window.dlRecordAt === 'function' ? window.dlRecordAt(id) : null;
+    if (at != null && now - at >= 24 * 3600e3) return { v, age: Infinity };
+    return { v, age: (now - window.dlRecordSeen(id)) / 1000 };
+  }
   const L = (AD_LAST[id] = AD_LAST[id] || { v, t: now });
   if (L.v !== v || RP == null) {
     L.v = v;

@@ -1,4 +1,4 @@
-import { canAdminister } from './session.mjs'
+import { canAdminister, canAdminCard } from './session.mjs'
 import * as designs from './designs.mjs'
 import * as studio from './studio.mjs'
 import * as kpi from './kpi.mjs'
@@ -62,33 +62,33 @@ const GROUPS = [
     title: 'Teams',
     note: 'Create teams and keep their email addresses.',
     cards: [
-      { id: 'teams', icon: 'teams', title: 'Teams & emails', text: 'Teams, people and their email addresses', run: ['asOpen', 1] },
-      { id: 'who', icon: 'mail', title: 'Who gets emails', text: 'Choose which team is told for each process zone', run: ['asOpen', 2] },
-      { id: 'log', icon: 'sent', title: 'Sent emails', text: 'Everything queued and sent, with time and status', run: ['rtOpen', 'log'] },
-      { id: 'hist', icon: 'clock', title: 'Alert history', text: 'Live alerts and the last 7 days — who was told, who acted', run: ['openAlertMonitor', 'live'] },
+      { id: 'teams', access: 'teams', icon: 'teams', title: 'Teams & emails', text: 'Teams, people and their email addresses', run: ['asOpen', 1] },
+      { id: 'who', access: 'who_gets_emails', icon: 'mail', title: 'Who gets emails', text: 'Choose which team is told for each process zone', run: ['asOpen', 2] },
+      { id: 'log', access: 'sent_emails', icon: 'sent', title: 'Sent emails', text: 'Everything queued and sent, with time and status', run: ['rtOpen', 'log'] },
+      { id: 'hist', access: 'alert_history', icon: 'clock', title: 'Alert history', text: 'Live alerts and the last 7 days — who was told, who acted', run: ['openAlertMonitor', 'live'] },
     ],
   },
   {
     title: 'Library',
     note: 'Equations that turn tags into KPIs.',
     cards: [
-      { id: 'kplib', icon: 'book', title: 'KPI library', text: 'Built-in formulas and your own: upload an equation picture or paste it, reuse everywhere', kpi: 'library' },
+      { id: 'kplib', access: 'kpi_library', icon: 'book', title: 'KPI library', text: 'Built-in formulas and your own: upload an equation picture or paste it, reuse everywhere', kpi: 'library' },
     ],
   },
   {
     title: 'Alerts',
     note: 'Decide what raises an alert.',
     cards: [
-      { id: 'tag', icon: 'tag', title: 'Tag alerts', text: 'Limits, email and ticket for every parameter', run: ['asOpen', 3] },
-      { id: 'kpadm', icon: 'pulse', title: 'Equipment KPI alerts', text: 'Equation-based KPIs on every equipment: limits, messages and who is told', kpi: 'admin' },
-      { id: 'cspec', icon: 'spec', title: 'Component spec limits', text: 'Min and Max per component for each process or machine, from the Component Master', kpi: 'cspec' },
+      { id: 'tag', access: 'tag_alerts', icon: 'tag', title: 'Tag alerts', text: 'Limits, email and ticket for every parameter', run: ['asOpen', 3] },
+      { id: 'kpadm', access: 'kpi_alerts', icon: 'pulse', title: 'Equipment KPI alerts', text: 'Equation-based KPIs on every equipment: limits, messages and who is told', kpi: 'admin' },
+      { id: 'cspec', access: 'spec_limits', icon: 'spec', title: 'Component spec limits', text: 'Min and Max per component for each process or machine, from the Component Master', kpi: 'cspec' },
     ],
   },
   {
     title: 'Tickets',
     note: 'Repeated alerts become tickets; chase them here.',
     cards: [
-      { id: 'tickets', icon: 'list', title: 'Tickets', text: 'Open, in progress and closed tickets', tickets: true },
+      { id: 'tickets', access: 'tickets', icon: 'list', title: 'Tickets', text: 'Open, in progress and closed tickets', tickets: true },
     ],
   },
 ]
@@ -281,6 +281,17 @@ function paintStats() {
 
 let statsTimer = 0
 
+/**
+ * The groups and cards this user may open: SandMan › User access › Digital
+ * Loop has one tick box per card (see adminCards in middleware/auth.js). A
+ * group with none of its cards ticked is left out, and the rest renumber.
+ */
+function visibleGroups() {
+  return GROUPS
+    .map(group => ({ ...group, cards: group.cards.filter(card => canAdminCard(card.access)) }))
+    .filter(group => group.cards.length)
+}
+
 function buildPage() {
   const page = document.createElement('section')
   page.id = 'dlAdmPage'
@@ -293,7 +304,7 @@ function buildPage() {
         <p>Teams, alerts and tickets in one place. Set them up in this order, left to right.</p>
       </div>
       <div class="cc-k"></div>
-      ${GROUPS.map((group, index) => `
+      ${visibleGroups().map((group, index) => `
         <div class="adg">
           <div class="adgh"><em>${index + 1}</em><div><h3>${esc(group.title)}</h3><p>${esc(group.note)}</p></div></div>
           <div class="cc-cards">
@@ -401,6 +412,7 @@ export function ensurePage() {
 let watcher = null
 
 function openCard(card) {
+  if (!card || !canAdminCard(card.access)) return
   if (card.kpi) {
     if (!kpi.openPage(card.kpi)) studio.toast(`${card.title} is still loading — try again in a moment.`)
     return

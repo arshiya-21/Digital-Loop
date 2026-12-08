@@ -1,5 +1,5 @@
 import { db, now, audit } from '../config/db.js'
-import { canAdminister } from '../middleware/auth.js'
+import { canAdminCard } from '../middleware/auth.js'
 import { createRouter } from '../utils/router.js'
 import { loopToView } from '../utils/loop-access.js'
 import { badRequest, forbidden } from '../utils/errors.js'
@@ -53,9 +53,19 @@ async function scopeFor(user, path, loopId) {
   return `loop:${loop.id}`
 }
 
-function mayChange(user) {
-  if (!canAdminister(user)) {
-    throw forbidden('Changing KPIs needs Administration access in SandMan.')
+/**
+ * The KPI library (the foundry's formulas) and Equipment KPI alerts (the KPIs
+ * on a loop) are separate tick boxes in SandMan › User access. A path names
+ * which one it belongs to; `audit/…` and reading an equation serve both.
+ */
+function cardsFor(path) {
+  if (!path || path.startsWith('audit/')) return ['kpi_library', 'kpi_alerts']
+  return FOUNDRY_WIDE(path) ? ['kpi_library'] : ['kpi_alerts']
+}
+function mayChange(user, path) {
+  if (!canAdminCard(user, ...cardsFor(path))) {
+    const what = cardsFor(path).length > 1 ? 'KPIs' : FOUNDRY_WIDE(path) ? 'the KPI library' : 'Equipment KPI alerts'
+    throw forbidden(`Changing ${what} needs that box ticked in your SandMan user access.`)
   }
 }
 
@@ -83,13 +93,14 @@ kpiDocs.get('', async ({ user, query }) => {
     }
     if (row.updated_by && row.updated_by_name) names[row.updated_by] = row.updated_by_name
   }
-  return { docs, names, canChange: canAdminister(user) }
+  // only someone who can actually save KPIs sees the edit controls (a Sent-emails-only tick saw them, then every save got a 403)
+  return { docs, names, canChange: canAdminCard(user, 'kpi_library', 'kpi_alerts') }
 })
 
 /** Write one document (create or replace). */
 kpiDocs.put('', async ({ user, body }) => {
-  mayChange(user)
   checkPath(body.path)
+  mayChange(user, body.path)
   if (!body.doc || typeof body.doc !== 'object' || Array.isArray(body.doc)) {
     throw badRequest('invalid_field', '"doc" must be an object.')
   }
@@ -111,8 +122,8 @@ kpiDocs.put('', async ({ user, body }) => {
 
 /** Remove one document. Removing what is not there is not an error. */
 kpiDocs.delete('', async ({ user, query }) => {
-  mayChange(user)
   checkPath(query.path)
+  mayChange(user, query.path)
   const scope = await scopeFor(user, query.path, query.loopId)
   await db.prepare('DELETE FROM kpi_doc WHERE scope = ? AND path = ?').run(scope, query.path)
   if (query.path.startsWith('kpis/')) {

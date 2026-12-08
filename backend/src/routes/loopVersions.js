@@ -4,7 +4,7 @@ import { created } from '../utils/respond.js'
 import { notFound, forbidden, unprocessable } from '../utils/errors.js'
 import { validateLayout, requireDataTags, layoutTags } from '../services/layout-validation.js'
 import { readSettings, applySettings } from '../services/admin-settings.js'
-import { canAdminister } from '../middleware/auth.js'
+import { canAdminister, canAdminCard } from '../middleware/auth.js'
 import { loopToDesign, loopToView, publicLoop } from '../utils/loop-access.js'
 
 /**
@@ -154,6 +154,27 @@ loopVersions.post('/:loopId/publish', async ({ user, params, body }) => {
  * what is published, that newest version gets them too — as the version after
  * — so their draft stays the newest and does not lose the change.
  */
+/**
+ * Each part of the settings belongs to an Administration card, and SandMan
+ * ticks the cards one by one. A part is accepted only from somebody whose
+ * ticks include a card that edits it. The Administration page sends only the
+ * parts that changed, so a person with one card never sends another's part.
+ */
+const SETTINGS_CARDS = [
+  [s => s.route, ['who_gets_emails'], 'Who gets emails'],
+  [s => s.eng?.teams, ['teams'], 'Teams & emails'],
+  [s => s.eng?.rules, ['tag_alerts'], 'Tag alerts'],
+  [s => s.limits, ['tag_alerts'], 'Tag alerts'],
+  [s => s.tk, ['tag_alerts', 'tickets'], 'Tickets'],
+]
+function requireSettingsCards(user, settings) {
+  for (const [part, cards, label] of SETTINGS_CARDS) {
+    if (part(settings) !== undefined && !canAdminCard(user, ...cards)) {
+      throw forbidden(`"${label}" is not in your SandMan user access for Digital Loop.`)
+    }
+  }
+}
+
 loopVersions.post('/:loopId/settings', async ({ user, params, body }) => {
   if (!canAdminister(user)) {
     throw forbidden('Administration is not in your SandMan user access for Digital Loop.')
@@ -161,6 +182,7 @@ loopVersions.post('/:loopId/settings', async ({ user, params, body }) => {
   // A viewer may only reach a published loop; an administrator any of theirs.
   const loop = await loopToView(user, params.loopId)
   const settings = readSettings(body)
+  requireSettingsCards(user, settings)
 
   const store = () => transaction(async tx => {
     // Locked first, as in Save: two saves at once take consecutive numbers.

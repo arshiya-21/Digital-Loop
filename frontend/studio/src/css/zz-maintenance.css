@@ -63,11 +63,10 @@ div.mnt-ok { padding: 14px; border-radius: 10px; font-weight: 600; }
 .mnt-wo .sb { margin-top: 6px; }
 .mnt-mh { margin: 4px 0 8px; font-size: 12.5px; }
 .mnt-ml { display: grid; gap: 6px; }
-.mnt-mi { border: 1px solid #e0e6ef; border-left: 4px solid #1f9d55; border-radius: 8px; padding: 6px 8px; background: #fff; }
-.mnt-mi-over { border-left-color: #ec7a15; background: #fff8f1; }
-.mnt-mi-soon { border-left-color: #c99a00; background: #fffcef; }
-.mnt-mi-new { border-left-color: #1f6feb; }
-.mnt-mi-paused { border-left-color: #94a3b8; opacity: 0.75; }
+.mnt-mi { border: 1px solid #e0e6ef; border-radius: 8px; padding: 6px 8px; background: #fff; }
+.mnt-mi-over { background: #fff8f1; }
+.mnt-mi-soon { background: #fffcef; }
+.mnt-mi-paused { opacity: 0.75; }
 .mnt-mi1 { display: flex; gap: 6px; align-items: center; }
 .mnt-mi1 b { font-size: 12.5px; }
 .mnt-mi .note { margin-top: 2px; }
@@ -166,8 +165,7 @@ body.present .pbar #pAlarm, body.present .pbar #pDiag, body.present .pbar #pSoun
 .mnt-eqd-n { font-size: 20px; font-weight: 800; color: #0e2d5c; display: flex; align-items: center; gap: 10px; }
 .mnt-eqd-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .mnt-live { display: grid; gap: 4px; }
-.mnt-live > div { display: flex; justify-content: space-between; gap: 10px; border: 1px solid #e0e6ef; border-left: 4px solid #1f9d55; border-radius: 7px; padding: 5px 8px; font-size: 12.5px; background: #fff; }
-.mnt-live > div.mcs1 { border-left-color: #c99a00; } .mnt-live > div.mcs2 { border-left-color: #ec7a15; } .mnt-live > div.mcs3 { border-left-color: #d93636; }
+.mnt-live > div { display: flex; justify-content: space-between; gap: 10px; border: 1px solid #e0e6ef; border-radius: 7px; padding: 5px 8px; font-size: 12.5px; background: #fff; }
 .mnt-live b { font-family: var(--mono, ui-monospace, monospace); white-space: nowrap; }
 .mnt-kmini .mnt-k { min-width: 0; padding: 5px 9px; } .mnt-kmini .mnt-k b { font-size: 15px; }
 #ptab .mnt-qr-c svg { width: 92px; height: 92px; }
@@ -232,3 +230,14 @@ select.mnt-in { width: auto; }
 .mnt-rules input[type=time].mnt-in { width: 96px; }
 .mnt-rules .mnt-tg { padding: 1px 6px; font-size: 11px; }
 .mnt-rules td:nth-child(2) { min-width: 180px; }
+
+/* Alerts / Jobs tabs on a machine's maintenance list (mntMachineHtml) */
+.mnt-tabsw .mnt-mh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mnt-tabs2 { display: inline-flex; gap: 2px; padding: 2px; background: #eef2f7; border-radius: 8px; flex: none; }
+.mnt-tabs2 button { border: 0; background: transparent; padding: 4px 12px; border-radius: 6px; font: 600 12px/1.2 inherit; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.mnt-tabs2 button i { font-style: normal; font-size: 11px; min-width: 18px; padding: 1px 6px; border-radius: 9px; background: #dbe3ee; color: #334155; text-align: center; }
+.mnt-tabsw[data-mtab-on='al'] [data-mtab='al'], .mnt-tabsw[data-mtab-on='jb'] [data-mtab='jb'] { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+.mnt-tabsw[data-mtab-on='al'] [data-mtab='al'] i { background: #ec7a15; color: #fff; }
+.mnt-tabsw[data-mtab-on='al'] [data-mtab-list='jb'], .mnt-tabsw[data-mtab-on='jb'] [data-mtab-list='al'] { display: none; }
+/* three or more tasks: the Alerts / Jobs list scrolls on its own (two cards and the top of the third show), not the whole window; one or two never scroll */
+.mnt-tabsw .mnt-ml:has(> :nth-child(3)) { max-height: 190px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; }

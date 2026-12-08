@@ -29,6 +29,24 @@ body.present.mpon .mpanel { display: flex; }
 .mp-cnt { display: inline-flex; gap: 4px; }
 .mp-cnt i { font-style: normal; font: 700 11.5px var(--mono, monospace); min-width: 22px; text-align: center; padding: 1px 5px; border-radius: 9px; color: #fff; }
 .mpc3 { background: #d93636; } .mpc2 { background: #ec7a15; } .mpc1 { background: #c99a00; }
+/* "i" beside the counts, and the colour legend it opens */
+.mp-i { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1.5px solid #8a9ab3; background: #fff; color: #3c4b63; font: italic 800 12px Georgia, 'Times New Roman', serif; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.mp-i:hover, .mp-i.on { background: #0e2d5c; border-color: #0e2d5c; color: #fff; }
+.mp-leg { flex: none; margin: 0 10px 8px; padding: 8px 10px 9px; background: #fff; border: 1px solid #c9d3e1; border-radius: 9px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); font-size: 12px; color: #26344a; max-height: 60%; overflow-y: auto; }
+.mp-leg[hidden] { display: none; }
+.mp-leg-h { display: flex; align-items: center; margin-bottom: 6px; }
+.mp-leg-h b { font: 800 11.5px var(--cond, inherit); letter-spacing: 0.08em; text-transform: uppercase; color: #3c4b63; }
+.mp-leg-x { margin-left: auto; border: 0; background: none; color: #5b6a80; cursor: pointer; font-weight: 700; padding: 0 2px; }
+.mp-leg-r { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: start; padding: 3px 0; line-height: 1.35; }
+.mp-leg-r .mp-chip { text-align: center; }
+.mplg3 { background: #d93636; } .mplg2 { background: #ec7a15; } .mplg1 { background: #c99a00; }
+.mp-leg-s { margin: 6px 0 2px; padding-top: 6px; border-top: 1px solid #e3e8ef; font: 800 10.5px var(--cond, inherit); letter-spacing: 0.08em; text-transform: uppercase; color: #5b6a80; }
+.mp-leg-c { width: 84px; height: 16px; border-radius: 5px; border: 1px solid #f7c79b; background: #fff; }
+.mp-leg-c.fl { animation: mpLegFlash 1s steps(1) infinite; }
+.mp-leg-c.rt { opacity: 0.6; background: #f8fafc; border-color: #d5dce7; }
+@keyframes mpLegFlash { 0% { background: #ec7a15; } 50% { background: #fff; } }
+@media (prefers-reduced-motion: reduce) { .mp-leg-c.fl { animation: none; background: #ec7a15; } }
+.mp-leg-n { margin-top: 6px; padding-top: 6px; border-top: 1px solid #e3e8ef; color: #5b6a80; font-size: 11.5px; }
 .mp-n { font: 700 11.5px var(--mono, monospace); background: #e3eaf3; border-radius: 9px; padding: 1px 7px; color: #3c4b63; }
 .mp-b { border: 1px solid #b8c4d6; background: #fff; color: #0e2d5c; border-radius: 6px; padding: 3px 8px; font: 700 11.5px var(--cond, inherit); cursor: pointer; white-space: nowrap; }
 .mp-b:hover { background: #e9eef5; }
@@ -71,8 +89,7 @@ body.present.mpon .mpanel { display: flex; }
 .mp-sp .mp-band { fill: rgba(31, 157, 85, 0.09); }
 .mpl0 { stroke: #1f6feb; } .mpl1 { stroke: #c99a00; } .mpl2 { stroke: #ec7a15; } .mpl3 { stroke: #d93636; }
 /* locate ring on the drawing */
-.mp-ring { fill: none; stroke: #e11d2e; stroke-width: 4; pointer-events: none; animation: mpRing 1s ease-in-out infinite; }
-@keyframes mpRing { 50% { stroke-opacity: 0.25; stroke-width: 8; } }
+.mp-ring { fill: none; stroke: #e11d2e; stroke-width: 4; pointer-events: none; }
 /* publish bar button */
 .pbar .p9 { background: #e9eef5; color: #0e2d5c; border-color: #b8c4d6; }
 .pbar .p9.on { background: #0f7a5a; color: #fff; border-color: #0b5e45; }
@@ -106,3 +123,42 @@ body.present.mpon .mpanel { display: flex; }
 
 /* Locate button: red while pressed */
 .mp-b[data-loc]:active { background: #e11d2e; color: #fff; border-color: #e11d2e; }
+/* start / stop highlight on the drawing (27zn-run-change.js): red, flashing, for a minute */
+.rc-ring { fill: none; stroke: #e11d2e; stroke-width: 4px; vector-effect: non-scaling-stroke; pointer-events: none; }
+/* colour key, always shown under "Alarms" and above the cards */
+.mp-key { flex: none; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 10px 8px; padding: 5px 9px; background: #f4f6fa; border: 1px solid #e1e7ef; border-radius: 7px; font-size: 11.5px; color: #3c4b63; }
+.mp-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: help; }
+.mp-key b { font-weight: 700; color: #26344a; }
+.mp-key i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.mpk3 { background: #d93636; } .mpk2 { background: #ec7a15; } .mpk1 { background: #c99a00; }
+
+/* Alarm callout beside the equipment after Locate (mpCallout, 20-live-monitor.js) — steady, no blinking */
+.mp-co { cursor: pointer; }
+.mp-co-bg { fill: #fff; stroke-width: 1.25; stroke-opacity: 0.55; filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.18)) drop-shadow(0 1px 2px rgba(15, 23, 42, 0.12)); }
+.mp-co text { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+.mp-co-sev { font-size: 13px; font-weight: 700; fill: #0f172a; }
+.mp-co-nm { font-size: 13px; font-weight: 700; fill: #0f172a; }
+.mp-co-tm { font-size: 11px; font-weight: 500; fill: #94a3b8; font-family: 'JetBrains Mono', Consolas, monospace; }
+.mp-co-msg { font-size: 12px; fill: #334155; }
+.mp-co-v { font-weight: 800; font-family: 'JetBrains Mono', Consolas, monospace; }
+.mp-co-more { font-size: 11px; font-weight: 600; }
+
+/* Critical outline on the equipment (mpHlPaint, 20-live-monitor.js) — steady, no fill, no blinking */
+#cv .mp-hl rect { fill: none; vector-effect: non-scaling-stroke; }
+#cv .mp-hl-glow { stroke: #ef4444; stroke-opacity: 0.22; stroke-width: 9px; pointer-events: none; }
+#cv .mp-hl-line { stroke: #dc2626; stroke-width: 2.5px; pointer-events: stroke; }
+
+/* Whole loop shows nothing on the equipment: the start/stop ring only when zoomed into a process */
+#cwrap:not(.af-focus) .rc-ring { display: none; }
+
+/* Publish view: no dashed selection box when a machine is clicked (it opens its card; the box is a Design aid) */
+body.present #cv .blk .selbox { display: none; }
+
+/* Machine status on the Live Cockpit (27zq-machine-status.js) — ORBIX's stopped / no-data badge, steady (no blinking) */
+.blk > .mst-b rect { fill: #d93636; }
+.blk[data-mst='nd'] > .mst-b rect { fill: #b42318; }
+.blk > .mst-b text { fill: #fff; font-weight: 800; font-family: Inter, 'Segoe UI', Arial, sans-serif; letter-spacing: 0.03em; }
+/* stopped or no data: the machine drawing stands still */
+.blk[data-mst] .smw .smi-run, .blk[data-mst] .smw .smi-fault { display: none !important; }
+.blk[data-mst] .smw .smi-still { display: inline !important; }
+.blk[data-mst] .sym * { animation-play-state: paused !important; }

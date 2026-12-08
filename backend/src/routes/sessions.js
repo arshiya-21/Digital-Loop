@@ -265,8 +265,11 @@ const PUBLISH_BUTTONS = [
   'main_screen', 'fit_view', 'areas', 'traceability', 'fault_alarm', 'system_diagnosis',
   'silence_alarm', 'fault_reset', 'maintenance', 'qr_cards', 'parameters_monitoring', 'tickets',
   'administration',
+  // Administration, one tick per card (see ADMIN_CARDS in middleware/auth.js).
+  'admin_teams', 'admin_who_gets_emails', 'admin_sent_emails', 'admin_alert_history',
+  'admin_kpi_library', 'admin_tag_alerts', 'admin_kpi_alerts', 'admin_spec_limits', 'admin_tickets',
   // Publish bar buttons of the ORBIX v59 studio.
-  'sand_health', 'reports', 'plc_log',
+  'reports', 'plc_log',
 ]
 function readButtons(list) {
   if (list == null) return null

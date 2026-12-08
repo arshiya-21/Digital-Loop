@@ -50,6 +50,14 @@ export const canAdminister = () =>
   isAdmin() || session.user?.administration === true
 
 /**
+ * May open this Administration card. SandMan › User access › Digital Loop has
+ * one tick box per card; the server works out the list (`adminCards` in /me)
+ * and checks it again on every save. An administrator has every card.
+ */
+export const canAdminCard = card =>
+  isAdmin() || (Array.isArray(session.user?.adminCards) && session.user.adminCards.includes(card))
+
+/**
  * Load who we are, from the cookie the server set.
  *
  * Never throws: every failure here has the same answer — lock, and say why.
@@ -82,6 +90,8 @@ export async function enter() {
     buttons: Array.isArray(me.buttons) ? me.buttons : null,
     /** SandMan › User access › Digital Loop › Administration (always true for an admin). */
     administration: me.administration === true,
+    /** The Administration cards ticked for this user in SandMan › User access. */
+    adminCards: Array.isArray(me.adminCards) ? me.adminCards : [],
   }
   session.foundry = { id: plant.id, name: plant.name }
   session.lines = plant.lines.map(line => ({ id: line.id, name: line.name }))

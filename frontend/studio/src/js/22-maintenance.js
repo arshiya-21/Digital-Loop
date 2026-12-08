@@ -5,7 +5,7 @@
  *  · Work log: every job is recorded (date, machine, type, task, done by, running hours, downtime, parts, notes).
  *    Entries are never deleted — a wrong entry is cancelled with a reason. Breakdowns reported from the shop floor stay
  *    open until a repair closes them.
- *  · Alerts: due soon → Advisory, overdue → Warning, open breakdown → Warning; shown in the Alerts list, Live panel and
+ *  · Alerts: due soon → Cautionary, overdue → Warning, open breakdown → Warning; shown in the Alerts list, Live panel and
  *    on the machine; optional desktop pop-ups; due list can be sent by email / WhatsApp (prepared message).
  *  · Only the maintenance team logs work: each member has a PIN (a simple lock until the ORBIX server adds logins).
  *  · Running hours: an hour-meter tag from the PLC when one is set for the machine, otherwise the meter reading the
@@ -736,7 +736,7 @@ function mntTabParts(body) {
   const used = {};
   M.log.forEach(e => e.status !== 'cancelled' && mntDate(e.date) >= t0 && (e.pused || []).forEach(u => (used[u.id] = (used[u.id] || 0) + u.qty)));
   const val = M.parts.reduce((a, p) => a + (+p.stock || 0) * (+p.cost || 0), 0);
-  body.innerHTML = `<div class="mnt-flt"><button class="ib pri" id="ptAdd">+ Add part</button><span class="note">${M.parts.length} parts · stock value <b>${mntRs(val)}</b>. Parts used on a job are taken from stock automatically; cancelling the job puts them back. At or below the minimum, an Advisory alert asks to reorder.</span><button class="ib" id="ptCsv">Export (CSV)</button></div>
+  body.innerHTML = `<div class="mnt-flt"><button class="ib pri" id="ptAdd">+ Add part</button><span class="note">${M.parts.length} parts · stock value <b>${mntRs(val)}</b>. Parts used on a job are taken from stock automatically; cancelling the job puts them back. At or below the minimum, a Cautionary alert asks to reorder.</span><button class="ib" id="ptCsv">Export (CSV)</button></div>
  <div id="mntPF"></div>
  ${M.parts.length ? `<table class="mnt-t"><thead><tr><th>Part no.</th><th>Part</th><th>Unit</th><th>Unit cost</th><th>In stock</th><th>Minimum</th><th>Stock value</th><th>Used · 30 d</th><th>For machines</th><th></th></tr></thead><tbody>${M.parts
    .map(pt => {
@@ -1407,6 +1407,26 @@ function pmMntMount(ov, scope) {
 }
 
 /* ================= Per-machine maintenance (Properties panel tab + QR card) ================= */
+/* Alerts / Jobs tabs on a machine's maintenance list — each task in one tab only:
+   Alerts = overdue and due-soon tasks, Jobs = the rest of the plan (OK, no record yet, paused) */
+const mntIsAlert = x => x.s.st === 'over' || x.s.st === 'soon';
+const mntAlertsOf = ps => ps.filter(mntIsAlert);
+const mntJobsOf = ps => ps.filter(x => !mntIsAlert(x));
+function mntPlanItem({ p, s }, phone) {
+  return `<div class="mnt-mi mnt-mi-${s.st}"><div class="mnt-mi1">${mntChip(s.st)}<b>${esc(p.task)}</b></div><div class="note">${mntKindChip(p.kind)} ${mntEvery(p)} · ${esc(s.text)}${p.who ? ` · ${esc(p.who)}` : ''}</div>${phone || s.st === 'paused' ? '' : `<button class="sb" data-mdone="${p.id}">Mark done</button>`}</div>`;
+}
+/* switching tabs only shows the other list: nothing is redrawn, so it works in every place the list appears.
+   The choice is remembered per machine, so a refresh of the panel (live values) does not snap it back. */
+const MNT_LISTTAB = {};
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-mtab]');
+  if (!t) return;
+  const w = t.closest('.mnt-tabsw');
+  if (!w) return;
+  w.dataset.mtabOn = t.dataset.mtab;
+  if (w.dataset.mtabB) MNT_LISTTAB[w.dataset.mtabB] = t.dataset.mtab;
+  w.querySelectorAll('[data-mtab]').forEach(x => x.setAttribute('aria-selected', String(x === t)));
+});
 function mntMachineHtml(b, phone) {
   const M = mntDoc();
   const ps = M.plans.filter(p => p.blk === b.id).map(p => ({ p, s: mntState(p) })).sort((a, c) => a.s.score - c.s.score);
@@ -1418,8 +1438,10 @@ function mntMachineHtml(b, phone) {
   const aTxt = [a.make, a.model].filter(Boolean).join(' ');
   const asset = aTxt || a.serial || a.year || a.crit ? `<div class="mnt-asset">${a.crit ? `<span class="mnt-crit mnt-crit-${esc(a.crit)}" title="Criticality">${esc(a.crit)}</span>` : ''}<div><b>${esc(aTxt || 'Asset')}</b><div class="note">${[a.serial && 'S/N ' + esc(a.serial), a.year && 'installed ' + esc(a.year), a.power && esc(a.power) + ' kW', a.warranty && 'warranty to ' + mntFmtD(a.warranty)].filter(Boolean).join(' · ')}</div>${a.supplier ? `<div class="note">Supplier: ${esc(a.supplier)}${a.phone ? ` · <a href="tel:${esc(a.phone.replace(/[^\d+]/g, ''))}">${esc(a.phone)}</a>` : ''}</div>` : ''}</div></div>` : '';
   return `${phone ? '' : asset}${wo.map(e => `<div class="mnt-wo">${mntPrioChip(e.prio)} <b>${esc(e.no || 'Service request')}</b> ${mntWstChip(e)} ${esc(e.task)}<div class="note">Reported ${mntFmtD(e.date, true)} by ${esc(e.by)}${e.stop ? ' · machine stopped' : ''}${e.assign ? ' · assigned to ' + esc(e.assign) : ''}</div>${phone ? '' : `<button class="sb" data-mclose="${e.id}">Close with repair</button>`}</div>`).join('')}
- <div class="mnt-mh">${h ? `Running hours <b>${Math.round(h.v).toLocaleString('en-IN')} h</b> <span class="note">(${esc(h.src)})</span>` : '<span class="note">No running-hours reading yet</span>'}</div>
- ${ps.length ? `<div class="mnt-ml">${ps.map(({ p, s }) => `<div class="mnt-mi mnt-mi-${s.st}"><div class="mnt-mi1">${mntChip(s.st)}<b>${esc(p.task)}</b></div><div class="note">${mntKindChip(p.kind)} ${mntEvery(p)} · ${esc(s.text)}${p.who ? ` · ${esc(p.who)}` : ''}</div>${phone || s.st === 'paused' ? '' : `<button class="sb" data-mdone="${p.id}">Mark done</button>`}</div>`).join('')}</div>` : `<div class="note">No maintenance plan for this machine yet.</div>`}
+ <div class="mnt-tabsw" data-mtab-b="${esc(b.id)}" data-mtab-on="${MNT_LISTTAB[b.id] || (mntAlertsOf(ps).length ? 'al' : 'jb')}">
+ <div class="mnt-mh"><span>${h ? `Running hours <b>${Math.round(h.v).toLocaleString('en-IN')} h</b> <span class="note">(${esc(h.src)})</span>` : '<span class="note">No running-hours reading yet</span>'}</span>${ps.length ? `<span class="mnt-tabs2" role="tablist"><button type="button" role="tab" data-mtab="al" aria-selected="${(MNT_LISTTAB[b.id] || (mntAlertsOf(ps).length ? 'al' : 'jb')) === 'al'}" title="Overdue and due-soon tasks">Alerts <i>${mntAlertsOf(ps).length}</i></button><button type="button" role="tab" data-mtab="jb" aria-selected="${(MNT_LISTTAB[b.id] || (mntAlertsOf(ps).length ? 'al' : 'jb')) === 'jb'}" title="Planned jobs that are not due yet (OK, no record, paused)">Jobs <i>${mntJobsOf(ps).length}</i></button></span>` : ''}</div>
+ ${ps.length ? `<div class="mnt-ml" data-mtab-list="al">${mntAlertsOf(ps).map(x => mntPlanItem(x, phone)).join('') || '<div class="note">No alerts — nothing overdue or due soon on this machine.</div>'}</div><div class="mnt-ml" data-mtab-list="jb">${mntJobsOf(ps).map(x => mntPlanItem(x, phone)).join('') || '<div class="note">Every job on this machine is in Alerts.</div>'}</div>` : `<div class="note">No maintenance plan for this machine yet.</div>`}
+ </div>
  <div class="mnt-sub">Last work</div>${L.length ? `<div class="mnt-last">${L.map(e => `<div>${mntKindChip(e.kind)} <b>${esc(e.task)}</b><div class="note">${mntFmtD(e.date, true)} · ${esc(e.by || '')}${+e.down ? ` · ${e.down} min down` : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}</div></div>`).join('')}</div>` : '<div class="note">Nothing logged yet.</div>'}
  ${phone ? '' : `<div class="note" style="margin-top:6px">30 days: ${k.jobs} jobs · ${k.bd} service request${k.bd === 1 ? '' : 's'} · ${(k.down / 60).toFixed(1)} h downtime · spend ${mntRs(k.cost)}</div>`}`;
 }

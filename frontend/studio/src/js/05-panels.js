@@ -465,7 +465,6 @@ function renderProps() {
     T.innerHTML = eqInspector(b);
     bindEqInspector(b);
     if (typeof cpIxInsert === 'function') cpIxInsert(T, b); // v9.41 Process & checks section
-    if (typeof shiIxInsert === 'function') shiIxInsert(T, b); // v9.42 Sand health section
     if (typeof tsIxInsert === 'function') tsIxInsert(T, b); // v9.44 Traceability stage (Design mode)
   } else if (PTAB === 'gen') {
     const cons = ports(b)
@@ -655,13 +654,13 @@ function renderProps() {
   } else if (PTAB === 'alerts') {
     const act = Object.values(ALERTS).filter(a => a.blk === b.id);
     T.innerHTML = `<div class="sec"><h5>Active alerts</h5>${act.length ? act.map(a => `<div class="kv"><span><span class="chip sv${a.sev}">${SEVN[a.sev]}</span> ${esc(a.msg)}</span><b>${a.acked ? 'ACK' : `<button class="sb" data-ack="${esc(a.key)}">Ack</button>`}</b></div>`).join('') : '<div class="note">No active alerts on this equipment.</div>'}</div>
-   <div class="sec"><h5>Limit alerts</h5><div class="note">Every bound tag raises Advisory at 75% of the way to a limit, Warning at L/H and Critical at LL/HH.</div></div>
+   <div class="sec"><h5>Limit alerts</h5><div class="note">Every bound tag raises Cautionary at 75% of the way to a limit, Warning at L/H and Critical at LL/HH.</div></div>
    <div class="sec"><h5>Custom rules</h5>${(b.rules || []).map((r, i) => `<div class="kv"><span><span class="chip sv${r.sev}">${SEVN[r.sev]}</span> <span class="mono">${esc(r.tag)} ${r.op} ${r.val}</span>${r.delay ? ` for ${r.delay}s` : ''}<br><span class="note">${esc(r.msg)}</span></span><b><button class="lb" data-rr="${i}" style="color:var(--crit)">Remove</button></b></div>`).join('') || '<div class="note">No custom rules yet.</div>'}
    ${
      b.tags.length
        ? `<div style="margin-top:10px"><div class="fld"><label>Tag</label><select id="rTag">${b.tags.map(t => `<option>${esc(t.id)}</option>`).join('')}</select></div>
    <div class="row2"><div class="fld"><label>Condition</label><select id="rOp"><option value=">">greater than</option><option value="<">less than</option></select></div><div class="fld"><label>Value</label><input id="rVal" type="number" step="any"></div></div>
-   <div class="row2"><div class="fld"><label>Severity</label><select id="rSev"><option value="1">Advisory</option><option value="2" selected>Warning</option><option value="3">Critical</option></select></div><div class="fld"><label>Persist for (s)</label><input id="rDel" type="number" value="5" min="0"></div></div>
+   <div class="row2"><div class="fld"><label>Severity</label><select id="rSev"><option value="1">Cautionary</option><option value="2" selected>Warning</option><option value="3">Critical</option></select></div><div class="fld"><label>Persist for (s)</label><input id="rDel" type="number" value="5" min="0"></div></div>
    <div class="fld"><label>Message</label><input id="rMsg" placeholder="e.g. Hopper running low — check sand discharge"></div><button class="ib pri" id="bRule" style="width:100%">Add rule</button></div>`
        : '<div class="note">Bind a tag first to create rules.</div>'
    }</div>`;
@@ -1346,19 +1345,53 @@ function audioCtx() {
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
   window.addEventListener(ev, () => audioCtx(), { capture: true, passive: true })
 );
+/*
+ * The critical-alarm sound: a triple beep — three quick, clear beeps
+ * (beep-beep-beep), repeated every 2 s by the tick while a critical alarm is
+ * not acknowledged. Chosen by the plant team from the sample sounds.
+ *
+ * Each beep is 0.1 s at 2 kHz: a sine with a little of its 3rd harmonic, so it
+ * is clear and firm without being buzzy, with a 5 ms fade in and 12 ms fade out
+ * so it never clicks. The three beeps last about 0.46 s, well inside the 2 s
+ * between calls, so they never overlap.
+ */
+const ALARM_BEEPS = [0, 0.18, 0.36]; // start of each beep, seconds
+const ALARM_HZ = 2000;
+const ALARM_BEEP_S = 0.1;
+const ALARM_VOLUME = 0.25;
+let ALARM_UNTIL = 0;
 function beep() {
   if (!SOUND) return;
   const ctx = audioCtx();
   if (!ctx || ctx.state !== 'running') return;
+  if (ctx.currentTime < ALARM_UNTIL) return; // the last triple beep is still playing
   try {
-    const o = ctx.createOscillator(),
-      g = ctx.createGain();
-    o.frequency.value = 880;
-    g.gain.value = 0.06;
-    o.connect(g);
-    g.connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.18);
+    const t0 = ctx.currentTime + 0.02,
+      master = ctx.createGain();
+    master.gain.value = ALARM_VOLUME;
+    master.connect(ctx.destination);
+    ALARM_BEEPS.forEach(at => {
+      const s = t0 + at,
+        e = s + ALARM_BEEP_S,
+        env = ctx.createGain();
+      env.gain.setValueAtTime(0, s);
+      env.gain.linearRampToValueAtTime(1, s + 0.005);
+      env.gain.setValueAtTime(1, e - 0.012);
+      env.gain.linearRampToValueAtTime(0, e);
+      env.connect(master);
+      [[ALARM_HZ, 1], [ALARM_HZ * 3, 0.18]].forEach(([hz, level]) => {
+        const o = ctx.createOscillator(),
+          g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = hz;
+        g.gain.value = level;
+        o.connect(g);
+        g.connect(env);
+        o.start(s);
+        o.stop(e + 0.01);
+      });
+    });
+    ALARM_UNTIL = t0 + ALARM_BEEPS[ALARM_BEEPS.length - 1] + ALARM_BEEP_S;
   } catch (e) {}
 }
 function setPresent(on) {

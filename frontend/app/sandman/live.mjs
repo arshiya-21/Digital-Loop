@@ -227,7 +227,9 @@ function writeRecord(id, record) {
     if (slot.h.length > 900) slot.h.shift()
   }
 
-  records.set(id, { ...record, stamp, at: momentOf(record) })
+  // seenAt: when this browser saw the record change — the clock the NO DATA
+  // alarm goes by, because the plant's own time can be in another time zone.
+  records.set(id, { ...record, stamp, at: momentOf(record), seenAt: Date.now() })
   return true
 }
 
@@ -2562,6 +2564,25 @@ export function install({ onDecimals } = {}) {
    * in hand; this is only the seam the panel reads them through.
    */
   window.dlHistory = id => seriesPoints(id)
+  /*
+   * For the studio's NO DATA alarm (27zp-no-data.js):
+   *  · dlRecordSeen — when this browser last saw a *new* record for the
+   *    reading (ms), or null before the first one. Our own clock, so a plant
+   *    database on another time zone cannot make a fresh reading look old.
+   *  · dlRecordWhen — the record's own date and time as the plant wrote it,
+   *    for the alarm text ("last record 2026-11-13 14:20:53").
+   */
+  window.dlRecordSeen = id => records.get(id)?.seenAt ?? null
+  // the moment the plant wrote the newest record (ms, read as local time) — only for "older than a day",
+  // where a database on another time zone cannot change the answer
+  window.dlRecordAt = id => records.get(id)?.at ?? null
+  window.dlRecordWhen = id => {
+    const record = records.get(id)
+    if (!record) return ''
+    return record.date
+      ? `${record.date}${record.time ? ' ' + record.time : ''}`
+      : String(record.recordedAt || '').replace('T', ' ').replace(/\.\d+Z?$|Z$/, '')
+  }
   watchThePanel()
 
   showNothingWithoutData()

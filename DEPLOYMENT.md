@@ -100,6 +100,54 @@ Byte-identical, or the studio opens to a locked screen and nothing says why.
 A launch ticket lasts **120 seconds** and is deleted the moment it is used. The
 session it opens lasts **12 hours**.
 
+### SandMan › User access › Digital Loop
+
+One tick box per right. SandMan sends the ticked ones in the launch as
+`buttons: [...]`, using the values below. Digital Loop ignores any value it does
+not know. A user whose SandMan sends no list at all gets every publish-bar button
+and no Administration.
+
+**Publish view: bottom-bar buttons**
+
+| Tick box | Value |
+|---|---|
+| Main screen | `main_screen` |
+| Fit view | `fit_view` |
+| Areas | `areas` |
+| Traceability | `traceability` |
+| Fault alarm | `fault_alarm` |
+| System diagnosis | `system_diagnosis` |
+| Silence alarm | `silence_alarm` |
+| Fault reset | `fault_reset` |
+| Maintenance | `maintenance` |
+| QR cards | `qr_cards` |
+| Parameters | `parameters_monitoring` |
+| Tickets | `tickets` |
+| Reports | `reports` (hidden for now on every loop; a loop can show it again under Publish view › show, hide and rename) |
+| PLC log | `plc_log` |
+
+**Administration: one per card**
+
+| Tick box | Value |
+|---|---|
+| Teams & emails | `admin_teams` |
+| Who gets emails | `admin_who_gets_emails` |
+| Sent emails | `admin_sent_emails` |
+| Alert history | `admin_alert_history` |
+| KPI library | `admin_kpi_library` |
+| Tag alerts | `admin_tag_alerts` |
+| Equipment KPI alerts | `admin_kpi_alerts` |
+| Component spec limits | `admin_spec_limits` |
+| Tickets | `admin_tickets` |
+
+The old single **Administration** tick (`administration`) still opens every
+card, so SandMan keeps working until the per-card ticks are added. Once any
+`admin_…` value is sent, only those cards are opened. An administrator always
+has every card.
+
+**Remove from SandMan:** *Sand health* (`sand_health`). The module is gone from
+Digital Loop, and the value is ignored.
+
 ## 6. Back up two things, together
 
 | | |
