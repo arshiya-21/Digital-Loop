@@ -162,3 +162,6 @@ body.present #cv .blk .selbox { display: none; }
 .blk[data-mst] .smw .smi-run, .blk[data-mst] .smw .smi-fault { display: none !important; }
 .blk[data-mst] .smw .smi-still { display: inline !important; }
 .blk[data-mst] .sym * { animation-play-state: paused !important; }
+
+/* the component an alarm was judged against */
+.mp-cp { border: 1px solid #7c5cbf; color: #5b3f9e; background: #f3eefc; border-radius: 4px; padding: 0 5px; font: 700 10.5px var(--cond, inherit); white-space: nowrap; }

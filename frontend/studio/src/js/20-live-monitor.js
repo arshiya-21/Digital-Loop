@@ -161,7 +161,7 @@ function mpEnsure() {
   if (!p.dataset.ready) {
     p.dataset.ready = '1';
     p.innerHTML = `<div class="mp-hd"><span class="mp-live"><i></i>LIVE MONITOR</span><span class="mp-clk" id="mpClk"></span><button class="mp-sd" id="mpSide" title="Move the panel to the other side">⇄</button><button class="mp-x" id="mpHide" title="Hide the live panel (the drawing uses the full width)">✕</button></div>
-<section class="mp-sec mp-als"><div class="mp-sh"><b>Alarms</b><span class="mp-cnt" id="mpCnt"></span><button class="mp-i" id="mpInfo" title="What the colours mean" aria-label="What the colours mean" aria-expanded="false" aria-controls="mpLeg">i</button><button class="mp-b" id="mpAckAll" title="Acknowledge all alarms">Ack all</button></div>
+<section class="mp-sec mp-als"><div class="mp-sh"><b>Alarms</b><span class="mp-cnt" id="mpCnt"></span><button class="mp-i" id="mpInfo" title="What the colours mean" aria-label="What the colours mean" aria-expanded="false" aria-controls="mpLeg">i</button><button class="mp-b" id="mpAckAll" title="Acknowledge every alarm in the list">Ack all</button></div>
 <div class="mp-key" aria-label="Alarm colours">
   <span title="Reading beyond its LL / HH limit. Act now."><i class="mpk3"></i><b>Critical</b></span>
   <span title="Reading beyond its L / H limit, or a check or maintenance job overdue."><i class="mpk2"></i><b>Warning</b></span>
@@ -187,7 +187,11 @@ function mpEnsure() {
       mpSync();
       requestAnimationFrame(() => requestAnimationFrame(() => PRESENT && presentFit()));
     };
-    $('#mpAckAll').onclick = () => (ackAll(), mpRender(true));
+    // "Ack all" acknowledges what the open tab shows: all of them on All, only those on the others.
+    $('#mpAckAll').onclick = () => {
+      mpAlarmList().filter(mpIsToday).filter(mpInTab).forEach(a => !a.acked && ack(a.key));
+      mpRender(true);
+    };
     // The colour legend: the "i" opens and closes it, ✕ closes it.
     const leg = (open) => {
       $('#mpLeg').hidden = !open;
@@ -234,6 +238,13 @@ function mpIsToday(a) {
   const n = new Date();
   return at.getFullYear() === n.getFullYear() && at.getMonth() === n.getMonth() && at.getDate() === n.getDate();
 }
+/*
+ * One alarm list. A reading whose machine runs a component with spec limits is
+ * judged against that component's limits (ORBIX kpi.js), and its alarm is the
+ * reading's ordinary alarm — no separate component list. The small component
+ * chip on the card says which component's limits were used.
+ */
+const mpInTab = () => true;
 function mpAlarmList() {
   return Object.values(ALERTS)
     .filter(a => a.active || !a.acked)
@@ -245,8 +256,9 @@ function mpRender(force) {
   const d = new Date();
   $('#mpClk').textContent = hms(d);
   // alarms (rebuilt only when they change)
-  const al = mpAlarmList().filter(mpIsToday);
-  const sig = new Date().toDateString() + '#' + al.map(a => a.key + a.sev + (a.acked ? 'a' : '') + (a.active ? 'x' : '')).join('|');
+  const today = mpAlarmList().filter(mpIsToday);
+  const al = today.filter(mpInTab);
+  const sig = new Date().toDateString() + '#' + today.map(a => a.key + a.sev + (a.acked ? 'a' : '') + (a.active ? 'x' : '') + (a.comp ? 'c' : '')).join('|');
   if (force || sig !== MP.sig) {
     MP.sig = sig;
     const n = [3, 2, 1].map(s => al.filter(a => a.active && a.sev === s).length);
@@ -269,7 +281,7 @@ function mpRender(force) {
              * happened, but it is no longer asking for a hand.
              */
             a => `<div class="mp-a mps${a.sev}${a.acked ? ' ack' : ''}${a.active ? '' : ' rtn'}${!a.acked && a.active ? ' flash' : ''}" data-k="${esc(a.key)}">
-  <div class="mp-a1"><span class="mp-chip">${SEVN[a.sev].toUpperCase()}</span><b>${esc(a.where)}</b><span class="mp-t">${hms(a.t)}</span></div>
+  <div class="mp-a1"><span class="mp-chip">${SEVN[a.sev].toUpperCase()}</span><b>${esc(a.where)}</b>${a.comp ? `<span class="mp-cp" title="Judged against the spec limits of component ${esc(a.comp.cid)}${a.comp.cn ? ' · ' + esc(a.comp.cn) : ''} (${esc(a.comp.g)})">${esc(a.comp.cid)}</span>` : ''}<span class="mp-t">${hms(a.t)}</span></div>
   <div class="mp-a2">${esc(a.msg)}${a.tagId ? ` <span class="mp-v" data-live="${esc(a.tagId)}">${fmtT(a.tagId)}</span>` : ''}</div>
   <div class="mp-a3">${a.active ? (a.acked ? 'Active · acknowledged' : 'Active · not acknowledged') : 'Back to normal · not acknowledged'}${a.blk ? `<button class="mp-b" data-loc="${a.blk}" data-lk="${esc(a.key)}">⌖ Locate</button>` : ''}${a.acked ? '' : `<button class="mp-b" data-ack="${esc(a.key)}">Ack</button>`}</div></div>`,
           )

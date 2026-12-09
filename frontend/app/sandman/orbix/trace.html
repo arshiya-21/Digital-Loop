@@ -1,0 +1,398 @@
+<!doctype html><!-- Ported from ORBIX trace.html by frontend/studio/port-trace.mjs — do not edit by hand. --><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ORBIX Component Traceability</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+
+<style>
+:root{--bg:#F3F6F9;--card:#fff;--ink:#0B1320;--mute:#5B6678;--line:#E3E8EF;--ol:#5F7B17;--lime:#7C9C24;--olbg:#F3F6F9;--warn:#B54708;--warnbg:#FFF6E5;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:1500px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:2px 0 0;font-size:13px}
+.sp{flex:1}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{all:unset;cursor:pointer;padding:7px 14px;border-radius:7px;font-weight:600;font-size:13px;color:var(--mute)}
+.tabs button.on{background:#0B1320;color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.clock{font:600 26px "IBM Plex Mono",monospace;letter-spacing:-.02em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#EEF1F5;color:#344054}
+.pill.w{background:var(--warnbg);color:var(--warn)}
+input[type=range]{flex:1;min-width:200px;accent-color:var(--ol)}
+.btn{all:unset;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px}
+.btn.p{background:var(--ol);color:#fff;border-color:var(--ol)}
+select,.in{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:6px 8px}
+.in{width:90px}
+/* flow */
+.ln3 b{white-space:nowrap}.flow.six .ln3 b{font-size:14px}.flow.six .ln3 em{font-size:12px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;position:relative}
+.st{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04);padding:14px 14px 12px;overflow:hidden}
+.st:not(:last-child)::after{content:"";position:absolute;right:-8px;top:50%;width:14px;height:14px;background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);transform:translateY(-50%) rotate(45deg);z-index:2}
+.st .n{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.st .c{font:700 20px "IBM Plex Mono",monospace;margin:10px 0 2px;display:flex;align-items:center;gap:8px}
+.st .c i{width:12px;height:12px;border-radius:3px;flex:none}
+.st .m{font-size:12px;color:var(--mute)}
+.st .bx{font-size:12px;margin-top:8px;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+.st.key{border:1.5px solid #0B1320}
+.st.key .n{color:var(--ink)}
+.st .chg{position:absolute;top:10px;right:10px}
+.st.empty .c{color:var(--mute);font-size:15px}
+.mix{display:flex;height:8px;border-radius:5px;overflow:hidden;margin-top:10px}
+.ln3{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.ln3:first-of-type{border-top:0}.ln3 .lnm{width:56px;font-size:11.5px;font-weight:700;color:var(--mute)}.ln3 i{width:11px;height:11px;border-radius:3px;flex:none}.ln3 b{font-family:"IBM Plex Mono",monospace;font-size:16px}.ln3 em{margin-left:auto;font-style:normal;font-weight:700;color:var(--ol);font-size:13px}
+.st .n{margin-bottom:6px}
+/* lanes */
+.lane{display:grid;grid-template-columns:140px 1fr;gap:12px;align-items:center;margin:6px 0}
+.lane .ln{font-size:12px;font-weight:600;color:var(--mute);text-align:right}
+.trk{position:relative;height:26px;background:var(--bg);border-radius:6px;overflow:hidden}
+.seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 6px;font:600 11px "IBM Plex Mono",monospace;color:#fff;white-space:nowrap;overflow:hidden;border-right:2px solid var(--card)}
+.now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);z-index:3}
+.axis{display:grid;grid-template-columns:140px 1fr;gap:12px}
+.ticks{position:relative;height:18px;font-size:11px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:14px}
+h2{font-size:15px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+.calc{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.7}
+.calc b{font-family:"IBM Plex Mono",monospace}
+.scroll{overflow-x:auto}
+.dbg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}.dbg label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mute)}.dbg .in{width:100%;font-weight:400}.dbm{display:flex;gap:10px;align-items:baseline;margin:14px 0 8px}
+.lm{display:flex;flex-wrap:wrap;gap:10px}.lm label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}.lm b{font-family:'IBM Plex Mono',monospace}.lm select{font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px 6px}@media(max-width:900px){.dbg{grid-template-columns:1fr}}
+.eqf{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.eq{position:relative;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.eq:not(:last-child)::after{content:"›";position:absolute;right:-8px;top:50%;transform:translateY(-50%);color:#98A2B3;font-size:16px;background:var(--card);line-height:1}
+.eq .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.eq .v{font:700 26px Inter,sans-serif;line-height:1.1;margin:2px 0}
+.eq .t{font-size:11.5px;color:var(--mute)}
+.eq .nm{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.eq .nm span{font:600 11px "IBM Plex Mono",monospace;background:#EEF1F5;border-radius:4px;padding:1px 6px}
+.eq.sh{background:#F8FAFC}
+@media(max-width:1000px){.eqf{grid-template-columns:repeat(3,minmax(0,1fr))}.eq::after{display:none}}
+[hidden]{display:none!important}
+@media(max-width:1100px){.st::after{display:none}.grid2{grid-template-columns:1fr}}
+@media(max-width:600px){.flow{grid-template-columns:1fr 1fr}.lane,.axis{grid-template-columns:80px 1fr}}
+</style>
+
+</head><body><div class="w">
+<header>
+  <div><h1>Component traceability</h1><p class="sub">Which component is at each stage of the sand loop, worked out from Production Booking</p></div>
+  <div class="sp"></div>
+  <select id="loopSel"></select>
+  <div class="tabs"><button class="on" data-v="cfg">1 · Configuration</button><button data-v="pb">2 · Data mapping</button></div>
+</header>
+
+<!-- LIVE -->
+<section id="v-live" hidden>
+  <div class="card bar">
+    <div><div class="m" style="font-size:12px;color:var(--mute)">Plant time</div><div class="clock" id="clk">--:--</div></div>
+    <button class="btn" id="play">❚❚ Pause</button><button class="btn" id="live">● Now</button>
+    <select id="spd"><option value="1" selected>Real time</option><option value="60">1 min / s</option><option value="300">5 min / s</option><option value="900">15 min / s</option></select>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Plant time">
+    <span class="pill" id="boxes">0 boxes</span>
+  </div>
+  <div class="flow" id="flow"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Component bands at each stage</h2>
+      <div id="lanes"></div>
+      <div class="note">Each stage shows the same production, shifted by its delay. The black line is now. Read straight down to see which component is at each stage.</div>
+    </div>
+    <div class="card">
+      <h2>How the mixer answer is worked out</h2>
+      <div class="calc" id="calc"></div>
+      <h2 style="margin-top:16px">Next component changes at the mixer</h2>
+      <table><thead><tr><th>Line</th><th>Component</th><th>Sand arrives</th></tr></thead><tbody id="up"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- CONFIG -->
+<section id="v-cfg">
+  <div class="card" style="margin-bottom:14px"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Loop equipment</h2><span class="note" id="eqSrc" style="margin:0"></span></div><div class="eqf" id="eqFlow"></div></div>
+  <div class="grid2" style="margin-top:0">
+    <div class="card">
+      <h2 id="cfgT">Line configuration</h2>
+      <p class="note" style="margin-top:0">Everything is counted in <b>moulds made</b> (Total Mould Made), so the trace follows the line's real speed and pauses when the line stops. One cycle is counted on all lines together; the pouring gap and the pouring → shakeout gap are per line. The shakeout gap can be in moulds (it pauses when the line stops) or in minutes (clock time after pouring). With FIFO on, the cooler drum and return sand are traced too: their gaps count the moulds of all lines added together, or minutes.</p>
+      <div class="scroll"><table><thead><tr><th>Setting</th><th>Value</th><th>Unit</th></tr></thead><tbody id="cfgRows"></tbody></table></div>
+      <div class="bar" style="margin:14px 0 0"><span>Cycle:</span><b class="mono" id="cyc"></b><span class="pill" id="cycOk"></span></div>
+    </div>
+    <div class="card">
+      <h2>Foundry loop</h2>
+      <table><tbody>
+        <tr><td>Loop</td><td><b id="lpName"></b></td></tr>
+        <tr><td>Moulding lines feeding this mixer</td><td id="lpLines"></td></tr>
+        <tr><td>Configured at</td><td><select id="lvl"><option value="line">Each moulding line</option><option value="loop">Whole loop (one setting)</option></select></td></tr>
+      </tbody></table>
+      <p class="note">When several lines share one return-sand system and muller, the muller receives sand from all of them at once. ORBIX then shows each line's component with its share, based on how many boxes each line knocked out in that window.</p>
+      
+    </div>
+  </div>
+</section>
+
+<!-- BOOKING -->
+<section id="v-pb" hidden>
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Database connection</h2><span class="pill" id="dbState">Not connected · showing example data</span></div>
+    <p class="note" style="margin:6px 0 12px">Pick the database where Production Booking is kept, from the data sources ORBIX already has. ORBIX reads it every minute.</p>
+    <div class="dbg">
+      <label>Data source<select class="in" id="dbSrc"></select></label>
+      <label>Database<select class="in" id="dbDb"></select></label>
+      <label>Table<select class="in" id="dbTable"></select></label>
+    </div>
+    <p class="note" style="margin:6px 0 0"><span id="dbInfo"></span> · the list comes from <a href="#" id="dbManage">Data › Data sources</a>: add or change a database there and it appears here. Passwords stay on the server.</p>
+    <div class="dbm"><b>Columns</b><span class="note" style="margin:0" id="dbColSum">picked automatically from the table</span><button class="lnk" type="button" id="dbColT" style="background:none;border:0;padding:0;color:#1F5FA8;cursor:pointer;font:inherit">Check or change</button></div>
+    <div class="dbg" id="dbCols" hidden></div>
+    <div class="dbm"><b>Production day</b><span class="note" style="margin:0" id="dbDayTxt">starts 08:00</span><input type="hidden" id="dbDay" value="08:00"></div>
+    <div class="dbm"><b>Which line is which</b><span class="note" style="margin:0" id="lmNote"></span></div>
+    <div id="lineMap"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="btn" id="dbTest">Test connection</button><button class="btn p" id="dbSave" style="background:#0B1320;border-color:#0B1320">Save and connect</button><span class="note" id="dbMsg" style="margin:0"></span></div>
+    <div id="dbPrev"></div>
+  </div>
+  <div class="card" hidden>
+    <h2>Production booking</h2><p class="note" id="pbSrc" style="margin:-6px 0 8px">Customer file · Consumption booking SAVELLI (line 1) · 8 Dec 08:13 to 9 Dec 10:25</p>
+    <p class="note" style="margin-top:0">Only <b>Total Mould Made</b> is counted. If the file has no line column, rows are split into lines where the start times go back (a new block = the next moulding line on the drawing).</p>
+    <div class="scroll"><table><thead><tr><th>Line</th><th>Component</th><th>Name</th><th>Start</th><th>End</th><th>Total Mould Made</th></tr></thead><tbody id="pbRows"></tbody></table></div>
+  </div>
+</section>
+</div>
+
+<script>
+(function(){
+const COL=['#5F7B17','#1f6feb','#c2410c','#7c3aed','#0f766e','#be185d','#a16207','#475569','#0891b2','#dc2626','#65a30d','#9333ea','#ea580c','#2563eb','#db2777','#15803d'];
+/* FIFO on: the cooler drum and return sand are traced as well (sand of all lines moves through them in order) */
+const STG=()=>loop&&loop.fifo?[['mould','Moulding line'],['pour','Pouring line'],['shake','Shakeout'],['cool','Cooler drum'],['ret','Return sand'],['mull','Mixer area']]:[['mould','Moulding line'],['pour','Pouring line'],['shake','Shakeout'],['mull','Mixer area']];
+const DEF={
+  loops:[{id:"L1",name:"Sand loop · Mixer MX-1",lines:["DISA-1","DISA-2","DISA-3"],level:"line",cycle:1500}],
+  cfg:{"DISA-1": {"cycle": 300, "pour": 18, "cool": 0, "coolU": "moulds", "shake": 0, "ret": 0, "mix": 0}, "DISA-2": {"cycle": 300, "pour": 18, "cool": 0, "coolU": "moulds", "shake": 0, "ret": 0, "mix": 0}, "DISA-3": {"cycle": 300, "pour": 18, "cool": 0, "coolU": "moulds", "shake": 0, "ret": 0, "mix": 0}},
+  pb:[["DISA-1", "142764-A", 371, 371, 1, "5-1/4\" CENTURION HYDRANT SEAT RING CASTING"], ["DISA-1", "142764-A", 412, 688, 371, "5-1/4\" CENTURION HYDRANT SEAT RING CASTING"], ["DISA-1", "142764-A", 722, 860, 189, "5-1/4\" CENTURION HYDRANT SEAT RING CASTING"], ["DISA-2", "525228-A", 384, 384, 1, "3/4\" ANGLE METER BALL VALVE BODY CASTING"], ["DISA-2", "525228-A", 411, 487, 109, "3/4\" ANGLE METER BALL VALVE BODY CASTING"], ["DISA-2", "528007-A", 495, 510, 30, "SPUD CASTING"], ["DISA-2", "528007-A", 537, 573, 44, "SPUD CASTING"], ["DISA-2", "528007-A", 585, 636, 77, "SPUD CASTING"], ["DISA-2", "528007-A", 647, 691, 82, "SPUD CASTING"], ["DISA-2", "528007-A", 721, 767, 79, "SPUD CASTING"], ["DISA-2", "528007-A", 782, 804, 29, "SPUD CASTING"], ["DISA-2", "528868-A", 833, 851, 29, "6\" SADDLE AC150 J979"], ["DISA-3", "509961-A", 353, 353, 1, "1\" BALL VALVE BODY CASTING"], ["DISA-3", "509961-A", 480, 632, 192, "1\" BALL VALVE BODY CASTING"], ["DISA-3", "142762-A", 634, 677, 87, "2-1/2\" HOSE NOZZLE"], ["DISA-3", "142762-A", 691, 692, 4, "2-1/2\" HOSE NOZZLE"], ["DISA-3", "142762-A", 715, 861, 286, "2-1/2\" HOSE NOZZLE"]]
+};
+const DL=(()=>{try{return parent.__dlTrace||null}catch(e){return null}})(),DEMO=!DL||DL.demo();
+let S=DEMO?JSON.parse(JSON.stringify(DEF)):{loops:[{id:'L1',name:'Sand loop',lines:[],level:'line',cycle:1500}],cfg:{},pb:[]};
+/* 9 Dec: booking data from the customer file Consumptionbooking_08-Dec-2026_TO_09-Dec-2026_KW.xlsx
+     was replaced at the user's request by the latest file only:
+     Consumptionbooking_08-Dec-2026_TO_09-Dec-2026_SAVELLI.xlsx (8 Dec 08:13 to 9 Dec 10:25) = first moulding line ('@1').
+     Rows with 0 moulds are left out. Replaces saved data once (version 'sav08'). */
+const KW={v:'sav08',day0:'2026-12-08T00:00:00',pb:[["@1", "51012640010", 1192, 1420, 6.0, "JD PRCT HST 51012640010"], ["@1", "51030590", 1420, 1436, 13.0, "CNH Hsg Final Drive 7704 (SGI) 51030590"], ["@1", "51030590", 1445, 1514, 71.0, "CNH Hsg Final Drive 7704 (SGI) 51030590"], ["@1", "53031300", 1514, 1575, 63.0, "JD SUPPORT DRIVE MOUNT CLASS III 50 HP NETHERLAD [SGI] 53031300"], ["@1", "53031310010", 1575, 1591, 15.0, "JD UPRIGHT BOTTOM LH (SGI) 53031310010"], ["@1", "53030900", 1591, 1729, 122.0, "JD SUPPORT DRIVE MOUNT CLAS III (SGI) 53030900"], ["@1", "53031320010", 1729, 1744, 16.0, "JD UPRIGHT BOTTOM RH (SGI) 53031320010"], ["@1", "53030900", 1744, 1880, 128.0, "JD SUPPORT DRIVE MOUNT CLAS III (SGI) 53030900"], ["@1", "51012530", 1880, 1919, 38.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51012530", 1920, 2002, 81.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51017150010", 2002, 2065, 53.0, "ESCORTS CT EPI NEW TOOLING 51017150010"]]};
+if(DEMO){S.pb=KW.pb.map(r=>r.slice());S.day0=KW.day0}
+/* 9 Dec: FIFO on with sample gaps so the cooler drum and return sand show layers */
+if(DEMO){S.loops[0].fifo=true;S.loops[0].coolGap={value:60,unit:'moulds'};S.loops[0].retGap={value:200,unit:'moulds'}}
+let API=DEMO?'':DL.api();let LIVE=false,putT=null;
+/* every call with the session; a refusal comes back as {error} with the server's reason */
+const fetch=(u,o)=>window.fetch(u,Object.assign({credentials:'same-origin'},o||{},{headers:Object.assign({'x-requested-with':'digital-loop'},(o&&o.headers)||{})})).then(async r=>{if(r.ok)return r;let m='Request failed ('+r.status+')';try{const j=await r.json();m=(j.error&&(j.error.message||j.error))||j.message||m}catch(e){}return{ok:false,json:async()=>({error:String(m)})}});
+const told=()=>{try{DL&&DL.changed()}catch(e){}};
+const save=()=>{
+  if(API&&LIVE){clearTimeout(putT);putT=setTimeout(()=>{const l=S.loops[0];fetch(API+'/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({loops:[{id:l.id,name:l.name,mixer:(typeof EQ!=='undefined'&&EQ.mix[0])||'',lines:l.lines,cycle:+l.cycle||1500,pourGap:Object.fromEntries(l.lines.map(x=>[x,+((S.cfg[x]||{}).pour??18)])),shakeGap:Object.fromEntries(l.lines.map(x=>{const c=S.cfg[x]||{};return[x,{value:+c.cool||0,unit:c.coolU==='min'?'min':'moulds'}]})),travel:{ret:l.ret||0,mix:l.mix||0},fifo:!!l.fifo,coolGap:l.coolGap||{value:0,unit:'moulds'},retGap:l.retGap||{value:0,unit:'moulds'}}]})}).then(told).catch(()=>{})},800)}};
+/* live Production Booking from the ORBIX server: times become minutes from the first day's midnight, and the clock is real */
+async function loadLive(){if(!API)return;try{
+  const [bk,st]=await Promise.all([fetch(API+'/booking').then(r=>r.json()),fetch(API+'/settings').then(r=>r.json())]);
+  const rows=bk.rows||[];
+  const d0=new Date(rows.length?Math.min(...rows.map(r=>r.start)):Date.now());d0.setHours(0,0,0,0);DAY0=d0;
+  S.pb=rows.map(r=>[r.line,r.componentId,(r.start-d0)/60000,(r.end-d0)/60000,r.moulds,r.componentName]);
+  const sl=(st.loops||[])[0];if(sl){loop.cycle=sl.cycle;loop.fifo=!!sl.fifo;if(sl.coolGap)loop.coolGap=sl.coolGap;if(sl.retGap)loop.retGap=sl.retGap;loop.ret=(sl.travel||{}).ret||0;loop.mix=(sl.travel||{}).mix||0;for(const l in sl.pourGap||{}){S.cfg[l]=S.cfg[l]||{};S.cfg[l].pour=sl.pourGap[l]}for(const l in sl.shakeGap||{}){const g=sl.shakeGap[l]||{};S.cfg[l]=S.cfg[l]||{};S.cfg[l].cool=+g.value||0;S.cfg[l].coolU=g.unit==='min'?'min':'moulds'}}
+  LIVE=true;RC={};TC.clear();T0=S.pb.length?Math.min(...S.pb.map(r=>r[2])):plantNow();T=plantNow();T1=T+180;
+  comps.length=0;[...new Set(S.pb.map(r=>r[1]))].forEach(c=>comps.push(c));
+  $('pbSrc')&&($('pbSrc').textContent='Live from Production Booking · read '+new Date(bk.readAt).toLocaleTimeString('en-GB'));
+  if(!$('v-cfg').hidden)cfgUI();if(!$('v-pb').hidden)pbUI();
+}catch(e){$('pbSrc')&&($('pbSrc').textContent='Could not reach the ORBIX server · showing the last data')}}
+const $=id=>document.getElementById(id);
+const tm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+let DAY0=S&&S.day0?new Date(S.day0):new Date(2026,10,13);const dl=m=>{const d=new Date(DAY0);d.setDate(d.getDate()+Math.floor(m/1440));return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0')};
+const comps=[...new Set(S.pb.map(r=>r[1]))];const cname=c=>{const r=S.pb.find(x=>x[1]===c);return r&&r[5]?r[5]:''};const LC={};const col=c=>COL[comps.indexOf(c)%COL.length];
+let loop=S.loops[0];
+/* loop equipment, read from the Digital Loop drawing when ORBIX is open around this page; the example loop otherwise */
+const EQDEF={mould:['DISA-1','DISA-2','DISA-3'],pour:['POUR-1','POUR-2','POUR-3'],shake:['SO-1','SO-2','SO-3'],cool:['CD-1'],ret:['SILO-1','SILO-2'],mix:['MX-1']};
+const EQRE={mould:/moulding_line/i,pour:/pouring/i,shake:/shakeout/i,cool:/cooler/i,ret:/return_sand/i,mix:/muller_pan|sand_muller|intensive_mixer|mixer/i};
+let EQ=EQDEF,EQlive=false;
+function readLoop(){let E=null;try{const w=parent;E=w&&w.oxLoopEquip&&w.oxLoopEquip()}catch(e){}
+  if(!E||!E.mould){EQ=EQDEF;EQlive=false;return}EQ=JSON.parse(JSON.stringify(E));EQlive=true}
+function syncLines(){readLoop();const L=EQ.mould.length||!DEMO?EQ.mould:EQDEF.mould;
+  if(L.join()!==loop.lines.join()){loop.lines=L.slice();for(const l of L)if(!S.cfg[l])S.cfg[l]={pour:18,cool:0,coolU:'moulds',shake:0,ret:0,mix:0};save();RC={};TC.clear()}}
+function eqUI(){loop.name='Sand loop · '+(EQ.mix.join(', ')||'mixer');$('loopSel').innerHTML=`<option>${loop.name}</option>`;const st=[['mould','Moulding lines','one per line'],['pour','Pouring','one per line'],['shake','Shakeout','one per line'],['cool','Cooler drum','shared'],['ret','Return sand','shared'],['mix','Mixer','shared · traced']];
+  $('eqSrc').textContent=EQlive?'Read from the Digital Loop drawing · updates when the loop changes':'Example loop · inside ORBIX this is read from the Digital Loop drawing';
+  $('eqFlow').innerHTML=st.map(([k,n,t])=>`<div class="eq${t.startsWith('shared')?' sh':''}"><div class="k">${n}</div><div class="v">${EQ[k].length}</div><div class="t">${t}</div><div class="nm">${EQ[k].map(x=>`<span>${x}</span>`).join('')}</div></div>`).join('')}
+let RC={};const lineOf=n=>/^@\d+$/.test(n)?(loop.lines[+n.slice(1)-1]||n):n;const runs=l=>RC[l]||(RC[l]=S.pb.filter(r=>lineOf(r[0])===l&&r[4]>0&&r[3]>r[2]).map(r=>({c:r[1],a:r[2],b:r[3],rate:r[4]/(r[3]-r[2])})).sort((x,y)=>x.a-y.a));
+// box count of line at minute t, and minute when box n was moulded
+function boxesAt(l,t){let n=0;for(const r of runs(l)){if(t<=r.a)break;n+=(Math.min(t,r.b)-r.a)*r.rate}return n}
+function boxInfo(l,n){let c0=0;for(const r of runs(l)){const tot=(r.b-r.a)*r.rate;if(n<=c0+tot)return{c:r.c,t:r.a+(n-c0)/r.rate,i:Math.ceil(n-c0),tot:Math.round(tot)};c0+=tot}return null}
+function timeOfBox(l,n){const b=boxInfo(l,n);return b?b.t:null}
+// stage offsets: boxes part (mould line) and minutes part (sand)
+function offsets(l){const c=S.cfg[loop.level==='loop'?loop.lines[0]:l];const cy=+c.cycle||Infinity,pr=Math.min(+c.pour,cy);const z=b=>({b,m:0});
+  /* pouring → shakeout: moulds move with the line; minutes are clock time after pouring (older saved settings were minutes) */
+  const g=Math.max(0,+c.cool||0),gm=c.coolU?c.coolU==='min':true;
+  return{mould:z(0),pour:z(pr),shake:gm?{b:pr,m:g}:z(pr+g),mull:z(cy)}}
+// which box is at stage k at time t: minutes part shifts time back, boxes part shifts count back
+const LCY=()=>+(loop.cycle||1500);
+function combinedAt(t){return loop.lines.reduce((a,l)=>a+boxesAt(l,t),0)}
+const TC=new Map();function timeAtCombined(n){const k=Math.round(n*10);if(TC.has(k))return TC.get(k);const v=timeAtCombined0(n);TC.set(k,v);return v}
+function timeAtCombined0(n){if(n<=0)return T0;let lo=T0,hi=T1+600;if(combinedAt(hi)<n)return null;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(combinedAt(m)<n)lo=m;else hi=m}return hi}
+/* mixer: the sand entering now was moulded when the combined count of all lines was one cycle lower */
+function mixMoment(t){const n=combinedAt(t)-LCY();return n<0||!S.pb.length?null:timeAtCombined(n)} /* n = 0: exactly one cycle → the start of the first run */
+/* cooler drum / return sand: step back from now through the gaps (moulds of all lines together, or minutes),
+   then the mould that was at this line's shakeout at that moment */
+const gapOf=k=>{const g=loop[k+'Gap']||{};return{v:Math.max(0,+g.value||0),min:g.unit==='min'}};
+function poolMoment(k,t){let tm=t;for(const s of(k==='ret'?['ret','cool']:['cool'])){const g=gapOf(s);if(g.min)tm-=g.v;else{const n=combinedAt(tm)-g.v;tm=n<0||!S.pb.length?null:timeAtCombined(n)}if(tm==null)return null}return tm}
+function atStage(l,k,t){
+  if(k==='cool'||k==='ret'){const tm=poolMoment(k,t);if(tm==null)return null;return atStage(l,'shake',tm)}
+  if(k==='mull'){const tm=mixMoment(t);if(tm==null)return null;const r=runs(l).find(r=>tm>=r.a&&tm<=r.b);if(!r)return null;const n=boxesAt(l,tm);const b=boxInfo(l,n);return b?Object.assign(b,{n:Math.floor(n),t:tm}):null}
+  const o=offsets(l)[k];const tt=t-o.m;const n=boxesAt(l,tt)-o.b;if(n<1)return null;const b=boxInfo(l,n);if(!b)return null;return Object.assign(b,{n:Math.floor(n)})}
+syncLines();
+let T=0,play=true,last=performance.now();
+let T0=Math.min(...S.pb.map(r=>r[2])),T1=Math.max(...S.pb.map(r=>r[3]))+180;
+function plantNow(){if(LIVE){const d=new Date();return (d-DAY0)/60000}const d=new Date(),m=d.getHours()*60+d.getMinutes()+d.getSeconds()/60;const ends=Math.max(...S.pb.map(r=>r[3]))+60;const f=timeAtCombined(LCY()+1);const a=f==null?T0:f,span=Math.max(20,ends-a);return a+(m%span)}
+T=plantNow();
+function stageCard(k,name){
+  const i=STG().findIndex(s=>s[0]===k)+1,key=k==='mull'||k==='cool'||k==='ret';
+  const rows=loop.lines.map(l=>({l,b:atStage(l,k,T)}));
+  let share=rows.map(()=>0);
+  if(key){const r=rows.map(x=>{if(!x.b)return 0;const rr=runs(x.l).find(r=>x.b.t>=r.a&&x.b.t<=r.b);return rr?rr.rate:0});const t=r.reduce((a,b)=>a+b,0)||1;share=r.map(v=>v/t)}
+  const body=rows.map((x,j)=>`<div class="ln3"><span class="lnm">${x.l}</span>${x.b?`<i style="background:${col(x.b.c)}"></i><b>${x.b.c}</b>${key&&share[j]?`<em>${Math.round(share[j]*100)}%</em>`:''}${!key&&x.b.i<=20?'<span class="pill w" style="font-size:10px;padding:1px 7px">new</span>':''}`:`<span class="note" style="margin:0">${k==='mull'?(mixMoment(T)==null?'cycle not complete':'not running then'):key?(poolMoment(k,T)==null?'no traced sand yet':'not running then'):'—'}</span>`}</div>`).join('');
+  const bar=key?`<div class="mix">${rows.map((x,j)=>x.b&&share[j]?`<span style="flex:${share[j]};background:${col(x.b.c)}"></span>`:'').join('')}</div>`:'';
+  return `<div class="st${key?' key':''}"><div class="n">0${i} · ${name}${k==='mull'?' · sand entering now':''}</div>${body}${bar}</div>`}
+function firstArr(){return '—'}
+function lanes(){
+  const a=T-150,b=T+90,W=b-a,x=t=>(t-a)/W*100;let h='';
+  const seg=(s,e,c)=>{s=Math.max(s,a);e=Math.min(e,b);return e>s?`<div class="seg" style="left:${x(s)}%;width:${x(e)-x(s)}%;background:${col(c)}">${c}</div>`:''};
+  for(const l of loop.lines){const o=offsets(l);
+    h+=`<div class="lane"><div class="ln" style="color:var(--ink);font-weight:700">${l}</div><div></div></div>`;
+    for(const[k,name]of STG()){if(k==='cool'||k==='ret')continue;let segs='';
+      for(const r of runs(l)){
+        if(k==='mull'){const s0=timeAtCombined(combinedAt(r.a)+LCY()),e0=timeAtCombined(combinedAt(r.b)+LCY());if(s0==null)continue;segs+=seg(s0,e0==null?b:e0,r.c);continue}
+        const nA=boxesAt(l,r.a)+1,nB=boxesAt(l,r.b);const tA=timeOfBox(l,nA+o[k].b),tB=timeOfBox(l,nB+o[k].b);
+        if(tA==null)continue;segs+=seg(tA+o[k].m,tB==null?b:tB+o[k].m,r.c)}
+      h+=`<div class="lane"><div class="ln">${name}</div><div class="trk">${segs}<div class="now" style="left:${x(T)}%"></div></div></div>`}}
+  let tk='';for(let t=Math.ceil(a/30)*30;t<=b;t+=30)tk+=`<span style="left:${x(t)}%">${fmt(t)}</span>`;
+  $('lanes').innerHTML=h+`<div class="axis"><div></div><div class="ticks">${tk}</div></div>`}
+function calc(){
+  const tot=combinedAt(T),cy=LCY(),tm=mixMoment(T);
+  let h=`Now <b>${dl(T)} ${fmt(T)}</b><br>1. Total Mould Made, all lines: ${loop.lines.map(l=>Math.floor(boxesAt(l,T)).toLocaleString()).join(' + ')} = <b>${Math.floor(tot).toLocaleString()}</b><br>2. One cycle = <b>${cy.toLocaleString()}</b> moulds → the sand entering the mixer is from combined mould <b>${Math.max(0,Math.floor(tot-cy)).toLocaleString()}</b>`;
+  if(tm==null)h+=`<br>3. The first cycle is not complete yet (${Math.floor(tot).toLocaleString()} of ${cy.toLocaleString()} moulds)`;
+  else{h+=`, made at <b>${fmt(tm)}</b><br>3. Production Booking at ${fmt(tm)}: `+loop.lines.map(l=>{const b=atStage(l,'mull',T);return `${l} <b>${b?b.c:'not running'}</b>`}).join(' · ')}
+  $('calc').innerHTML=h;
+  const up=[];for(const l of loop.lines){let prev=null;for(const r of runs(l)){if(prev===r.c){continue}prev=r.c;const arr=timeAtCombined(combinedAt(r.a)+cy);if(arr==null||arr<T)continue;up.push({l,c:r.c,arr})}}
+  up.sort((a,b)=>a.arr-b.arr);
+  $('up').innerHTML=up.slice(0,8).map(u=>`<tr><td>${u.l}</td><td><span class="sw" style="background:${col(u.c)}"></span><b class="mono">${u.c}</b></td><td class="mono">${fmt(u.arr)}</td></tr>`).join('')||'<tr><td colspan=3 class="note">No more changes in this booking</td></tr>'}
+function render(){
+  $('clk').textContent=dl(T)+' · '+fmt(T);$('scrub').value=(T-T0)/(T1-T0)*1000;
+  $('boxes').textContent=loop.lines.map(l=>`${l}: ${Math.floor(boxesAt(l,T)).toLocaleString()}`).join(' · ')+' moulds';
+  const sg=STG();$('flow').style.gridTemplateColumns=`repeat(${sg.length},minmax(0,1fr))`;$('flow').classList.toggle('six',sg.length>4);$('flow').innerHTML=sg.map(([k,n])=>stageCard(k,n)).join('');lanes();calc()}
+let lastR=0,lastT=null;
+function tick(now){const dt=(now-last)/1000;last=now;if(play){T+=dt*(+$('spd').value)/60;if(LIVE){T1=Math.max(T1,plantNow()+180);if(T>plantNow())T=plantNow()}else if(T>T1)T=T0}
+  // redraw a few times a second, not every frame: the trace changes by the minute
+  if(!$('v-live').hidden&&(now-lastR>400||lastT!==T&&!play)){lastR=now;lastT=T;render()}requestAnimationFrame(tick)}
+// config UI
+function cfgUI(){eqUI();
+  $('lpName').textContent=loop.name;$('lpLines').textContent=loop.lines.join(', ');$('lvl').value=loop.level;
+  const ls=loop.level==='loop'?[loop.lines[0]]:loop.lines;
+  let h=`<tr><td colspan=3 style="background:#EEF1F5;font-weight:700;color:var(--ink)">Whole loop · ${EQ.mould.length} moulding lines → ${EQ.mix.join(', ')||'mixer'}</td></tr><tr><td><b>Boxes per cycle</b><div class="note" style="margin:0">Total Mould Made of <b>all lines added together</b> for one complete cycle, moulding → mixer</div></td><td><input class="in" type="number" min="1" value="${LCY()}" data-loop="cycle"></td><td>moulds</td></tr>`;
+  const F=[['pour','Moulding → pouring gap','Moulds between the moulding machine and the pouring point','moulds',1],['cool','Pouring → shakeout gap','Moulds (moves with the line) or minutes (clock time) from the pouring point to the shakeout','unit',1],['shake','Shakeout time','Time in the shakeout','min',0]];
+  const gsel=(k,u)=>`<select class="in" data-gap="${k}" data-f="unit" aria-label="Unit"><option value="moulds"${u!=='min'?' selected':''}>moulds</option><option value="min"${u==='min'?' selected':''}>min</option></select>`;
+  h+=`<tr><td><b>FIFO sand system</b><div class="note" style="margin:0">On: sand moves in order through ${EQ.cool.join(', ')||'the cooler drum'} and ${EQ.ret.join(', ')||'return sand'}, so both are traced. Off: only moulding, pouring, shakeout and mixer are traced.</div></td><td><select class="in" data-loop="fifo"><option value="0"${loop.fifo?'':' selected'}>Off</option><option value="1"${loop.fifo?' selected':''}>On</option></select></td><td></td></tr>`;
+  if(loop.fifo)for(const[k,n,d]of[['cool','Shakeout → cooler drum gap',`From the shakeouts to ${EQ.cool.join(', ')||'the cooler drum'}. Moulds = all lines added together`],['ret','Cooler drum → return sand gap',`From ${EQ.cool.join(', ')||'the cooler drum'} to ${EQ.ret.join(', ')||'return sand'}. Moulds = all lines added together`]]){const g=loop[k+'Gap']||{};h+=`<tr><td><b>${n}</b><div class="note" style="margin:0">${d}</div></td><td><input class="in" type="number" min="0" value="${+g.value||0}" data-gap="${k}" data-f="value"></td><td>${gsel(k,g.unit)}</td></tr>`}
+  const LS=[['mix','Mixer time',`Time in ${EQ.mix.join(', ')||'the mixer'}`]];
+  for(const[k,n,d]of LS)h+=`<tr style="opacity:.6"><td><b>${n}</b> <span class="pill w" style="font-size:10px;padding:1px 7px">saved · used later</span><div class="note" style="margin:0">${d}</div></td><td><input class="in" type="number" min="0" value="${loop[k]||0}" data-loop="${k}"></td><td>min</td></tr>`;
+  for(const l of ls){const c=S.cfg[l];
+    const ix=loop.lines.indexOf(l);h+=`<tr><td colspan=3 style="background:var(--bg);font-weight:700">${loop.level==='loop'?'Each line (same settings)':l+` <span class="note" style="font-weight:500">→ ${EQ.pour[ix]||'pouring'} → ${EQ.shake[ix]||'shakeout'} → shared cooler, return sand, mixer</span>`}</td></tr>`;
+    for(const[k,n,d,u,used]of F)h+=`<tr${used?'':' style="opacity:.6"'}><td><b>${n}</b>${used?'':' <span class="pill w" style="font-size:10px;padding:1px 7px">saved · used later</span>'}<div class="note" style="margin:0">${d}</div></td><td><input class="in" type="number" min="0" value="${c[k]||0}" data-l="${l}" data-k="${k}"></td><td>${u==='unit'?`<select class="in" data-l="${l}" data-k="coolU" aria-label="Unit of the pouring to shakeout gap"><option value="moulds"${(c.coolU||'min')!=='min'?' selected':''}>moulds</option><option value="min"${(c.coolU||'min')==='min'?' selected':''}>min</option></select>`:u}</td></tr>`}
+  $('cfgRows').innerHTML=h;
+  if(!S.pb.length){$('cyc').textContent=LCY().toLocaleString()+' moulds, all lines';$('cycOk').textContent=DEMO?'':'No booking read yet · connect it in 2 · Data mapping';$('cycOk').className='pill w';return}
+  const tot=loop.lines.reduce((a,l)=>a+runs(l).reduce((x,r)=>x+(r.b-r.a)*r.rate,0),0),span=(Math.max(...S.pb.map(r=>r[3]))-T0)/60,rate=tot/span,cy=LCY();
+  $('cyc').textContent=`${cy.toLocaleString()} moulds, all lines ≈ ${(cy/rate).toFixed(1)} h at this loop's ${Math.round(rate)} moulds/h`;
+  const ok=cy<tot;$('cycOk').textContent=ok?'First cycle completes at '+fmt(timeAtCombined(cy)):'Longer than this booking ('+Math.round(tot)+' moulds)';$('cycOk').className='pill'+(ok?'':' w')}
+$('cfgRows').addEventListener('change',e=>{const d=e.target.dataset;if(d.gap){const g=loop[d.gap+'Gap']=loop[d.gap+'Gap']||{value:0,unit:'moulds'};if(d.f==='unit')g.unit=e.target.value==='min'?'min':'moulds';else g.value=Math.max(0,+e.target.value||0);save();cfgUI();return}if(d.loop==='fifo'){loop.fifo=e.target.value==='1';save();cfgUI();return}if(d.loop){if(d.loop==='cycle'){loop.cycle=Math.max(1,+e.target.value||1);TC.clear()}else loop[d.loop]=Math.max(0,+e.target.value||0);save();cfgUI();return}if(!d.l)return;const c=S.cfg[d.l];if(d.k==='coolU')c.coolU=e.target.value==='min'?'min':'moulds';else c[d.k]=Math.max(0,+e.target.value||0);if(loop.level==='loop')loop.lines.forEach(l=>S.cfg[l]=JSON.parse(JSON.stringify(S.cfg[loop.lines[0]])));save();cfgUI()});
+$('lvl').onchange=e=>{loop.level=e.target.value;save();cfgUI()};
+function pbUI(){$('pbRows').innerHTML=S.pb.map(r=>`<tr><td><b>${lineOf(r[0])}</b></td><td><span class="sw" style="background:${col(r[1])}"></span><b class="mono">${r[1]}</b></td><td>${r[5]||''}</td><td class="mono">${fmt(r[2])}</td><td class="mono">${fmt(r[3])}</td><td class="mono">${r[4]}</td></tr>`).join('')}
+$('loopSel').innerHTML=S.loops.map(l=>`<option>${l.name}</option>`).join('');
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['live','cfg','pb'].forEach(v=>$('v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='cfg')cfgUI();if(b.dataset.v==='pb')pbUI()});
+$('live').onclick=()=>{T=plantNow();$('spd').value='1';play=true;$('play').textContent='❚❚ Pause'};
+$('play').onclick=()=>{play=!play;$('play').textContent=play?'❚❚ Pause':'▶ Play'};
+$('scrub').oninput=e=>{T=T0+(T1-T0)*e.target.value/1000;render()};
+// ── database connection (through server/trace-api.js; the browser never talks to the database) ─────────
+let LMAP={};
+let LEMPTY=false;
+function lmUI(vals){if(vals)LEMPTY=vals.some(v=>v===''||/^null$/i.test(v));const L=(typeof EQ!=='undefined'&&EQ.mould.length||!DEMO?EQ.mould:['DISA-1','DISA-2','DISA-3']);const lc=document.querySelector('[data-col=line]');const noCol=lc&&!lc.value;
+  const opt=v=>L.map(n=>`<option${LMAP[v]===n?' selected':''}>${n}</option>`).join('');
+  if(noCol||L.length===1){LMAP=Object.assign({},LMAP,{'*':LMAP['*']&&L.includes(LMAP['*'])?LMAP['*']:L[0]});$('lmNote').textContent='';
+    $('lineMap').innerHTML=`<div class="lm"><label>${L.length===1?'One moulding line on the loop':'No line column chosen'}: every row belongs to <select data-lv="*">${opt('*')}</select></label></div>`}
+  else{delete LMAP['*'];vals=[...new Set([...(vals||[]).filter(v=>v!==''&&v!=='null'),...Object.keys(LMAP).filter(v=>v!==''),...L.map((_,i)=>String(i+1))])].sort();
+    for(const v of vals)if(!LMAP[v])LMAP[v]=L[+v-1]||L[0];if(!LMAP[''])LMAP['']=L[0];
+    $('lmNote').textContent=`each value in the line column → a moulding line on the drawing (${L.length} lines)`;
+    $('lineMap').innerHTML='<div class="lm">'+vals.map(v=>`<label>${String(v).replace(/</g,'&lt;')} →<select data-lv="${String(v).replace(/"/g,'')}">${opt(v)}</select></label>`).join('')+(LEMPTY?`<label style="background:#FFF8EB">rows with no line value → <select data-lv="">${opt('')}</select></label>`:'')+'</div>'}
+  $('lineMap').querySelectorAll('select').forEach(x=>x.onchange=()=>{LMAP[x.dataset.lv]=x.value})}
+let SRCS=[],CAT=[];
+const COLDEF=[['line','Moulding line',/^(temp_line|line|line_?no|line_?name|moulding_?line)$/i,1],['componentId','Component number',/^component(_?id|_?no)$/i],['componentName','Component name (optional)',/^component_?name$/i,1],
+  ['date','Date',/^(date|prod(uction)?_?date)$/i,1],['startTime','Start time',/^start(_?time|_?date_?time)?$/i],['endTime','End time',/^end(_?time|_?date_?time)?$/i],['totalMouldMade','Total Mould Made',/^total_?mould(_?made)?$/i],
+  ['foundryLine','Foundry line (loop) column',/^foundry_?line(_?id)?$/i,1],['deleted','Deleted flag',/^(deleted|is_?deleted)$/i,1]];
+let PICK={};
+const ONE=()=>typeof EQ!=='undefined'&&EQ.mould&&EQ.mould.length===1;
+const studioW=()=>{try{return parent}catch(e){return null}};
+let SRCOK=false;
+/* the list of databases is read from Data › Data sources in the ORBIX app; the sample entry is only used when this page is opened on its own */
+function srcList(){const w=studioW();let got=null;try{got=w&&w.oxDataSources?w.oxDataSources():null}catch(e){got=null}SRCOK=!!got;
+  SRCS=(got||[]).filter(x=>x.id&&x.id!=='customer'&&/mysql|mariadb|mssql|sqlserver|azure|postgres/i.test(x.type||''));
+  const sel=$('dbSrc'),cur=PICK.src||sel.value||'src_db',none=!SRCS.length;$('dbTest').disabled=$('dbSave').disabled=none;
+  if(none){sel.innerHTML='<option value="">No database yet</option>';$('dbDb').innerHTML='';$('dbTable').innerHTML='';$('dbCols').innerHTML='';$('dbColSum').textContent='';$('dbInfo').innerHTML='Add the Production Booking database in <b>Data › Data sources</b> first, then pick it here';return}
+  sel.innerHTML=SRCS.map(x=>`<option value="${String(x.id).replace(/"/g,'')}">${String(x.name).replace(/</g,'&lt;')}</option>`).join('');if(SRCS.some(x=>x.id===cur))sel.value=cur;srcInfo()}
+window.dbRefresh=()=>{srcList();dayFromShifts()};
+/* production day = start of shift A in the shift configuration; times before it (shift C after midnight) are the next calendar day */
+function dayFromShifts(){let h=null;try{const w=studioW();h=w&&w.oxShiftStart?w.oxShiftStart():null}catch(e){}
+  const v=h==null?$('dbDay').value||'08:00':(typeof h==='number'?String(h).padStart(2,'0')+':00':String(h));$('dbDay').value=v;
+  $('dbDayTxt').textContent=`starts ${v} · from the first shift in ORBIX Engine › Shift configuration${h==null?' (not reachable here, using '+v+')':''} · booking times before ${v} belong to the next calendar day`}
+function srcInfo(){const x=SRCS.find(y=>y.id===$('dbSrc').value);$('dbInfo').textContent=x?`${x.host||'—'}${x.port?':'+x.port:''}${x.user?' · '+x.user:''}${SRCOK?'':' · open from Digital Loop to see your data sources'}`:'';
+  CAT=[];
+  realCat();
+  if(!CAT.length)CAT=[{name:(x&&x.db)||'',tables:[]}];
+  const d=$('dbDb'),cd=PICK.db||(x&&x.db);d.innerHTML=CAT.map(c=>`<option>${c.name}</option>`).join('');if(CAT.some(c=>c.name===cd))d.value=cd;dbInfo2()}
+function dbInfo2(){const c=CAT.find(y=>y.name===$('dbDb').value)||CAT[0]||{tables:[]};const t=$('dbTable'),ct=PICK.table||(c.tables.find(x=>/booking/i.test(x.name))||{}).name;
+  t.innerHTML=c.tables.map(x=>`<option>${x.name}</option>`).join('');if(c.tables.some(x=>x.name===ct))t.value=ct;colsUI()}
+function colsUI(){const c=CAT.find(y=>y.name===$('dbDb').value)||{tables:[]},tb=c.tables.find(x=>x.name===$('dbTable').value)||{cols:[]};const names=tb.cols.map(x=>x.n);
+  $('dbCols').innerHTML=COLDEF.map(([k,lab,re,opt])=>{const sel=(PICK.cols&&PICK.cols[k]!=null&&(PICK.cols[k]===''||names.includes(PICK.cols[k])))?PICK.cols[k]:(names.find(n=>re.test(n))||'');
+    if(k==='line'&&ONE())return `<label>${lab}<select class="in" data-col="line" disabled><option value="" selected>— not needed: one moulding line on the loop</option></select></label>`;
+    return `<label>${lab}${k==='foundryLine'?'':''}<select class="in" data-col="${k}">${opt?`<option value="">${k==='line'?'— none: one moulding line':'— not used'}</option>`:''}${names.map(n=>`<option${n===sel?' selected':''}>${n}</option>`).join('')}</select>${k==='foundryLine'?'<input class="in" id="dbFl" placeholder="value, e.g. 103" style="margin-top:4px">':''}</label>`}).join('');
+  if(PICK.flv!=null)$('dbFl').value=PICK.flv;else $('dbFl').value='';
+  colSum();
+  document.querySelectorAll('[data-col]').forEach(x=>x.onchange=()=>{PICK.cols=PICK.cols||{};PICK.cols[x.dataset.col]=x.value;if(x.dataset.col==='line')lmUI()});lmUI()}
+const dbF=()=>{const x=SRCS.find(y=>y.id===$('dbSrc').value)||{};return{sourceId:x.id,sourceName:x.name,type:x.type,host:x.host,port:x.port,database:$('dbDb').value,user:x.user,cred:x.cred,table:$('dbTable').value,
+  columns:Object.fromEntries([...document.querySelectorAll('[data-col]')].map(i=>[i.dataset.col,i.value])),foundryLineValue:(($('dbFl')||{}).value||'').trim(),dayStart:$('dbDay').value,lineNames:LMAP}};
+function dbState(t,ok){$('dbState').textContent=t;$('dbState').className='pill'+(ok?'':' w')}
+async function dbLoad(){srcList();lmUI();dayFromShifts();if(!API){dbState('Demo loop · example data');$('dbMsg').textContent='Open a saved loop to connect its Production Booking.';return}
+  try{const src=await fetch(API+'/source').then(r=>r.json());PICK={src:src.sourceId,db:src.database,table:src.table,cols:src.columns,flv:src.foundryLineValue};LMAP=src.lineNames||{};srcList();
+    const h=await fetch(API+'/health').then(r=>r.json());dbState(!src.sourceId?'Not connected yet':h.error?'Database error':`Connected · ${h.rows} booking rows · read ${new Date(h.readAt).toLocaleTimeString('en-GB')}`,!h.error);if(h.error&&src.sourceId)$('dbMsg').textContent=h.error}
+  catch(e){dbState('Server not reachable')}}
+$('dbSrc').onchange=()=>{PICK={};srcInfo()};$('dbDb').onchange=()=>{PICK.table=null;PICK.cols=null;dbInfo2()};$('dbTable').onchange=()=>{PICK.cols=null;colsUI()};
+$('dbManage').onclick=e=>{e.preventDefault();try{parent.oxOpenSourcesFromTrace()}catch(er){}};
+/* tables and columns: from the real database when the ORBIX server is set up, otherwise from the Data tab's catalogue */
+let catReq=0;
+function realCat(){if(!API)return;const id=++catReq,f=dbF(),x=SRCS.find(y=>y.id===$('dbSrc').value);if(x&&x.db)f.database=x.db;fetch(API+'/source/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)}).then(r=>r.json()).then(r=>{
+  if(id!==catReq||!r||!Array.isArray(r.dbs)||!r.dbs.length)return;CAT=r.dbs;const d=$('dbDb'),cd=PICK.db||f.database;d.innerHTML=CAT.map(c=>`<option>${String(c.name).replace(/</g,'&lt;')}</option>`).join('');if(CAT.some(c=>c.name===cd))d.value=cd;dbInfo2();$('dbInfo').textContent+=' · tables read from the database'}).catch(()=>{})}
+/* columns: shown only when one is missing or someone wants to check them */
+const NEEDC={componentId:1,startTime:1,endTime:1,totalMouldMade:1};
+function colSum(){const v={};document.querySelectorAll('[data-col]').forEach(x=>v[x.dataset.col]=x.value);const miss=COLDEF.filter(([k])=>NEEDC[k]&&!v[k]).map(([,l])=>l);
+  const found=COLDEF.filter(([k])=>v[k]).length;$('dbColSum').innerHTML=miss.length?`<b style="color:#B42318">Not found: ${miss.join(', ')}. Choose them below.</b>`:`All needed columns found automatically (${found} of ${COLDEF.length} matched)`;
+  if(miss.length)$('dbCols').hidden=false;$('dbColT').textContent=$('dbCols').hidden?'Check or change':'Hide columns'}
+$('dbColT').onclick=()=>{$('dbCols').hidden=!$('dbCols').hidden;colSum()};
+$('dbCols').addEventListener('change',colSum);
+function useApi(){if(!API){$('dbMsg').textContent='This is the demo loop: open a saved loop to connect its Production Booking.';return null}return API}
+$('dbTest').onclick=async()=>{const v=useApi();if(!v)return;$('dbMsg').textContent='Testing…';$('dbPrev').innerHTML='';
+  try{const r=await fetch(v+'/source/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dbF())}).then(r=>r.json());
+    if(r.error){$('dbMsg').textContent='Not working: '+r.error;return}
+    const empty=(r.rawLines||[]).every(v=>v===''||v==='null');$('dbMsg').textContent=`Works · ${r.rows} rows in the last 48 h · `+(empty?'line column is empty: single moulding line':`line values: ${(r.rawLines||[]).join(', ')}`);if(empty&&document.querySelector('[data-col=line]')){document.querySelector('[data-col=line]').value='';}lmUI(r.rawLines);
+    
+    $('dbPrev').innerHTML='<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Line</th><th>Component</th><th>Name</th><th>Start</th><th>End</th><th>Total Mould Made</th></tr></thead><tbody>'+(r.sample||[]).map(x=>`<tr><td>${String(x.line).replace(/</g,'&lt;')}</td><td class="mono">${String(x.componentId).replace(/</g,'&lt;')}</td><td>${String(x.componentName||'').replace(/</g,'&lt;')}</td><td class="mono">${new Date(x.start).toLocaleString('en-GB')}</td><td class="mono">${x.running?'running':new Date(x.end).toLocaleString('en-GB')}</td><td class="mono">${+x.moulds}</td></tr>`).join('')+'</tbody></table></div>'}
+  catch(e){$('dbMsg').textContent='Could not reach the server'}};
+$('dbSave').onclick=async()=>{const v=useApi();if(!v)return;$('dbMsg').textContent='Saving…';
+  try{const r=await fetch(v+'/source',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(dbF())}).then(r=>r.json());
+    if(r.error){$('dbMsg').textContent='Not saved: '+r.error;return}$('dbMsg').textContent='Saved · reading the booking now';told();setTimeout(()=>{dbLoad();loadLive()},2500)}
+  catch(e){$('dbMsg').textContent='Could not reach the server'}};
+dbLoad();
+cfgUI();
+loadLive();setInterval(loadLive,60000);
+setInterval(()=>{const a=JSON.stringify(EQ);syncLines();if(JSON.stringify(EQ)!==a&&!$('v-cfg').hidden)cfgUI()},5000);
+requestAnimationFrame(tick);
+})();
+</script>
+</body></html>

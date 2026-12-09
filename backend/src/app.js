@@ -33,6 +33,7 @@ import { qrCategories } from './routes/qr-categories.js'
 import { overview } from './routes/overview.js'
 import { auditLog } from './routes/audit.js'
 import { kpiDocs } from './routes/kpi-docs.js'
+import { trace } from './routes/trace.js'
 
 /**
  * The Express application.
@@ -216,6 +217,8 @@ export function createApp() {
   site.use('/api/v1/alarms', authenticate, alarms.router)
   // Equipment KPIs and the KPI library (ORBIX kpi.js) — routes/kpi-docs.js.
   site.use('/api/v1/kpi-docs', authenticate, kpiDocs.router)
+  // Component traceability (ORBIX Engine): Production Booking → component per machine — routes/trace.js.
+  site.use('/api/v1/trace', authenticate, trace.router)
   /*
    * Equipment and the QR code each machine carries, and the maintenance record
    * (plans, work log, asset register, spares, team). Both belong to a loop and

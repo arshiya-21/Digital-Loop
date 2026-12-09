@@ -839,3 +839,29 @@ CREATE TABLE IF NOT EXISTS kpi_doc (
   updated_at       VARCHAR(40)   NOT NULL,
   PRIMARY KEY (scope, path)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/*
+ * COMPONENT TRACEABILITY (ORBIX Engine) — one row per loop.
+ *
+ *   source    where Production Booking is read: a registered connection
+ *             (db_connection.id — never a host or password typed on a page),
+ *             the table, its column names, the foundry line value and which
+ *             booking line is which moulding line of the drawing
+ *   settings  the loop: its moulding lines, the mixer cycle (moulds of all
+ *             lines together) and the pouring gap of each line
+ *   look      where the markers sit on the drawing and how they look
+ *
+ * The booking itself is not copied here: it is read from the plant database
+ * every minute (routes/trace.js), the way live readings are.
+ */
+CREATE TABLE IF NOT EXISTS trace_config (
+  design_id   VARCHAR(40)   NOT NULL,
+  source      TEXT          NULL,
+  settings    TEXT          NULL,
+  look        TEXT          NULL,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id),
+  CONSTRAINT trace_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

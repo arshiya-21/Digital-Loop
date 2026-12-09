@@ -90,6 +90,24 @@ export function readSettings(body) {
     }
   }
 
+  /*
+   * Shift configuration (Administration › ORBIX Engine): the plant's shifts.
+   * The first one's start is the start of the production day — shift-wise
+   * reports, plant data and component traceability all count from it.
+   */
+  if (input.shifts !== undefined) {
+    const list = input.shifts?.list
+    if (!Array.isArray(list) || !list.length || list.length > 12) {
+      throw badRequest('invalid_field', '"settings.shifts.list" must be a list of 1 to 12 shifts.')
+    }
+    const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+    const clean = list.map(s => ({ name: String(s?.name ?? '').trim().slice(0, 40), from: String(s?.from ?? ''), to: String(s?.to ?? '') }))
+    if (clean.some(s => !s.name)) throw badRequest('invalid_field', 'Every shift needs a name.')
+    if (clean.some(s => !HHMM.test(s.from) || !HHMM.test(s.to))) throw badRequest('invalid_field', 'Shift times are HH:MM.')
+    if (new Set(clean.map(s => s.name.toLowerCase())).size !== clean.length) throw badRequest('invalid_field', 'Two shifts have the same name.')
+    out.shifts = { list: clean }
+  }
+
   if (!Object.keys(out).length) throw badRequest('invalid_field', 'Nothing to save.')
   return out
 }
@@ -113,6 +131,14 @@ export function applySettings(layout, settings) {
   if (settings.tk) {
     DOC.tk = isObject(DOC.tk) ? DOC.tk : {}
     for (const [key, value] of Object.entries(settings.tk)) DOC.tk[key] = value
+  }
+
+  if (settings.shifts) {
+    // As ORBIX's Shift configuration saves it (orbix-trace.js oxShiftForm).
+    DOC.reports = isObject(DOC.reports) ? DOC.reports : {}
+    DOC.reports.shifts = settings.shifts.list
+    DOC.shiftCfg = true
+    DOC.plant = { ...(isObject(DOC.plant) ? DOC.plant : {}), shiftStart: Number(settings.shifts.list[0].from.slice(0, 2)) }
   }
 
   if (settings.limits && isObject(next.REG)) {

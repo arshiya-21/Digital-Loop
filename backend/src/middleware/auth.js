@@ -204,6 +204,8 @@ export const canAdminister = user => adminCards(user).length > 0
 export const ADMIN_CARDS = [
   'teams', 'who_gets_emails', 'sent_emails', 'alert_history',
   'kpi_library', 'tag_alerts', 'kpi_alerts', 'spec_limits', 'tickets',
+  // ORBIX Engine: component traceability and the plant's shifts.
+  'component_trace', 'shift_config',
 ]
 
 /**

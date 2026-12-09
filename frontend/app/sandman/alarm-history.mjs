@@ -27,6 +27,18 @@ import { recordFor } from './live.mjs'
  */
 
 const POLL_MS = 3000
+/**
+ * An alarm is closed in the record only once it has been gone this long. A
+ * reading that drops out for one tick (a slow poll, a mode switch, an alarm put
+ * back on opening before its value arrives) must not close the row and open a
+ * new one five seconds later — that doubled the history.
+ */
+const RETURN_AFTER_MS = 15000
+/** alert key → when this screen last saw it active. */
+const lastActive = new Map()
+/** The publish view: the only place readings come from the plant, so the only place the record follows. */
+const publishing = () => !!peek('PRESENT')
+const goneLongEnough = key => Date.now() - (lastActive.get(key) || 0) >= RETURN_AFTER_MS
 
 let loopId = null
 let timer = 0
@@ -44,11 +56,15 @@ const unitOf = tagId => {
 
 async function seed() {
   stored.clear()
+  lastActive.clear()
   try {
     const answer = await api.get(`/alarms?loopId=${encodeURIComponent(loopId)}&active=1&limit=500`)
+    // Show what is still open at once, not only after the first readings (studio 27zr-alarm-restore.js).
+    try { window.dlRestoreAlarms?.(answer?.alarms || []) } catch (error) { console.error('Open alarms could not be shown:', error) }
     for (const row of answer?.alarms || []) {
       // Keyed by the reading, which is what an open alarm on another screen shares with ours.
       stored.set(`tag:${row.tag}`, { id: row.id, acked: !!row.ackedAt, active: true })
+      lastActive.set(`tag:${row.tag}`, Date.now())
     }
   } catch (error) {
     console.error('Alarm history could not be read:', error)
@@ -56,7 +72,7 @@ async function seed() {
 }
 
 async function sync() {
-  if (busy || !loopId || document.visibilityState === 'hidden') return
+  if (busy || !loopId || document.visibilityState === 'hidden' || !publishing()) return
   const ALERTS = peek('ALERTS')
   if (!ALERTS) return
   busy = true
@@ -65,6 +81,7 @@ async function sync() {
       if (!alert || !alert.tagId) continue
       const key = `tag:${alert.tagId}`
       const mine = stored.get(key)
+      if (alert.active) lastActive.set(key, Date.now())
 
       if (alert.active && !mine) {
         if (!fromPlant(alert.tagId)) continue
@@ -87,11 +104,12 @@ async function sync() {
         await api.post(`/alarms/${encodeURIComponent(mine.id)}/ack`, {})
         mine.acked = true
       }
-      if (!alert.active && mine.active) {
+      if (!alert.active && mine.active && goneLongEnough(key)) {
         await api.post(`/alarms/${encodeURIComponent(mine.id)}/returned`, {
           at: (alert.cleared instanceof Date ? alert.cleared : new Date()).toISOString(),
         })
         stored.delete(key)
+        lastActive.delete(key)
       }
     }
 
@@ -102,9 +120,10 @@ async function sync() {
       if (present.has(key)) continue
       const tagId = key.slice(4)
       // Only close what this screen can vouch for: a reading it is reading live.
-      if (!fromPlant(tagId)) continue
+      if (!fromPlant(tagId) || !goneLongEnough(key)) continue
       await api.post(`/alarms/${encodeURIComponent(mine.id)}/returned`, {})
       stored.delete(key)
+      lastActive.delete(key)
     }
   } catch (error) {
     console.error('Recording an alarm failed:', error)

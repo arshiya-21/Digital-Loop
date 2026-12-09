@@ -2,6 +2,7 @@ import { canAdminister, canAdminCard } from './session.mjs'
 import * as designs from './designs.mjs'
 import * as studio from './studio.mjs'
 import * as kpi from './kpi.mjs'
+import { api } from './api.mjs'
 
 /**
  * Administration — one page for teams, alerts and tickets (ORBIX v59 layout).
@@ -14,6 +15,8 @@ import * as kpi from './kpi.mjs'
  *   2 Library  KPI library (ORBIX kpi.js — see kpi.mjs)
  *   3 Alerts   Tag alerts · Equipment KPI alerts · Component spec limits
  *   4 Tickets  Tickets
+ *   5 ORBIX Engine  Component traceability (sandman/orbix/trace.html — see
+ *              trace.mjs) · Shift configuration (ORBIX's oxShiftForm)
  *
  * The Library, Equipment KPI alerts and Component spec limits are pages of
  * ORBIX's KPI module, shown inside this page (`.ox-view` sections beside the
@@ -45,6 +48,8 @@ const ICON = {
   book: '<path d="M4 19.5V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2.5z"/><path d="M9 8h6M9 12h4"/>',
   pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
   spec: '<path d="M3 6h18M3 12h18M3 18h18"/><path d="M8 3v18M16 9l2 2 3-4"/>',
+  trace: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 11l3.5-3.5M14 7.5l3.5 3.5M5 14v5h14v-5"/>',
+  shift: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/>',
   cockpit: '<circle cx="12" cy="12" r="9"/><path d="M12 12l5-3M12 3v2M21 12h-2M5 12H3"/>',
 }
 const svg = (name, size = 22) =>
@@ -91,6 +96,14 @@ const GROUPS = [
       { id: 'tickets', access: 'tickets', icon: 'list', title: 'Tickets', text: 'Open, in progress and closed tickets', tickets: true },
     ],
   },
+  {
+    title: 'ORBIX Engine',
+    note: "Follow each component's sand from moulding to the muller.",
+    cards: [
+      { id: 'trace', access: 'component_trace', icon: 'trace', title: 'Component traceability', text: 'Which component is at the moulding line, the pouring line and the muller, from Production Booking', trace: true },
+      { id: 'shift', access: 'shift_config', icon: 'shift', title: 'Shift configuration', text: "The plant's shifts; the production day starts with the first", run: ['oxShiftForm'] },
+    ],
+  },
 ]
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g,
@@ -117,6 +130,8 @@ function collect() {
     eng: { teams: eng.teams ?? null, rules: eng.rules ?? null },
     tk: { set: tk.set ?? null, rules: tk.rules ?? null, eqDays: tk.eqDays ?? null, people: tk.people ?? null },
     limits,
+    // Shift configuration: saved once somebody saved shifts (DOC.shiftCfg).
+    shifts: DOC.shiftCfg && Array.isArray(DOC.reports?.shifts) ? DOC.reports.shifts.map(x => ({ name: x.name, from: x.from, to: x.to })) : null,
   })
 }
 const num = value => (typeof value === 'number' && Number.isFinite(value) ? value : null)
@@ -150,6 +165,8 @@ function changes() {
     if (sig(value) !== sig(baseline.limits[id])) limits[id] = value
   }
   if (Object.keys(limits).length) out.limits = limits
+
+  if (now.shifts && sig(now.shifts) !== sig(baseline.shifts)) out.shifts = { list: now.shifts }
 
   return Object.keys(out).length ? { settings: out, snapshot: now } : null
 }
@@ -266,6 +283,8 @@ function paintStats() {
     hist: [o.unacked ? pill('bad', `${o.unacked} not acknowledged`) : pill('ok', 'All acknowledged'), `${o.active} active now`],
     kpadm: [o.kpis ? pill('ok', `${o.kpiOn} monitoring`) : pill('warn', 'None yet'), `${o.kpis} KPIs · ${o.kpis - o.kpiOn} ${o.kpis - o.kpiOn === 1 ? 'draft' : 'drafts'}`],
     cspec: [pill('warn', 'Not checking yet'), `${o.groups} component groups`],
+    trace: traceStat(),
+    shift: shiftStat(),
     kplib: [pill('ok', 'Ready'), `${o.builtin} built-in · ${o.ownFormulas} own formulas`],
     tag: [o.lim < o.params ? pill('warn', `${o.params - o.lim} without limits`) : pill('ok', 'Complete'), `${o.lim} of ${o.params} parameters have limits`],
   }
@@ -280,6 +299,28 @@ function paintStats() {
 }
 
 let statsTimer = 0
+
+/** The traceability card: whether the open loop's Production Booking is connected (asked once a minute). */
+let traceSeen = { loop: null, at: 0, text: null }
+function traceStat() {
+  const id = designs.current?.id
+  if (id && (traceSeen.loop !== id || Date.now() - traceSeen.at > 60000)) {
+    traceSeen = { loop: id, at: Date.now(), text: traceSeen.loop === id ? traceSeen.text : null }
+    api.get(`/trace/${encodeURIComponent(id)}/health`)
+      .then(h => { traceSeen.text = h.error ? ['warn', 'Not connected', h.error.slice(0, 80)] : ['ok', 'Connected', `${h.rows} booking runs read`] })
+      .catch(() => { traceSeen.text = ['warn', 'Not connected', 'Production Booking'] })
+  }
+  const t = traceSeen.text || ['info', 'Checking', 'Production Booking']
+  return [pill(t[0], t[1]), t[2]]
+}
+
+function shiftStat() {
+  const DOC = studio.peek('DOC') || {}
+  const list = DOC.shiftCfg && Array.isArray(DOC.reports?.shifts) ? DOC.reports.shifts : null
+  return list
+    ? [pill('ok', `${list.length} shifts`), `Production day starts ${list[0]?.from || '—'}`]
+    : [pill('warn', 'Not saved yet'), 'Using 08:00 · 8-hour shifts']
+}
 
 /**
  * The groups and cards this user may open: SandMan › User access › Digital
@@ -417,6 +458,10 @@ function openCard(card) {
     if (!kpi.openPage(card.kpi)) studio.toast(`${card.title} is still loading — try again in a moment.`)
     return
   }
+  if (card.trace) {
+    openTrace(card)
+    return
+  }
   if (card.tickets) {
     // The Tickets page is part of the publish view; go there and open it.
     close().then(() => {
@@ -455,6 +500,28 @@ function openCard(card) {
   })
   watcher.observe(modal, { attributes: true, attributeFilter: ['class'] })
   watcher.observe($('#mbox'), { childList: true, subtree: true })
+}
+
+/**
+ * Component traceability: ORBIX's page (sandman/orbix/trace.html) in a frame,
+ * full page under its own bar. It saves through /api/v1/trace itself; a fresh
+ * frame each time, so it always shows the loop that is open now.
+ */
+function openTrace(card) {
+  const page = $('#dlAdmPage')
+  let view = $('#dlTraceView')
+  if (!view) {
+    view = document.createElement('section')
+    view.id = 'dlTraceView'
+    view.className = 'ox-view dl-trace-view'
+    view.innerHTML = `
+      <div class="dl-trace-bar"><button type="button" data-tr-back>‹ Administration</button><span class="sep">/</span><b>ORBIX Engine · ${esc(card.title)}</b><button type="button" data-tr-back aria-label="Close" title="Close">✕</button></div>
+      <iframe title="${esc(card.title)}"></iframe>`
+    view.querySelectorAll('[data-tr-back]').forEach(button => { button.onclick = () => showHome() })
+    page.append(view)
+  }
+  view.querySelector('iframe').src = `sandman/orbix/trace.html?loop=${encodeURIComponent(designs.current?.id || 'demo')}&t=${Date.now()}`
+  page.querySelectorAll('.ox-view').forEach(v => v.classList.toggle('on', v === view))
 }
 
 /** The dialogs' own "Done" closes the dialog; here the bar's ‹ does that. */
@@ -524,6 +591,11 @@ export function install({ onSaved } = {}) {
   syncButton()
   // The studio's screens call save() on every change; that is captured into this event.
   document.addEventListener('dl:docsaved', soon)
+  // "Data › Data sources" on the traceability page: back to the studio, its list open.
+  document.addEventListener('dl:open-sources', async () => {
+    await close()
+    studio.peek('sourcesForm')?.()
+  })
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && isOpen() && !document.body.classList.contains('dl-adm-card')) close()
   })

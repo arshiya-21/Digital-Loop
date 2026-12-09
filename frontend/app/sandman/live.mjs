@@ -240,7 +240,34 @@ let lastCheckAt = null
 
 /* --------------------------------------------------------------- polling ---*/
 
-async function pollOnce() {
+/*
+ * One poll out at a time.
+ *
+ * A read of the plant's database can take longer than the gap between asks —
+ * the timer, coming back to the tab and a just-saved link all ask — and each
+ * ask used to start its own read while the last was still out, so they piled
+ * up on the same slow database. An ask that arrives mid-poll now waits for it
+ * and asks once more when it is done, so whatever prompted it (a new link, a
+ * different loop) is still answered — just not twice at once.
+ */
+let polling = null
+let pollAgain = false
+function pollOnce() {
+  if (polling) {
+    pollAgain = true
+    return polling
+  }
+  polling = pollNow().finally(() => {
+    polling = null
+    if (pollAgain) {
+      pollAgain = false
+      pollOnce()
+    }
+  })
+  return polling
+}
+
+async function pollNow() {
   if (!loopId) return
 
   /*

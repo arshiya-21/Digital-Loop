@@ -11,7 +11,10 @@ import * as designs from './designs.mjs'
  *     equipment, live values, limits, the alert message and who is told;
  *   - the KPI library: 45 built-in formulas and the foundry's own;
  *   - Administration › Equipment KPI alerts (every KPI in the loop);
- *   - Administration › Component spec limits — UI only for now.
+ *   - Administration › Component spec limits: the Component Master, groups of
+ *     components and their Min / Max per reading; while a grouped component
+ *     runs on a machine (component traceability, trace.mjs) its alerts use
+ *     the group's limits.
  *
  * It keeps its data as documents by path, in a store it is handed. ORBIX
  * handed it a browser-side store; this module is the store here, and its
@@ -19,22 +22,22 @@ import * as designs from './designs.mjs'
  *
  *   kpis/ · nameplate/ · audit/ · settings/meta     the open loop's
  *   typelib/ · settings/builtin                     the foundry's library
- *   cspec/ · settings/components                    this browser only (no backend yet)
+ *   cspec/                                          the open loop's spec limits
+ *   settings/components                             the foundry's Component Master
  *
  * Several screens may change the same loop, so what the server holds is read
  * again every 15 seconds and, when it changed, handed to the module.
  */
 
 const POLL_MS = 15000
-const LOCAL = path => path.startsWith('cspec/') || path === 'settings/components'
-const FOUNDRY_WIDE = path => path.startsWith('typelib/') || path === 'settings/builtin'
+const FOUNDRY_WIDE = path => path.startsWith('typelib/') || path === 'settings/builtin' || path === 'settings/components'
+/** Kept from the demo loop: the library only. Its sample Component Master never reaches the plant's. */
+const FROM_DEMO = path => path.startsWith('typelib/') || path === 'settings/builtin'
 
 const clone = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
 /** path → document, as the server (or, for the demo loop, memory) holds it. */
 let docs = new Map()
-/** The browser-only part (Component spec limits). */
-let localDocs = {}
 let names = {}
 let canChange = false
 /** What `docs` belongs to: "<loop id>" or "demo" or "". */
@@ -47,21 +50,38 @@ const isDemo = () => document.body.classList.contains('dl-demo') || !designs.cur
 const loopId = () => (isDemo() ? null : designs.current?.id || null)
 const scopeKey = () => (isDemo() ? 'demo' : loopId() || '')
 
-const localKey = () => `dl.kpi.local.${session.foundry?.id || 'x'}`
-function readLocal() {
+/*
+ * Component spec limits used to be kept in this browser only. A loop that has
+ * none on the server yet takes this browser's copy once, so nobody's set-up is
+ * lost when they move to the server — then the browser copy is cleared.
+ */
+const oldLocalKey = () => `dl.kpi.local.${session.foundry?.id || 'x'}`
+async function moveBrowserCopy(fresh) {
+  if (!canChange || isDemo()) return
+  let old = null
   try {
-    localDocs = JSON.parse(localStorage.getItem(localKey()) || '{}') || {}
-  } catch {
-    localDocs = {}
+    old = JSON.parse(localStorage.getItem(oldLocalKey()) || 'null')
+  } catch {}
+  if (!old || typeof old !== 'object') return
+  const onServer = [...fresh.keys()].some(p => p.startsWith('cspec/') || p === 'settings/components')
+  if (!onServer) {
+    for (const [path, doc] of Object.entries(old)) {
+      if (!(path.startsWith('cspec/') || path === 'settings/components')) continue
+      try {
+        await api.put('/kpi-docs', { path, doc, loopId: FOUNDRY_WIDE(path) ? undefined : loopId() })
+        fresh.set(path, doc)
+      } catch (error) {
+        console.error('Moving component spec limits to the server failed:', error)
+        return
+      }
+    }
   }
-}
-function writeLocal() {
   try {
-    localStorage.setItem(localKey(), JSON.stringify(localDocs))
+    localStorage.removeItem(oldLocalKey())
   } catch {}
 }
 
-const get = path => (LOCAL(path) ? localDocs[path] : docs.get(path))
+const get = path => docs.get(path)
 
 function snapshot(listener) {
   if (listener.kind === 'doc') {
@@ -73,8 +93,7 @@ function snapshot(listener) {
   const add = (path, data) => {
     if (path.startsWith(prefix)) found.push({ id: path.slice(prefix.length), data: () => clone(data) })
   }
-  if (LOCAL(prefix)) Object.entries(localDocs).forEach(([p, d]) => add(p, d))
-  else docs.forEach((d, p) => add(p, d))
+  docs.forEach((d, p) => add(p, d))
   return { size: found.length, docs: found }
 }
 
@@ -110,6 +129,7 @@ async function rescope() {
     fresh = new Map()
   }
   if (mine !== generation) return
+  await moveBrowserCopy(fresh)
   // The demo is never stored: its KPIs live in memory, the library is still the foundry's.
   docs = fresh
   emitAll()
@@ -129,7 +149,7 @@ async function poll() {
   if (mine !== generation || writes > 0) return
   if (isDemo()) {
     // Keep the demo's own (unsaved) KPIs; take only the foundry's library.
-    docs.forEach((d, p) => { if (!FOUNDRY_WIDE(p)) fresh.set(p, d) })
+    docs.forEach((d, p) => { if (!FROM_DEMO(p)) fresh.set(p, d) })
   }
   const before = JSON.stringify([...docs].sort())
   const after = JSON.stringify([...fresh].sort())
@@ -149,17 +169,12 @@ function storeError(error) {
 }
 
 async function write(path, data) {
-  if (LOCAL(path)) {
-    if (data === undefined) delete localDocs[path]
-    else localDocs[path] = clone(data)
-    writeLocal()
-    return
-  }
   if (data === undefined) docs.delete(path)
   else docs.set(path, clone(data))
   // Nothing to send: somebody without Administration never changes KPIs (the
-  // module only tidies its own state), and the demo loop's KPIs are not stored.
-  if (!canChange || (isDemo() && !FOUNDRY_WIDE(path))) return
+  // module only tidies its own state), and the demo loop's KPIs, spec limits
+  // and sample Component Master are not stored.
+  if (!canChange || (isDemo() && !FROM_DEMO(path))) return
   writes++
   generation++
   try {
@@ -244,7 +259,6 @@ let started = null
  */
 export function install({ back, cockpit }) {
   if (started) return started
-  readLocal()
   window.__dlKpiKey = `dl.kpi.cache.${session.foundry?.id || 'x'}`
   window.__dlKpi = {
     back,

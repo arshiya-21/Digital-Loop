@@ -17,6 +17,9 @@ import { readEquation } from '../services/equation-reader.js'
  *   settings/meta        "example KPIs already added"             per loop
  *   typelib/<id>         an own formula in the KPI library        per foundry
  *   settings/builtin     the built-in formula list                per foundry
+ *   settings/components  the Component Master                     per foundry
+ *   cspec/<key>          component groups and their Min / Max,
+ *                        for one process (p_…) or machine (e_…)    per loop
  *
  * Per loop because KPIs point at equipment by its id on the drawing, and those
  * ids belong to one loop. The library is the foundry's: a formula written for
@@ -27,12 +30,15 @@ import { readEquation } from '../services/equation-reader.js'
  * viewer with "Administration" ticked in SandMan user access), as every other
  * alert setting does.
  *
- * Component spec limits are not accepted here: that screen is UI only for now.
+ * Component spec limits (the Component Master and each process's groups and
+ * limits) are kept here too, under their own card in SandMan user access.
  */
 export const kpiDocs = createRouter()
 
-const PATH = /^(kpis|typelib|nameplate|audit|settings)\/[A-Za-z0-9_.:-]{1,120}$/
-const FOUNDRY_WIDE = path => path.startsWith('typelib/') || path === 'settings/builtin'
+const PATH = /^(kpis|typelib|nameplate|audit|settings|cspec)\/[A-Za-z0-9_.:-]{1,120}$/
+const FOUNDRY_WIDE = path => path.startsWith('typelib/') || path === 'settings/builtin' || path === 'settings/components'
+/** Component spec limits: the Component Master and the groups / limits. */
+const SPEC = path => path.startsWith('cspec/') || path === 'settings/components'
 /** A document is at most this big — an equation picture is kept inside its KPI. */
 const MAX_DOC = 3 * 1024 * 1024
 
@@ -40,7 +46,7 @@ function checkPath(path) {
   if (typeof path !== 'string' || !PATH.test(path)) {
     throw badRequest('invalid_path', 'Not a KPI document.')
   }
-  if (path.startsWith('settings/') && !['settings/builtin', 'settings/meta'].includes(path)) {
+  if (path.startsWith('settings/') && !['settings/builtin', 'settings/meta', 'settings/components'].includes(path)) {
     throw badRequest('invalid_path', 'Not a KPI setting.')
   }
 }
@@ -59,12 +65,13 @@ async function scopeFor(user, path, loopId) {
  * which one it belongs to; `audit/…` and reading an equation serve both.
  */
 function cardsFor(path) {
-  if (!path || path.startsWith('audit/')) return ['kpi_library', 'kpi_alerts']
+  if (!path || path.startsWith('audit/')) return ['kpi_library', 'kpi_alerts', 'spec_limits']
+  if (SPEC(path)) return ['spec_limits']
   return FOUNDRY_WIDE(path) ? ['kpi_library'] : ['kpi_alerts']
 }
 function mayChange(user, path) {
   if (!canAdminCard(user, ...cardsFor(path))) {
-    const what = cardsFor(path).length > 1 ? 'KPIs' : FOUNDRY_WIDE(path) ? 'the KPI library' : 'Equipment KPI alerts'
+    const what = cardsFor(path).length > 1 ? 'KPIs' : SPEC(path) ? 'Component spec limits' : FOUNDRY_WIDE(path) ? 'the KPI library' : 'Equipment KPI alerts'
     throw forbidden(`Changing ${what} needs that box ticked in your SandMan user access.`)
   }
 }

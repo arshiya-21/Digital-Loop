@@ -22,6 +22,7 @@ import { installPublishBar } from './publish-bar.mjs'
 import { installShell } from './orbix-shell.mjs'
 import { installPublishFill } from './publish-fill.mjs'
 import * as kpi from './kpi.mjs'
+import * as trace from './trace.mjs'
 import { installStudioFixes } from './studio-fixes.mjs'
 import { ApiError, connectionApi } from './api.mjs'
 
@@ -1172,6 +1173,13 @@ async function boot() {
       back: () => (admin.isOpen() ? admin.showHome() : admin.open()),
       cockpit: () => admin.close(),
     })
+
+    /*
+     * Component traceability (ORBIX orbix-trace.js): the markers on the moulding
+     * lines, pouring lines and muller, and the hooks Component spec limits uses
+     * to know which component runs where. See trace.mjs.
+     */
+    trace.install()
 
     /*
      * Before any loop opens.

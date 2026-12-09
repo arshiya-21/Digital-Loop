@@ -5,6 +5,7 @@ import { readValues, sendMail, isOnline } from './sandman.js'
 import { latestValues } from './db-connect.js'
 import { LoopEngine, engineError } from './alert-engine.js'
 import { writeAlertRecords, CLOSED } from './alert-store.js'
+import { componentLimits, componentSev, groupMessage } from './component-limits.js'
 
 /**
  * SERVER-SIDE ALERT CHECKER
@@ -182,13 +183,36 @@ async function checkLoop(loop) {
   const found = new Map()
   const owner = new Map()
   for (const b of DOC.blocks) for (const bt of b.tags) if (!owner.has(bt.id)) owner.set(bt.id, b)
+  /*
+   * Component-wise alerts: while a grouped component runs on a machine, its
+   * readings are judged against the group's Min and Max instead of their own
+   * limits — the same rule the screen applies (component-limits.js). Without
+   * Component spec limits on the loop this is empty and nothing changes.
+   */
+  let CL = new Map()
+  try {
+    CL = await componentLimits(loop, DOC, REG, id => E.value(id), at)
+  } catch (error) {
+    console.error(`   !  component limits for ${loop.id}: ${error.message}`)
+  }
   for (const [id, t] of Object.entries(REG)) {
-    if (!t || (t.ll == null && t.hh == null)) continue
+    const G = CL.get(id)
+    if (!t || (!G && t.ll == null && t.hh == null)) continue
     const v = E.value(id)
     if (v == null) continue
     const b = owner.get(id) || (t.calc && t.host ? E.sandbox.B(t.host) : null)
     if (!b && !t.calc) continue
     if (b && b.props.oos) continue
+    if (G) {
+      // the group's limits replace the reading's own while the component runs, judged as on screen:
+      // past Low-Low / High-High Critical (emailed and ticketed), past Min / Max Warning
+      const sev = componentSev(G, v)
+      if (sev >= 2) {
+        found.set('lim:' + id, { kind: 'limit', sev, name: t.short || t.desc || id, equip: b ? b.id : null, tagId: id, v, t, comp: G,
+          msg: groupMessage(t, G, v, sev), vals: { [t.short || t.desc || id]: v } })
+      }
+      continue
+    }
     const out = (t.ll != null && v < +t.ll) || (t.hh != null && v > +t.hh)
     if (out) found.set('lim:' + id, { kind: t.calc ? 'calc' : 'limit', sev: 3, name: t.short || t.desc || id, equip: b ? b.id : null, tagId: id, v, t, vals: { [t.short || t.desc || id]: v } })
   }
@@ -335,8 +359,15 @@ async function email(loop, L, key, a, at, what) {
     if (a.rule.action) lines.push(`Action    : ${a.rule.action}`)
   } else {
     const t = REG[a.tagId] || {}
-    const side = a.v > +t.hh ? `above the limit (${t.hh}${t.unit ? ' ' + t.unit : ''})` : `below the limit (${t.ll}${t.unit ? ' ' + t.unit : ''})`
-    lines.push(`Value     : ${+(+a.v).toFixed(t.d != null ? t.d : 2)}${t.unit ? ' ' + t.unit : ''}${what === 'clear' ? '' : ' — ' + side}`)
+    if (a.comp) {
+      // a component-wise alert: the group's limit, the component and its group
+      lines.push(`Value     : ${+(+a.v).toFixed(t.d != null ? t.d : 2)}${t.unit ? ' ' + t.unit : ''}${what === 'clear' ? '' : ' — ' + a.msg}`)
+      lines.push(`Component : ${a.comp.cid}${a.comp.cn ? ' · ' + a.comp.cn : ''}`)
+      lines.push(`Group     : ${a.comp.g}`)
+    } else {
+      const side = a.v > +t.hh ? `above the limit (${t.hh}${t.unit ? ' ' + t.unit : ''})` : `below the limit (${t.ll}${t.unit ? ' ' + t.unit : ''})`
+      lines.push(`Value     : ${+(+a.v).toFixed(t.d != null ? t.d : 2)}${t.unit ? ' ' + t.unit : ''}${what === 'clear' ? '' : ' — ' + side}`)
+    }
   }
   lines.push(`Time      : ${new Date(at).toLocaleString('en-GB')}`, `Sent to   : ${teams.join(', ')}`, '', 'Checked by the Digital Loop server.')
   const text = lines.join('\n')

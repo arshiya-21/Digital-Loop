@@ -401,6 +401,15 @@ body.ox-shell header.hdr .r > * { flex: none; }
 #custChip[hidden] {
   display: none !important;
 }
+/* In the ORBIX header the plant and line sit in the top strip ("MUNJAL KIRIU ·
+   Disa 230C"), so the studio's own customer chip only repeats it — and pushed
+   the data-sources chip off the right edge of the title row. */
+body.ox-shell #custChip { display: none !important; }
+/* The data-sources chip gives way when the row is full: it shortens to "…"
+   instead of running past the edge, and the buttons after it stay on screen. */
+body.ox-shell header.hdr .r { flex: 0 1 auto; justify-content: flex-end; }
+body.ox-shell header.hdr .r > .gw { flex: 0 1 auto !important; min-width: 32px; display: flex; align-items: center; overflow: hidden; }
+body.ox-shell .hdrA .gw span { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px !important; }
 
 /* ----------------------------------------------------- nothing drawn yet ---
  *
@@ -1923,3 +1932,17 @@ body.dl-adm-on:not(.dl-adm-card) > .app { content-visibility: hidden; }
 
 /* Reports is held back for now: off the Design ribbon too (the publish bar hides it by default — publish-view.mjs). */
 #vRpt { display: none !important; }
+
+/* Administration › ORBIX Engine › Component traceability: ORBIX's page in a frame, under its own bar. */
+#dlAdmPage .dl-trace-view.on { position: absolute; inset: 0; display: block !important; background: #fff; }
+.dl-trace-bar { position: absolute; left: 0; right: 0; top: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: #fff; border-bottom: 1px solid #e3e8ef; font: 500 14px Inter, system-ui, sans-serif; color: #344054; box-sizing: border-box; }
+.dl-trace-bar button { all: unset; cursor: pointer; color: #344054; }
+.dl-trace-bar button:hover { color: #0b1320; }
+.dl-trace-bar button:last-child { margin-left: auto; color: #667085; font-size: 16px; }
+.dl-trace-bar .sep { color: #b6bdc9; }
+.dl-trace-bar b { font-weight: 600; color: #0b1320; }
+.dl-trace-view iframe { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; width: 100%; height: calc(100% - 48px); border: 0; }
+
+/* Component spec limits: Low-Low and High-High sit outside Min – Max (orbix/kpi.js, port-kpi.mjs). Narrower, and red-tinted: they are the Critical limits. */
+.rg input.cs-x { width: 54px; color: #b42318; }
+.rg input.cs-x::placeholder { color: #e8a5a0; }
