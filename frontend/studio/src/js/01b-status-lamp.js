@@ -87,7 +87,9 @@ function lampSvg(w, h, res, uid, showTxt) {
     cy = R + 1,
     g = 'lmp' + String(uid).replace(/[^\w-]/g, ''),
     c = res.c,
-    ph = res.b ? `style="animation-delay:-${((Date.now() % 1000) / 1000).toFixed(2)}s"` : '';
+    /* no clock in the markup: a time-based animation-delay made every blinking lamp's drawing differ each second, so
+       the live canvas rebuilt it every tick. Lamps are kept in step by setHTML (04-canvas.js) when they are redrawn. */
+    ph = '';
   return `<defs><radialGradient id="${g}l" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".78"/></radialGradient>
 <radialGradient id="${g}h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${c}" stop-opacity=".75"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
 <linearGradient id="${g}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3e8ed"/><stop offset=".5" stop-color="#9aa4ae"/><stop offset="1" stop-color="#5d6670"/></linearGradient></defs>

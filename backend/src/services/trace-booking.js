@@ -105,7 +105,7 @@ const plainValue = v => /^[A-Za-z0-9 _.:-]{1,40}$/.test(String(v))
  * The one SELECT for a booking table. Returns text, never a driver's date
  * object: the plant's wall clock, joined here the same way on every engine.
  */
-export function buildStatement(row, source, { since, top } = {}) {
+export function buildStatement(row, source, { since, top, order = true } = {}) {
   const D = dialectOf(row)
   if (!D) return { error: 'Production Booking can be read from MySQL, MariaDB, SQL Server, Azure SQL or PostgreSQL.' }
   const t = tableRef(D, source?.table, source?.database && source.database !== row.database_name ? source.database : '')
@@ -131,8 +131,9 @@ export function buildStatement(row, source, { since, top } = {}) {
     `${c.date ? D.time(col(c.startTime)) : D.stamp(col(c.startTime))} AS s, ` +
     `${c.date ? D.time(col(c.endTime)) : D.stamp(col(c.endTime))} AS e, ` +
     `${col(c.totalMouldMade)} AS moulds ` +
-    `FROM ${t} b WHERE ${where.join(' AND ')} ` +
-    `ORDER BY ${c.date ? `${col(c.date)}, ${col(c.startTime)}` : col(c.startTime)}`
+    `FROM ${t} b WHERE ${where.join(' AND ')}` +
+    // Test connection reads a few rows unsorted, so the database can stop at the first ones it finds
+    (order ? ` ORDER BY ${c.date ? `${col(c.date)}, ${col(c.startTime)}` : col(c.startTime)}` : '')
   return { sql: D.limit(sql, top || MAX_ROWS + 1), params }
 }
 
@@ -238,9 +239,13 @@ export function validSettings(s) {
     if (!Array.isArray(l.lines) || !l.lines.length || l.lines.some(x => typeof x !== 'string' || x.length > 40)) return 'lines missing'
     if (!(+l.cycle >= 1 && +l.cycle < 1e6)) return 'cycle must be a number of moulds'
     for (const k in l.pourGap || {}) if (!(+l.pourGap[k] >= 0 && +l.pourGap[k] < 1e4)) return 'pouring gap must be a number of moulds'
-    // Digital Loop's own addition: the gaps ORBIX added on 9 Dec (moulds or minutes)
+    // Digital Loop's own addition: the gaps ORBIX added on 9 Dec (moulds, minutes or, since 10 Dec, tonnes)
     const gaps = [...Object.values(l.shakeGap && typeof l.shakeGap === 'object' ? l.shakeGap : {}), l.coolGap, l.retGap].filter(g => g != null)
-    if (gaps.some(g => typeof g !== 'object' || !(+(g.value ?? 0) >= 0 && +(g.value ?? 0) < 1e6))) return 'gaps must be a number of moulds or minutes'
+    if (gaps.some(g => typeof g !== 'object' || !(+(g.value ?? 0) >= 0 && +(g.value ?? 0) < 1e6))) return 'gaps must be a number of moulds, tonnes or minutes'
+    // 10 Dec: vessel capacities (t, moulds or min), return sand silos, sand per mould
+    for (const k of ['coolCap', 'retCap']) if (l[k] != null && !(+l[k] >= 0 && +l[k] < 1e6)) return 'capacity must be a number'
+    if (l.retCaps != null && (typeof l.retCaps !== 'object' || Object.values(l.retCaps).some(v => !(+v >= 0 && +v < 1e6)))) return 'silo capacity must be a number'
+    if (l.sandKg != null && !(+l.sandKg > 0 && +l.sandKg < 1e5)) return 'sand per mould must be a number of kg'
   }
   return null
 }
@@ -286,8 +291,8 @@ const cache = new Map()
 export const forget = loopId => cache.delete(loopId)
 
 /** Read a source's booking now (not cached): for Test connection and for the cache below. */
-export async function readBooking(row, source, lines, { days = DAYS, top = 0 } = {}) {
-  const built = buildStatement(row, source, { since: sinceOf(days), top })
+export async function readBooking(row, source, lines, { days = DAYS, top = 0, order = true } = {}) {
+  const built = buildStatement(row, source, { since: sinceOf(days), top, order })
   if (built.error) throw new Error(built.error)
   const raw = await readRows(row, built.sql, built.params)
   return { raw, runs: toRuns(raw, source, lines), truncated: !top && raw.length > MAX_ROWS }
@@ -313,6 +318,11 @@ export async function bookingOf(loop, foundryId, DOC) {
     const { source } = await configOf(loop.id)
     if (!source || !source.sourceId || !source.table) {
       Object.assign(entry, { at: Date.now(), error: 'Production Booking is not connected yet.', runs: [], prepared: {} })
+      return
+    }
+    // Disconnected (ORBIX 10 Dec): the source is kept for Save and connect, but nothing is read.
+    if (source.off) {
+      Object.assign(entry, { at: Date.now(), readAt: null, error: 'Production Booking is disconnected.', runs: [], prepared: {} })
       return
     }
     try {

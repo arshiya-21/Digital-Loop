@@ -167,6 +167,7 @@ const SETTINGS_CARDS = [
   [s => s.limits, ['tag_alerts'], 'Tag alerts'],
   [s => s.tk, ['tag_alerts', 'tickets'], 'Tickets'],
   [s => s.shifts, ['shift_config'], 'Shift configuration'],
+  [s => s.sound, ['tag_alerts'], 'Fault alarm sound'],
 ]
 function requireSettingsCards(user, settings) {
   for (const [part, cards, label] of SETTINGS_CARDS) {

@@ -2,7 +2,7 @@ import { createRouter } from '../utils/router.js'
 import { loopToView } from '../utils/loop-access.js'
 import { canAdminCard } from '../middleware/auth.js'
 import { visibleLayout } from '../services/live-tags.js'
-import { audit } from '../config/db.js'
+import { audit, db } from '../config/db.js'
 import { badRequest, forbidden } from '../utils/errors.js'
 import {
   engine as T, configOf, saveConfig, connectionOf, bookingOf, settingsOf, readBooking,
@@ -102,12 +102,32 @@ trace.get('/:loopId/next', async ({ user, params }) => {
   return { loops: settings.loops.map(l => ({ loop: l.id, next: T.nextAtMixer(b.prepared, l, at, 0).slice(0, 20) })) }
 })
 
+/**
+ * Sand per mould from the Component Master (its "Sand weight (kg)" column, kept per foundry in
+ * kpi_doc settings/components): { componentId: kg }. Traceability uses it when "Sand per mould" is
+ * "From the Component Master"; a component without one falls back to the loop's fixed value.
+ */
+async function sandOf(foundryId) {
+  const row = await db.prepare("SELECT doc FROM kpi_doc WHERE scope = ? AND path = 'settings/components'").get(`foundry:${foundryId}`)
+  let items = []
+  try { items = JSON.parse(row?.doc || '{}')?.items || [] } catch { items = [] }
+  const sand = {}
+  for (const c of Array.isArray(items) ? items : []) {
+    const kg = Number(c?.sand)
+    if (c && c.id != null && kg > 0 && kg < 1e5) sand[String(c.id)] = kg
+  }
+  return sand
+}
+
 trace.get('/:loopId/settings', async ({ user, params }) => {
   const { loop, DOC } = await scope(user, params.loopId)
-  return settingsOf(loop.id, DOC)
+  const [settings, sand] = await Promise.all([settingsOf(loop.id, DOC), sandOf(loop.foundry_id)])
+  return { ...settings, sand }
 })
 
-const gapOf = g => ({ value: Math.max(0, +g?.value || 0), unit: g?.unit === 'min' ? 'min' : 'moulds' })
+const unitOf = u => (u === 'min' || u === 'moulds' ? u : 't')
+const gapOf = g => ({ value: Math.max(0, +g?.value || 0), unit: g?.unit === 'min' || g?.unit === 't' ? g.unit : 'moulds' })
+const num = (v, fallback) => (+v >= 0 ? +v : fallback)
 
 trace.put('/:loopId/settings', async ({ user, params, body }) => {
   mayChange(user)
@@ -123,6 +143,10 @@ trace.put('/:loopId/settings', async ({ user, params, body }) => {
       // pouring → shakeout per line, and the FIFO cooler drum / return sand gaps: moulds or minutes
       shakeGap: Object.fromEntries(Object.entries(l.shakeGap && typeof l.shakeGap === 'object' ? l.shakeGap : {}).slice(0, 50).map(([k, g]) => [String(k).slice(0, 40), gapOf(g)])),
       fifo: !!l.fifo, coolGap: gapOf(l.coolGap), retGap: gapOf(l.retGap),
+      // 10 Dec: what the cooler drum and return sand silos hold, and the sand in one mould
+      coolCap: num(l.coolCap, 10), coolCapU: unitOf(l.coolCapU), retCap: num(l.retCap, 30), retCapU: unitOf(l.retCapU),
+      retCaps: Object.fromEntries(Object.entries(l.retCaps && typeof l.retCaps === 'object' ? l.retCaps : {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), +v || 0])),
+      retMode: l.retMode === 'alt' ? 'alt' : 'pool', sandSrc: l.sandSrc === 'fixed' ? 'fixed' : 'master', sandKg: num(l.sandKg, 1100),
     })),
   }
   await saveConfig(loop.id, 'settings', settings, user.id)
@@ -142,6 +166,8 @@ trace.get('/:loopId/source', async ({ user, params }) => {
     table: x.table || '', columns: { ...DEFAULT_COLUMNS, ...(x.columns || {}) },
     foundryLineValue: x.foundryLineValue ?? '', lineNames: x.lineNames || {}, dayStart: x.dayStart || '',
     hasCredential: !!row, fromEnv: false,
+    // read now: saved and not disconnected
+    connected: !!(x.sourceId && x.table && !x.off),
   }
 })
 
@@ -158,6 +184,22 @@ trace.put('/:loopId/source', async ({ user, params, body }) => {
   return { ok: true }
 })
 
+/**
+ * POST …/source/disconnect — ORBIX's Disconnect (10 Dec): stop reading Production
+ * Booking for this loop but keep the saved source, columns and line mapping, so
+ * Save and connect brings it back. With no booking there are no markers, and
+ * component limits fall back to the hand or tag choice.
+ */
+trace.post('/:loopId/source/disconnect', async ({ user, params }) => {
+  mayChange(user)
+  const { loop } = await scope(user, params.loopId)
+  const { source } = await configOf(loop.id)
+  if (source && !source.off) await saveConfig(loop.id, 'source', { ...source, off: true }, user.id)
+  forget(loop.id)
+  await audit(user.id, 'trace.source.disconnect', 'design', loop.id, {})
+  return { ok: true }
+})
+
 trace.post('/:loopId/source/test', async ({ user, params, body }) => {
   mayChange(user)
   const { DOC } = await scope(user, params.loopId)
@@ -165,12 +207,13 @@ trace.post('/:loopId/source/test', async ({ user, params, body }) => {
   try {
     const row = await registered(user, source)
     const lines = loopEquipment(DOC).mould.map(b => b.name).filter(Boolean)
-    const { raw, runs } = await readBooking(row, source, lines, { top: 200 })
+    // The last 48 h, at most 200 rows and unsorted: enough to prove the columns and see the line values, quickly.
+    const { raw, runs } = await readBooking(row, source, lines, { days: 2, top: 200, order: false })
     return {
       rows: runs.length,
+      more: raw.length >= 200,
       lines: [...new Set(runs.map(r => r.line))],
       rawLines: [...new Set(raw.map(r => (r.line == null ? '' : String(r.line).trim())))].slice(0, 50),
-      sample: runs.slice(0, 8).map(r => ({ ...r, running: false })),
     }
   } catch (error) {
     // The page shows this as "Not working: …" — a refused source is an answer, not a server error.
@@ -193,7 +236,7 @@ trace.post('/:loopId/source/catalog', async ({ user, params, body }) => {
 trace.get('/:loopId/look', async ({ user, params }) => {
   const { loop } = await scope(user, params.loopId)
   const { look } = await configOf(loop.id)
-  return { pos: {}, dots: null, ...(look || {}), canChange: canAdminCard(user, 'component_trace') }
+  return { pos: {}, dots: null, hidden: false, ...(look || {}), canChange: canAdminCard(user, 'component_trace') }
 })
 
 trace.put('/:loopId/look', async ({ user, params, body }) => {
@@ -201,10 +244,27 @@ trace.put('/:loopId/look', async ({ user, params, body }) => {
   const { loop } = await scope(user, params.loopId)
   const text = JSON.stringify(body || {})
   if (text.length > 64e3) throw badRequest('invalid_field', 'Too much marker data.')
+  // The cockpit sends positions and styles only: "hidden" stays as it was unless it is sent.
+  const { look: was } = await configOf(loop.id)
   const look = { pos: body?.pos && typeof body.pos === 'object' ? body.pos : {}, dots: body?.dots && typeof body.dots === 'object' ? body.dots : null,
-    layers: body?.layers && typeof body.layers === 'object' && !Array.isArray(body.layers) ? body.layers : {} }
+    layers: body?.layers && typeof body.layers === 'object' && !Array.isArray(body.layers) ? body.layers : {},
+    hidden: typeof body?.hidden === 'boolean' ? body.hidden : !!was?.hidden }
   await saveConfig(loop.id, 'look', look, user.id)
   return { ok: true }
+})
+
+/**
+ * PUT …/hidden { hidden } — hide or show the markers on the Digital Twin. Only the
+ * markers: the booking is still read, and component limits still follow it.
+ */
+trace.put('/:loopId/hidden', async ({ user, params, body }) => {
+  mayChange(user)
+  const { loop } = await scope(user, params.loopId)
+  const { look } = await configOf(loop.id)
+  const hidden = !!body?.hidden
+  await saveConfig(loop.id, 'look', { pos: {}, dots: null, layers: {}, ...(look || {}), hidden }, user.id)
+  await audit(user.id, hidden ? 'trace.markers.hide' : 'trace.markers.show', 'design', loop.id, {})
+  return { ok: true, hidden }
 })
 
 /** Re-read a loop's booking now (after a source changes). */

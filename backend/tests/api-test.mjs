@@ -1067,6 +1067,16 @@ log.push('ADMINISTRATION — the access right and the settings-only save')
   check('the draft keeps its own work and gets the change',
     v5?.REG?.T_MOIST?.lo === 1.25 && v5?.DOC?.name === 'Draft ahead' && v5?.REG?.T_MOIST?.hi === 3.5, v5?.DOC?.name)
 
+  // Fault alarm sound (Administration › Alerts): off for the whole plant, then on again.
+  const off = await call(A, 'POST', `/loops/${id}/settings`, { settings: { sound: { on: false } } })
+  const offSeen = (await call(OP, 'GET', `/loops/${id}`)).body?.layout
+  check('the fault alarm sound can be turned off, and the plant\'s published loop says so',
+    off.status === 200 && offSeen?.DOC?.alarmSound === false, off.body)
+  await call(A, 'POST', `/loops/${id}/settings`, { settings: { sound: { on: true } } })
+  check('and on again', (await call(OP, 'GET', `/loops/${id}`)).body?.layout?.DOC?.alarmSound === true)
+  const badSound = await call(A, 'POST', `/loops/${id}/settings`, { settings: { sound: { on: 'no' } } })
+  check('a sound setting that is not true or false is refused', badSound.status === 400, badSound.status)
+
   await call(A, 'DELETE', `/loops/${id}`)
 }
 

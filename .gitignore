@@ -43,3 +43,9 @@ _backup/
 # Claude Code's own session settings — not part of the project.
 .claude/
 Digital-Loop-Deployment.docx
+# one-off maintenance clean-up script: holds the Mueller DB password
+database/clear_maintenance.py
+database/maintenance-backup-*.json
+
+__pycache__/
+maintenance-backup-*.json

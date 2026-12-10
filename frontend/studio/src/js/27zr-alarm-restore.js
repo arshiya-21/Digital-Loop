@@ -29,6 +29,8 @@
   evalAlerts = function () {
     const before = {};
     for (const k in ALERTS) if (KINDS.test(k) && waiting(ALERTS[k].tagId)) before[k] = Object.assign({}, ALERTS[k]);
+    const v0 = ALV,
+      s0 = alarmSig();
     const r = prev.apply(this, arguments);
     // nothing raised, changed or cleared from a simulated value of a reading still waiting for the plant
     for (const k in ALERTS) if (KINDS.test(k) && waiting(ALERTS[k].tagId) && !(k in before)) delete ALERTS[k];
@@ -41,8 +43,19 @@
       else delete ALERTS[k];
       ALV++;
     }
+    /* The alarms of waiting readings are cleared and put back above on every tick; that bumped ALV ~36 times a second
+       with nothing changed, and everything keyed on ALV (alarm list, badges, panels) redrew every second. */
+    if (ALV !== v0 && alarmSig() === s0) ALV = v0;
     return r;
   };
+  function alarmSig() {
+    let s = '';
+    for (const k of Object.keys(ALERTS).sort()) {
+      const a = ALERTS[k];
+      s += k + '|' + a.sev + (a.active ? 'a' : '') + (a.acked ? 'k' : '') + (a.restored ? 'r' : '') + '|' + (a.msg || '') + '¦';
+    }
+    return s;
+  }
   /* rows: GET /alarms?active=1 → [{ tag, equipment, severity, message, value, raisedAt, ackedAt }] */
   window.dlRestoreAlarms = function (rows) {
     if (typeof DOC === 'undefined' || !DOC || !Array.isArray(rows)) return 0;

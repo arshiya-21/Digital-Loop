@@ -71,6 +71,8 @@ const evaluate = async expression => {
   if (result.result?.exceptionDetails) {
     return { __err: result.result.exceptionDetails.exception?.description?.split('\n')[0] || 'Uncaught' }
   }
+  // Asked while the page was navigating ("execution context was destroyed"): not ready yet, not a crash.
+  if (!result.result?.result) return { __err: result.error?.message || 'no result' }
   return result.result.result.value
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -185,23 +187,25 @@ check('the studio took it, rather than its demo customer',
   (await evaluate('window.SandmanStudio?.getCustomerContext()?.id')) === PLANT.foundry)
 
 /*
- * The ORBIX v59 layout: the line strip lives in the ORBIX header (#oxHeader)
- * in every view, with the foundry named above it (#oxFoundry) and
- * "‹ Back to SandMan" beside it (#oxBack). The publish view hides that header
- * until "Show header", and its own bar carries "Back" (#oxBarBack) before Exit.
+ * The ORBIX side bar (#oxRail): the line strip lives in it in every view,
+ * with the foundry named above it (#oxFoundry). It is narrow (icons only) on
+ * the Digital Twin, so the plant and the lines show once it is widened (›).
+ * "‹ Back to SandMan" (#oxBack), the language and the publish pill are in it
+ * too, above the LIVE clock: there is no top bar. The publish view hides it
+ * until the bar's side-bar button, and its own bar carries "Back" (#oxBarBack).
  */
 console.log('\nCHROME — the foundry and line stay ours')
 const strip = await evaluate(`(() => {
   const bar = document.getElementById('dlLineBar')
   if (!bar) return null
   return {
-    placed: !!bar.closest('#oxHeader'),
+    placed: !!bar.closest('#oxRail'),
     plant: document.getElementById('oxFoundry')?.textContent,
     lines: [...document.getElementById('dlLine').options].map(o => o.textContent),
     back: document.getElementById('oxBack')?.textContent.trim(),
   }
 })()`)
-check('the strip is in the ORBIX header with every line, under the foundry',
+check('the strip is in the ORBIX side bar with every line, under the foundry',
   strip?.placed &&
   strip.plant === PLANT.foundryName &&
   strip.lines.join() === PLANT.lines.map(l => l.name).join(),
@@ -217,18 +221,19 @@ const header = await evaluate(`(() => {
     const el = document.querySelector(sel)
     return !el || getComputedStyle(el).display === 'none' || el.getBoundingClientRect().width === 0
   }
-  /* In the ORBIX header the foundry is named once, above the line; the
-     strip's own label (#dlPlant) gives way to it. */
+  /* In the side bar the foundry is named once, above the line; the strip's
+     own label (#dlPlant) gives way to it. The bar may be narrow, so the
+     foundry is checked for its name rather than measured. */
   return {
     breadcrumb: gone('.docA .bc'),
     gateway: gone('header .gw'),
-    stripLabel: gone('#oxHeader #dlPlant'),
-    foundry: !gone('#oxFoundry'),
+    stripLabel: gone('#oxRail #dlPlant'),
+    foundry: !!document.getElementById('oxFoundry')?.textContent.trim(),
   }
 })()`)
 check('the SandMan breadcrumb and the gateway chip are gone',
   header?.breadcrumb === true && header.gateway === true, header)
-check('the foundry is named once in the ORBIX header, not twice',
+check('the foundry is named once in the side bar, not twice',
   header?.foundry === true && header.stripLabel === true,
   header)
 
@@ -254,7 +259,7 @@ const bar = await evaluate(`(() => {
   return {
     status: gone('#pbar .pinfo'),
     versionPill: gone('#dlLineBar.dl-in-publish .dl-publish'),
-    line: !!document.querySelector('#oxHeader #dlLine'),
+    line: !!document.querySelector('#oxRail #dlLine'),
     back: !gone('#oxBarBack'),
     controls: !gone('#pMon') || !gone('#pAlarm'),
     // A line with nothing on it shows "No loop published" and no plant controls (sandman.css, dl-no-loop).
@@ -266,13 +271,16 @@ check('the published view shows no status, clock or version',
 check('but keeps the controls (when the line has a loop), the line and the way back',
   bar?.controls === !bar?.emptyLine && bar.line === true && bar.back === true, bar)
 
-check('and the header, with the line, is one press away (Show header)',
+check('and the side bar, with the line, is in reach (side-bar button, then widen it)',
   (await evaluate(`(() => {
     const button = document.getElementById('oxHd')
     if (!button || getComputedStyle(button).display === 'none') return false
     button.click()
+    const narrow = document.body.classList.contains('ox-rc')
+    if (narrow) document.getElementById('oxRailBtn').click()
     const r = document.getElementById('dlLine').getBoundingClientRect()
-    const shown = r.height > 0 && r.bottom > 0
+    const shown = r.height > 0 && r.bottom > 0 && r.left >= 0
+    if (narrow) document.getElementById('oxRailBtn').click()
     button.click()
     return shown
   })()`)) === true)
@@ -383,41 +391,39 @@ check('the whole loop is on screen, not just its width',
   fitted === null || fitted.blocks === 0 || fitted.inside === true, fitted)
 
 /*
- * The header fits the header, however long the plant is called.
+ * No top bar, and everything that was on it fits the side bar.
  *
- * Our strip used to be `flex: 0 0 auto` — never narrower than its contents —
- * and nothing else in the studio's header shrinks either, so a plant called
- * "MPM INFOSOFT PRIVATE LIMITED" pushed the whole right-hand group 52 px past
- * the edge: the publish pill clipped and the way back half off the screen.
- *
- * The plant name is what gives, because it is the only thing in that group
- * that is read rather than pressed. The whole of it is on the title.
+ * The publish pill, the language and the way back sit above the LIVE clock.
+ * Measured with the side bar widened, as somebody reading them would have it,
+ * and put back afterwards; a long plant name gives way (its whole name is on
+ * the title), never the controls under it.
  */
-const headerFit = await evaluate(`(() => {
-  // The ORBIX header carries the line and the way back (see CHROME above).
-  const hdr = document.getElementById('oxHeader')
-  if (!hdr || getComputedStyle(hdr).display === 'none') return { notShowing: true }
-  const box = hdr.getBoundingClientRect()
+const railFit = await evaluate(`(() => {
+  const rail = document.getElementById('oxRail')
+  if (!rail) return { noRail: true }
+  const narrow = document.body.classList.contains('ox-rc')
+  if (narrow) document.getElementById('oxRailBtn').click()
+  const box = rail.getBoundingClientRect()
   const fits = el => {
-    if (!el || el.hidden) return null
+    if (!el) return null
     const r = el.getBoundingClientRect()
-    return r.width > 0 && r.right <= box.right + 0.5 && r.left >= box.left - 0.5
+    return r.width > 0 && r.right <= box.right + 0.5 && r.left >= box.left - 0.5 && r.bottom <= box.bottom + 0.5
   }
-  const plant = document.getElementById('oxPlace')
-  return {
-    overflowBy: hdr.scrollWidth - hdr.clientWidth,
+  const out = {
+    topBar: !!document.getElementById('oxHeader'),
     backFits: fits(document.getElementById('oxBack')),
     lineFits: fits(document.getElementById('dlLine')),
-    plantTitled: !!plant?.getAttribute('title'),
+    languageFits: fits(document.querySelector('#oxLangSlot .oxl-b')),
+    pillFits: document.getElementById('dlPublish')?.hidden ? true : fits(document.querySelector('#oxPubSlot .dl-publish')),
+    plantTitled: !!document.getElementById('oxPlace')?.getAttribute('title'),
   }
+  if (narrow) document.getElementById('oxRailBtn').click()
+  return out
 })()`)
-if (!headerFit.notShowing) {
-  check('the header fits its own width', headerFit.overflowBy <= 0, headerFit)
-  check('with the way back and the line whole inside it',
-    headerFit.backFits === true && headerFit.lineFits === true, headerFit)
-  check('and the plant name carrying the whole of it on hover',
-    headerFit.plantTitled === true, headerFit)
-}
+check('no top bar: the side bar carries the page', railFit?.topBar === false, railFit)
+check('with the way back, the line, the language and the publish pill whole inside it',
+  railFit?.backFits === true && railFit.lineFits === true && railFit.languageFits === true && railFit.pillFits === true, railFit)
+check('and the plant name carrying the whole of it on hover', railFit?.plantTitled === true, railFit)
 
 /*
  * "Build your sand loop" is in the middle of the canvas, not in a corner.
@@ -530,7 +536,7 @@ const viewer = await evaluate(`(() => {
     library: gone('left'), exit: gone('pExit'), main: gone('pMain'),
     publishPill: gone('dlPublish'),
     back: !gone('oxBarBack'),
-    line: !!document.querySelector('#oxHeader #dlLine'),
+    line: !!document.querySelector('#oxRail #dlLine'),
   }
 })()`)
 check('an operator is marked as a viewer', viewer?.marked === true, viewer)

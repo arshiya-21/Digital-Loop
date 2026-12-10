@@ -13,6 +13,7 @@ import { badRequest } from '../utils/errors.js'
  *   DOC.tk.set / rules /       ticket defaults, per-alert ticket rules,
  *   DOC.tk.eqDays / people     per-equipment days, people and PINs
  *   REG[tag].ll / lo / hi / hh the four alarm limits of every reading
+ *   DOC.alarmSound             the fault alarm's beep on (default) or off, plant-wide
  *
  * Somebody given only "Administration" in SandMan must be able to change those
  * without being able to change the drawing. So the browser sends just these
@@ -108,6 +109,17 @@ export function readSettings(body) {
     out.shifts = { list: clean }
   }
 
+  /*
+   * Fault alarm sound (Administration › Alerts): the triple beep a critical,
+   * unacknowledged alarm makes on every screen of the plant. On unless turned off.
+   */
+  if (input.sound !== undefined) {
+    if (!isObject(input.sound) || typeof input.sound.on !== 'boolean') {
+      throw badRequest('invalid_field', '"settings.sound.on" must be true or false.')
+    }
+    out.sound = { on: input.sound.on }
+  }
+
   if (!Object.keys(out).length) throw badRequest('invalid_field', 'Nothing to save.')
   return out
 }
@@ -140,6 +152,8 @@ export function applySettings(layout, settings) {
     DOC.shiftCfg = true
     DOC.plant = { ...(isObject(DOC.plant) ? DOC.plant : {}), shiftStart: Number(settings.shifts.list[0].from.slice(0, 2)) }
   }
+
+  if (settings.sound) DOC.alarmSound = settings.sound.on
 
   if (settings.limits && isObject(next.REG)) {
     // Only readings the drawing already has: this sets limits, it never adds a reading.

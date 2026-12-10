@@ -25,7 +25,7 @@
  *     "‹ Administration" / "open in the Live Cockpit" go through sandman/kpi.mjs;
  *   - example KPIs and the sample Component Master are added on the demo
  *     loop only, never to a plant's loop;
- *   - no tour on its own; "✦ What's new" sits in the ORBIX header;
+ *   - no tour and no "What's new" button: it was taken out of Digital Loop;
  *   - ORBIX's own Administration control centre is left out: admin.mjs is it.
  *
  * Output: frontend/app/sandman/orbix/kpi.js and kpi.css.
@@ -91,7 +91,8 @@ swap("PCSS.href = 'assets/kpi.css'", "PCSS.href = 'sandman/orbix/kpi.css'")
 swap("f = document.getElementById('app').getBoundingClientRect()", 'f = { left: 0, top: 0 }')
 swap(`prect('.mod[data-v="admin"]')`, `prect('[data-ox="admin"]')`)
 swap("if (document.getElementById('v-cockpit').classList.contains('on') && !document.body.classList.contains('pub-on') && !DL) tourStart()", 'void 0')
-swap("document.querySelector('.hb .r')", "document.querySelector('#oxHeader .ox-r')")
+// No "✦ What's new" button: with nowhere to put it, ORBIX adds none.
+swap("var r0 = document.querySelector('.hb .r')", 'var r0 = null')
 swap("nb.className = 'chip fsb'", "nb.className = 'ox-chip'")
 
 // Component spec limits (the Component Master, groups and Min / Max) are stored on the server
@@ -189,6 +190,73 @@ swap("if (v) L[t] = { lo: v.lo, hi: v.hi };",
 // it carries its own copy of the component severity helpers.
 swap("    var sev0 = tagSev, raise0 = raise, has = function (x) { return x !== '' && x != null };",
   "    var sev0 = tagSev, raise0 = raise, has = function (x) { return x !== '' && x != null };\n    function csNum(x, k) { var v = x && x[k]; return v !== '' && v != null && isFinite(+v) ? +v : null } function csSevOf(x, v) { if (!x || v == null || !isFinite(v)) return 0; v = +v; var ll = csNum(x, 'll'), lo = csNum(x, 'lo'), hi = csNum(x, 'hi'), hh = csNum(x, 'hh'); if ((hh != null && v >= hh) || (ll != null && v <= ll)) return 3; if ((hi != null && v > hi) || (lo != null && v < lo)) return 2; if (lo != null && hi != null && hi > lo) { var m = (lo + hi) / 2; if (v >= m + (hi - m) * 0.75 || v <= m - (m - lo) * 0.75) return 1 } return 0 } function csHighSide(x, v) { var lo = csNum(x, 'lo'), hi = csNum(x, 'hi'); if (lo == null) lo = csNum(x, 'll'); if (hi == null) hi = csNum(x, 'hh'); if (lo != null && hi != null) return +v > (lo + hi) / 2; return hi != null }")
+
+// Component spec limits in every process, not only where traceability is (Moulding, Pouring, Muller):
+// Sand preparation, Return sand & cooling, Shakeout… are listed too.
+swap("}).filter(function (p) { return p.mem.some(function (b) { return /moulding_line|pouring|muller_pan|sand_muller|intensive_mixer|mixer/i.test(b.type || '') && !/motor|drive/i.test(b.type || '') }) }).sort(",
+  "}).filter(function (p) { return p.mem.length }).sort(")
+// A process may use another process's groups ("Same groups as Moulding") or keep its own, and a process with no
+// traced machine takes its running component from another one — by default the muller (the biggest share in the
+// batch), since the sand prepared now goes into that batch. Server: backend/src/services/component-limits.js.
+swap("  function csGroups(key) { var pk = csPKey(key); if (!pk) return [];",
+  String.raw`  var CS_MIXRE = /muller_pan|sand_muller|intensive_mixer|mixer/i, CS_TRRE = /moulding_line|pouring|muller_pan|sand_muller|intensive_mixer|mixer/i;
+  function csTraced(b) { return CS_TRRE.test(b.type || '') && !/motor|drive/i.test(b.type || '') }
+  /* where a process's groups live: its own, or the process it shares them from (one step, never a chain) */
+  function csGSrc(pk) { var C = S.cspec || {}, s = C[pk] && C[pk].share; if (!s || s === pk || !csScope(s) || (C[s] || {}).share) return pk; return s }
+  /* where a process takes its running component from when its machines are not traced: 'mix', 'p_<area>' or 'none' */
+  function csFollowKey(pk) { var d = (S.cspec || {})[pk] || {}, sc = csScope(pk); if (!sc) return 'none'; if (d.cfrom) return d.cfrom; return sc.mem.some(csTraced) ? 'none' : 'mix' }
+  function csFollow(pk) { var f = csFollowKey(pk), src, nm; if (!f || f === 'none' || f === pk) return null;
+    if (f === 'mix') { src = K().blocks().filter(function (b) { return csTraced(b) && CS_MIXRE.test(b.type || '') }); nm = src[0] ? src[0].name : 'the muller' }
+    else { var sc = csScope(f); if (!sc) return null; src = sc.mem.slice().sort(function (a, b) { return (CS_MIXRE.test(b.type || '') ? 1 : 0) - (CS_MIXRE.test(a.type || '') ? 1 : 0) }); nm = sc.name }
+    for (var i = 0; i < src.length; i++) { var c = csTraceComp(src[i].id); if (c) return { cid: c, from: nm } } return null }
+  function csLinkBar(sc) { if (sc.mode !== 'process') return ''; var C = S.cspec || {}, ps = csProcs(), me = sc.key, src = csGSrc(me);
+    var users = ps.filter(function (p) { var x = C['p_' + p.id]; return x && x.share === me }).map(function (p) { return p.name });
+    var opts = '<option value="">Own groups</option>' + ps.filter(function (p) { var k = 'p_' + p.id; return k !== me && !(C[k] && C[k].share) }).map(function (p) { var k = 'p_' + p.id; return '<option value="' + h(k) + '"' + (src === k ? ' selected' : '') + '>Same groups as ' + h(p.name) + '</option>' }).join('');
+    var gsel = users.length ? '<span class="cs2-lkv">Own groups</span><span class="kd-mute">Also used by ' + h(users.join(', ')) + '</span>' : '<select data-cs="share" aria-label="Component groups">' + opts + '</select>' + (src !== me ? '<button type="button" class="kd-btn" data-cs="pickp" data-k="' + h(src) + '">Edit the groups in ' + h(csScope(src).name) + '</button>' : '<span class="kd-mute">Groups made here, for this process only</span>');
+    var traced = sc.mem.some(csTraced), fk = csFollowKey(me), fw = traced ? null : csFollow(me), fsel;
+    if (traced) fsel = '<span class="cs2-lkv">Component traceability</span><span class="kd-mute">machine by machine</span>';
+    else fsel = '<select data-cs="cfrom" aria-label="Running component">' + [['mix', 'Same as the muller (biggest share in the batch)']].concat(ps.filter(function (p) { return 'p_' + p.id !== me && p.mem.some(csTraced) }).map(function (p) { return ['p_' + p.id, 'Same as ' + p.name] })).concat([['none', 'None (normal limits only)']]).map(function (o) { return '<option value="' + h(o[0]) + '"' + (fk === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>' }).join('') + '</select><span class="kd-mute">' + (fk === 'none' ? 'Tags of ' + h(sc.name) + ' keep their normal limits' : fw ? 'Now: ' + h(fw.cid) + (csCompName(fw.cid) ? ' · ' + h(csCompName(fw.cid)) : '') : 'Nothing running there now') + '</span>';
+    return '<section class="cs2-card cs2-link"><div class="cs2-lk"><span class="cs2-lkl">Component groups</span>' + gsel + '</div><div class="cs2-lk"><span class="cs2-lkl">Running component</span>' + fsel + '</div></section>' }
+  function csGroups(key) { var pk = csPKey(key); if (!pk) return []; pk = csGSrc(pk);`)
+swap("return cid ? { cid: cid, by: 'hand' } : null }",
+  "if (cid) return { cid: cid, by: 'hand' }; var fw = csFollow(csPKey(ek)); return fw ? { cid: fw.cid, by: 'follow', from: fw.from } : null }")
+swap("o.push({ b: b, cid: rc.cid, g: g, by: rc.by })", "o.push({ b: b, cid: rc.cid, g: g, by: rc.by, from: rc.from })")
+swap("(r.by === 'hand' ? ' <small class=\"kd-mute\">(chosen by hand)</small>' : '')",
+  "(r.by === 'hand' ? ' <small class=\"kd-mute\">(chosen by hand)</small>' : r.by === 'follow' ? ' <small class=\"kd-mute\">(same as ' + h(r.from || '') + ')</small>' : '')")
+// The bar under the process header; a process using another's groups edits them there, not here.
+swap("if (!G.length && sc.mode === 'process') return head +",
+  "head += csLinkBar(sc); var shared = sc.mode === 'process' && csGSrc(sc.key) !== sc.key; if (shared && !G.length) return head + '<section class=\"cs2-card\"><p class=\"kd-mute\" style=\"margin:0\">' + h(csScope(csGSrc(sc.key)).name) + ' has no groups yet. Add them there, then set the limits of ' + h(sc.name) + ' here.</p></section>'; if (!G.length && sc.mode === 'process') return head +")
+swap("    if (!G.length) return head;", "    if (shared) gbox = '';\n    if (!G.length) return head;")
+swap("      if (t.dataset.cs === 'runby')",
+  "      if (t.dataset.cs === 'share') { d.share = t.value || ''; CS.gopen = null; audit('Component groups', t.value ? 'Same groups as ' + ((csScope(t.value) || {}).name || t.value) : 'Own groups', sc.name); save(); csCheck(); return csPage() }\n" +
+  "      if (t.dataset.cs === 'cfrom') { d.cfrom = t.value; audit('Running component from', t.selectedOptions[0] ? t.selectedOptions[0].textContent : t.value, sc.name); save(); csCheck(); return csPage() }\n" +
+  "      if (t.dataset.cs === 'runby')")
+
+// Component Master: Sand weight (kg) per component — sand in one mould of it. Component traceability uses it
+// (ORBIX CHANGES 10 Dec, "Sand per mould … from the Component Master"); the server hands it to the trace page
+// with its settings (backend routes/trace.js sandOf). Edited in the dialog, read from and written to Excel.
+swap("['cav', 'Cavities', 'number']];", "['cav', 'Cavities', 'number'], ['sand', 'Sand weight (kg)', 'number']];")
+swap("<th>Cavities</th><th></th>", "<th>Cavities</th><th>Sand weight (kg)</th><th></th>")
+swap("'</td><td>' + h(c.cav == null ? '' : c.cav) + '</td><td style=\"white-space:nowrap\">'",
+  "'</td><td>' + h(c.cav == null ? '' : c.cav) + '</td><td>' + h(c.sand == null ? '' : c.sand) + '</td><td style=\"white-space:nowrap\">'")
+swap("{ err = 'Weight cannot be negative and cavities must be a whole number.'; return draw() }",
+  "{ err = 'Weight cannot be negative and cavities must be a whole number.'; return draw() }\n        if (c.sand != null && !(c.sand > 0 && c.sand < 100000)) { err = 'Sand weight must be a number of kg above 0.'; return draw() }\n        if (c.bunch != null && !(c.bunch >= 0 && c.bunch < 100000)) { err = 'Bunch weight must be a number of kg, 0 or more.'; return draw() }\n        if (c.cwt != null && !(c.cwt >= 0 && c.cwt < 100000)) { err = 'Core weight must be a number of kg, 0 or more.'; return draw() }")
+swap("cav: g(/^cavities/) }", "cav: g(/^cavities/), sand: g(/^sand (weight|per mou?ld)/), bunch: g(/^bunch weight/), cwt: g(/^core weight/) }")
+swap("type: g(/types? of cores/)", "type: g(/types? of cores?/)")
+swap("c[k] = typeof v === 'string' ? v.trim() : v } });",
+  "c[k] = typeof v === 'string' ? v.trim() : v } }); if (c.sand !== undefined) { var sw = parseFloat(String(c.sand).replace(',', '.')); if (sw > 0 && sw < 100000) c.sand = sw; else delete c.sand } ['bunch', 'cwt'].forEach(function (k) { if (c[k] === undefined) return; var n = parseFloat(String(c[k]).replace(',', '.')); if (n >= 0 && n < 100000) c[k] = n; else delete c[k] });")
+swap("var M = [['Component ID', 'Component Name', 'Metal Grade', 'Pouring Temperature (C)', 'Pouring Time (seconds)']];",
+  "var M = [['Component ID', 'Component Name', 'Metal Grade', 'Pouring Temperature (C)', 'Pouring Time (seconds)', 'Sand Weight (Kg)', 'Bunch Weight (Kg)', 'Type of Core', 'Core Weight (Kg)']];")
+swap("M.push([c.id, c.name, c.grade || '', c.pt || '', c.ptime || ''])", "M.push([c.id, c.name, c.grade || '', c.pt || '', c.ptime || '', c.sand == null ? '' : c.sand, c.bunch == null ? '' : c.bunch, c.type || '', c.cwt == null ? '' : c.cwt])")
+
+// Component Master (12 Dec): Bunch weight (kg) after Weight; "Cores" is now "Type of core", followed by Core weight (kg).
+swap("['wt', 'Weight (kg)', 'number'],", "['wt', 'Weight (kg)', 'number'], ['bunch', 'Bunch weight (kg)', 'number'],")
+swap("['type', 'Cores', 'text', 'Shell & Cold box'],", "['type', 'Type of core', 'text', 'Shell & Cold box'], ['cwt', 'Core weight (kg)', 'number'],")
+swap("<th>Weight (kg)</th><th>Pouring temp (°C)</th><th>Pouring time (s)</th><th>Cores</th>",
+  "<th>Weight (kg)</th><th>Bunch weight (kg)</th><th>Pouring temp (°C)</th><th>Pouring time (s)</th><th>Type of core</th><th>Core weight (kg)</th>")
+swap("'</td><td>' + h(c.wt == null ? '' : c.wt) + '</td><td>' + h(c.pt)",
+  "'</td><td>' + h(c.wt == null ? '' : c.wt) + '</td><td>' + h(c.bunch == null ? '' : c.bunch) + '</td><td>' + h(c.pt)")
+swap("'</td><td>' + h(c.type) + '</td><td>'", "'</td><td>' + h(c.type) + '</td><td>' + h(c.cwt == null ? '' : c.cwt) + '</td><td>'")
 
 const banner = `/* Ported from ORBIX assets/kpi.js by frontend/studio/port-kpi.mjs — do not edit by hand; edit the port script and run it again. */\n`
 writeFileSync(join(out, 'kpi.js'), banner + js)

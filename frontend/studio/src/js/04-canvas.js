@@ -460,6 +460,11 @@ const setHTML = (el, h) => {
   if (el._h !== h) {
     el.innerHTML = h;
     el._h = h;
+    // a blinking status lamp drawn again blinks in step with the others (one shared 1 s clock)
+    if (h.includes('slamp blink'))
+      el.querySelectorAll('.slamp.blink .sl-lit, .slamp.blink .sl-glow').forEach(e =>
+        e.getAnimations().forEach(a => (a.startTime = 0)),
+      );
   }
 };
 function renderCanvas() {

@@ -705,12 +705,23 @@ function lvTagOf(b) {
     if (t && ok(t)) return t;
   }
   const E = EQ[b.type];
-  return (
-    b.tags.find(t => ok(t) && REG[t.id].role === 'level') ||
-    b.tags.find(t => ok(t) && E && E.tags && E.tags[0] && E.tags[0][9] === 'level' && t === b.tags[0]) ||
-    b.tags.find(t => ok(t) && /(^|[^a-z])(level|lvl)([^a-z]|$)/i.test(`${t.id} ${REG[t.id].desc || ''} ${REG[t.id].short || ''}`)) ||
-    null
-  );
+  const named = t => /(^|[^a-z])(level|lvl)([^a-z]|$)/i.test(`${t.id} ${REG[t.id].desc || ''} ${REG[t.id].short || ''}`);
+  const all = [
+    ...b.tags.filter(t => ok(t) && REG[t.id].role === 'level'),
+    ...b.tags.filter(t => ok(t) && E && E.tags && E.tags[0] && E.tags[0][9] === 'level' && t === b.tags[0]),
+    ...b.tags.filter(t => ok(t) && named(t)),
+  ];
+  /* in that order, but one that has a value wins: a silo can carry an unlinked level tag from its library type
+     (SILO-2.LVL) beside the reading the plant database really gives (SILO-2.QUERY "Silo 2 level") — the empty one
+     must not leave the silo blank while the other one reads 58 % */
+  const has = t => {
+    try {
+      return lvFrac(b, t.id) != null;
+    } catch (e) {
+      return false;
+    }
+  };
+  return all.find(has) || all[0] || null;
 }
 /* 0..1 from the reading: % as is, any other unit against "Full at" (props.lvlFull); null = no value */
 function lvFrac(b, id) {

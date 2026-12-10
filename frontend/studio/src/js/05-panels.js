@@ -1013,6 +1013,13 @@ function renderDock(force) {
   $('#cAl').textContent = al.filter(a => a.active).length;
   $('#cTg').textContent = Object.keys(REG).length;
   $('#cSt').textContent = DOC.streams.length;
+  /* The panel is not on screen (Publish view, collapsed, or switched off): no table to build. With live alarms ALV moves
+     every second, and rebuilding ~55 KB of alarm rows nobody can see kept the Publish view busy. Built when it opens. */
+  const dk = $('#dock');
+  if (PRESENT || dk.classList.contains('min') || dk.style.display === 'none') {
+    lastDock = '';
+    return;
+  }
   const key =
     DTAB +
     ALV +
@@ -1361,7 +1368,8 @@ const ALARM_BEEP_S = 0.1;
 const ALARM_VOLUME = 0.25;
 let ALARM_UNTIL = 0;
 function beep() {
-  if (!SOUND) return;
+  // SOUND: "Silence alarm" on this screen. DOC.alarmSound: Administration › Fault alarm sound, for the whole plant.
+  if (!SOUND || (typeof DOC !== 'undefined' && DOC && DOC.alarmSound === false)) return;
   const ctx = audioCtx();
   if (!ctx || ctx.state !== 'running') return;
   if (ctx.currentTime < ALARM_UNTIL) return; // the last triple beep is still playing

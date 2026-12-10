@@ -57,6 +57,38 @@ function lvKey(b) {
   return `${Math.round(clamp(L, 0, 1) * 50) * 2}~${MODE === 'monitor' ? flow : 'none'}`;
 }
 /* the drawing with its fill fixed at the level and the inflow / outflow shown as the plant does it */
+/* top and bottom (y) of an SVG path's d, in drawing units: absolute M L H V Q C S T A, as the library draws them */
+function lvYRange(d) {
+  let lo = Infinity,
+    hi = -Infinity;
+  const at = y => {
+    if (isFinite(y)) {
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+  };
+  String(d || '').replace(/([MLHVQCSTAZ])([^MLHVQCSTAZ]*)/gi, (m, c, args) => {
+    const n = (args.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) || []).map(Number);
+    if (c === 'V') n.forEach(at);
+    else if (c === 'A') n.forEach((v, i) => i % 7 === 6 && at(v));
+    else if ('MLQCST'.includes(c)) n.forEach((v, i) => i % 2 && at(v));
+    return m;
+  });
+  return hi > lo ? { top: lo, bottom: hi } : null;
+}
+/* where the sand is seen: the window frame drawn over the contents (stroked with the drawing's hatch) and the level
+   shape itself, so 0 % puts the top of the heap on the window's bottom edge and 100 % on its top edge */
+function lvGeom(svg) {
+  const shape = (svg.match(/class="[^"]*\ba-rlvl\b[^"]*"[^>]*\sd="([^"]*)"/) || svg.match(/\sd="([^"]*)"[^>]*class="[^"]*\ba-rlvl\b/) || [])[1];
+  const i = svg.search(/clip-path="url\(#sm-[^)"]*-lv\d+\)"/);
+  const frame = i < 0 ? null : (svg.slice(i).match(/<path d="([^"]*)" fill="none" stroke="url\(#sm-[^)"]*-hatch\)"/) || [])[1];
+  const S = lvYRange(shape),
+    W = lvYRange(frame);
+  return S && W && W.bottom > W.top ? { shapeTop: S.top, top: W.top, bottom: W.bottom } : null;
+}
+var LV_GEOM = {};
+var LV_KEYS = [],
+  LV_KEEP = 120;
 var smlibUrlLv0 = smlibUrl;
 smlibUrl = function (id, v, pal, paint, lv) {
   const u = smlibUrlLv0(id, v, pal, paint);
@@ -69,9 +101,15 @@ smlibUrl = function (id, v, pal, paint, lv) {
   const restyle = (attrs, add) =>
     /style="/.test(attrs) ? attrs.replace(/style="([^"]*)"/, (m, st) => `style="${st};${add}"`) : attrs + ` style="${add}"`;
   // fill level: the element animated by rh-lvl travels --lo px between full (0) and empty (--lo)
+  // the window never moves in a drawing: found once per drawing and variant, not on every level step
+  const gk = id + ':' + v;
+  const G = gk in LV_GEOM ? LV_GEOM[gk] : (LV_GEOM[gk] = lvGeom(s));
   s = s.replace(/<([a-zA-Z]+)([^>]*?)class="([^"]*?)\ba-rlvl\b([^"]*)"([^>]*?)(\/?)>/g, (m, tag, pre, c1, c2, post, sl) => {
     const lo = +(((pre + post).match(/--lo:\s*(-?[\d.]+)px/) || [])[1] || 0);
-    const y = (lo * (1 - L)).toFixed(1);
+    /* --lo is the drawing's own idle loop (full ↔ a third full), not empty: at 0 % a third of the window still showed
+       sand, so Bento at 39 % looked 55 % full and every silo read high. With the window known, the top of the heap
+       sits L of the way up the window; without it, the drawing's own travel as before. */
+    const y = (G ? Math.max(0, G.bottom - L * (G.bottom - G.top) - G.shapeTop) : lo * (1 - L)).toFixed(1);
     return `<${tag}${restyle(`${pre}class="${(c1 + c2).replace(/\s+/g, ' ').trim()}"${post}`, `transform:translateY(${y}px);animation:none`)}${sl}>`;
   });
   // inflow / outflow sand streams inside the drawing
@@ -81,6 +119,11 @@ smlibUrl = function (id, v, pal, paint, lv) {
     const on = io === 'in' ? showIn : showOut;
     return `<${tag}${restyle(`${pre}class="${(c1 + c2).replace(/\s+/g, ' ').trim()}"${post}`, `animation:none;opacity:${on ? 1 : 0}`)}${sl}>`;
   });
+  /* every level step is a new picture (≈100 KB each); kept forever, a screen left on all day filled its memory as the
+     levels moved. Only the most recent ones are kept — a picture still on screen keeps working, it is only rebuilt
+     if that level comes back after it was dropped. */
+  LV_KEYS.push(key);
+  while (LV_KEYS.length > LV_KEEP) delete SMLIB_URL[LV_KEYS.shift()];
   return (SMLIB_URL[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s));
 };
 /* keep the pictures of one block at its current level (called from liveCanvas every second) */

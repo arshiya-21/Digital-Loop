@@ -22,6 +22,7 @@ import { assets } from './routes/assets.js'
 import { live } from './routes/live.js'
 import { alertMail } from './routes/alert-mail.js'
 import { alertRecords } from './routes/alert-records.js'
+import { traceability } from './routes/traceability.js'
 import { sopFiles } from './routes/sopFiles.js'
 import { sops } from './routes/sops.js'
 import { alarms } from './routes/alarms.js'
@@ -203,6 +204,8 @@ export function createApp() {
   site.use('/api/v1/alerts', authenticate, alertMail.router)
   // Tickets, alert history and the email log — routes/alert-records.js.
   site.use('/api/v1/alert-records', authenticate, alertRecords.router)
+  // Production records by date and shift, read from SandMan's own tables — routes/traceability.js.
+  site.use('/api/v1/traceability', authenticate, traceability.router)
   /*
    * Written procedures, and what went out of limit.
    *

@@ -17,7 +17,11 @@ import { componentsNow, bookingOf } from './trace-booking.js'
  *                                                cspec/e_<block> (one machine)
  *   the running component  component traceability (trace-booking.js); where a
  *                          machine is not traced, the one chosen by hand or by
- *                          a reading on the spec-limits page
+ *                          a reading on the spec-limits page, else the one its
+ *                          process follows (cfrom: the muller by default for a
+ *                          process with no traced machine, e.g. Sand preparation)
+ *   shared groups          a process may use another's groups (share: p_<area>);
+ *                          its limits stay its own, keyed by those groups' ids
  *
  * A reading falls back to its normal limits unless a grouped component with a
  * Min or Max for that reading is running on its machine.
@@ -31,19 +35,16 @@ const parse = text => { try { return JSON.parse(text) } catch { return null } }
 
 /** A machine component traceability follows: moulding line, pouring line, muller / mixer. */
 const TRACED = b => /moulding_line|pouring|muller_pan|sand_muller|intensive_mixer|mixer/i.test(b.type || '') && !/motor|drive/i.test(b.type || '')
+const MIXER = /muller_pan|sand_muller|intensive_mixer|mixer/i
 
-/**
- * Process areas and the machines inside each (kpi.js csProcs) — only the
- * processes that hold a traced machine: Moulding, Pouring and the Muller.
- * Component limits and alerts exist only where traceability is.
- */
+/** Process areas and the machines inside each (kpi.js csProcs): every area that holds equipment. */
 function processes(DOC) {
   const B = DOC.blocks || []
   return B.filter(b => b.type === 'areaBox').map(a => ({
     id: a.id,
     mem: B.filter(b => !NOTEQ[b.type] && b.name && !/^dl_belt|^dlx_belt/.test(b.type) &&
       b.x >= a.x && b.x <= a.x + (a.w || 0) && b.y >= a.y && b.y <= a.y + (a.h || 0)),
-  })).filter(p => p.mem.some(TRACED))
+  })).filter(p => p.mem.length)
 }
 
 const numberOf = n => { const m = /(d+)s*$/.exec(String(n || '')); return m ? +m[1] : null }
@@ -99,12 +100,35 @@ export async function componentLimits(loop, DOC, REG, valueOf, at = Date.now()) 
     const same = n == null ? [] : tr.filter(b => numberOf(b.name) === n)
     return same.length ? traced.get(same[0].id) : tr.length === 1 ? traced.get(tr[0].id) : ''
   }
+  // a process with no traced machine follows another: the muller by default, or the process chosen (kpi.js csFollow)
+  const blocks0 = DOC.blocks || []
+  const follow = pk => {
+    const p = procs.find(x => `p_${x.id}` === pk)
+    if (!p) return ''
+    const f = cspec[pk]?.cfrom || (p.mem.some(TRACED) ? 'none' : 'mix')
+    if (f === 'none' || f === pk) return ''
+    let src
+    if (f === 'mix') src = blocks0.filter(b => TRACED(b) && MIXER.test(b.type || ''))
+    else {
+      const q = procs.find(x => `p_${x.id}` === f)
+      if (!q) return ''
+      src = [...q.mem].sort((a, b) => (MIXER.test(b.type || '') ? 1 : 0) - (MIXER.test(a.type || '') ? 1 : 0))
+    }
+    for (const b of src) { const c = traced.get(b.id); if (c) return compId(c) }
+    return ''
+  }
   const running = (ek, pk) => {
     const t = traced.get(ek.slice(2)) || near(ek.slice(2))
     if (t) return compId(t)
-    return handChoice(cspec[ek]) || handChoice(cspec[pk])
+    return handChoice(cspec[ek]) || handChoice(cspec[pk]) || follow(pk)
   }
-  const groupOf = (pk, cid) => ((cspec[pk] && cspec[pk].groups) || []).find(g => (g.comps || []).includes(cid)) || null
+  // the groups a process uses: its own, or another process's (one step, never a chain — kpi.js csGSrc)
+  const groupsAt = pk => {
+    const s = cspec[pk]?.share
+    const src = s && s !== pk && procs.some(x => `p_${x.id}` === s) && !cspec[s]?.share ? s : pk
+    return (cspec[src] && cspec[src].groups) || []
+  }
+  const groupOf = (pk, cid) => groupsAt(pk).find(g => (g.comps || []).includes(cid)) || null
   const limIn = (d, gid, tag) => {
     const x = d && d.lim && d.lim[gid] && !Array.isArray(d.lim[gid]) && d.lim[gid][tag]
     return ok(x) ? x : null

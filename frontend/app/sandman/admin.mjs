@@ -7,7 +7,7 @@ import { api } from './api.mjs'
 /**
  * Administration — one page for teams, alerts and tickets (ORBIX v59 layout).
  *
- * ORBIX puts Administration beside the Live Cockpit at the top of the app
+ * ORBIX puts Administration beside the Digital Twin at the top of the app
  * rather than in a ribbon tab only an editor can reach. Digital Loop does the
  * same, minus ORBIX's Data Management, which is not part of this product:
  *
@@ -50,6 +50,7 @@ const ICON = {
   spec: '<path d="M3 6h18M3 12h18M3 18h18"/><path d="M8 3v18M16 9l2 2 3-4"/>',
   trace: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 11l3.5-3.5M14 7.5l3.5 3.5M5 14v5h14v-5"/>',
   shift: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/>',
+  sound: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>',
   cockpit: '<circle cx="12" cy="12" r="9"/><path d="M12 12l5-3M12 3v2M21 12h-2M5 12H3"/>',
 }
 const svg = (name, size = 22) =>
@@ -132,6 +133,8 @@ function collect() {
     limits,
     // Shift configuration: saved once somebody saved shifts (DOC.shiftCfg).
     shifts: DOC.shiftCfg && Array.isArray(DOC.reports?.shifts) ? DOC.reports.shifts.map(x => ({ name: x.name, from: x.from, to: x.to })) : null,
+    // Fault alarm sound: on unless somebody turned it off.
+    sound: DOC.alarmSound !== false,
   })
 }
 const num = value => (typeof value === 'number' && Number.isFinite(value) ? value : null)
@@ -167,6 +170,7 @@ function changes() {
   if (Object.keys(limits).length) out.limits = limits
 
   if (now.shifts && sig(now.shifts) !== sig(baseline.shifts)) out.shifts = { list: now.shifts }
+  if (now.sound !== baseline.sound) out.sound = { on: now.sound }
 
   return Object.keys(out).length ? { settings: out, snapshot: now } : null
 }
@@ -288,6 +292,7 @@ function paintStats() {
     kplib: [pill('ok', 'Ready'), `${o.builtin} built-in · ${o.ownFormulas} own formulas`],
     tag: [o.lim < o.params ? pill('warn', `${o.params - o.lim} without limits`) : pill('ok', 'Complete'), `${o.lim} of ${o.params} parameters have limits`],
   }
+  paintSwitches()
   page.querySelectorAll('[data-adm]').forEach(card => {
     const d = C[card.dataset.adm]
     if (!d) return
@@ -312,6 +317,41 @@ function traceStat() {
   }
   const t = traceSeen.text || ['info', 'Checking', 'Production Booking']
   return [pill(t[0], t[1]), t[2]]
+}
+
+/** The Fault alarm sound switch at the top of the page, kept in step with the loop. */
+function paintSwitches() {
+  const on = (studio.peek('DOC') || {}).alarmSound !== false
+  const sw = $('#dlAdmSound')
+  if (!sw) return
+  if (sw.getAttribute('aria-checked') !== String(on)) sw.setAttribute('aria-checked', String(on))
+  const state = sw.querySelector('.adm-snd-s')
+  const text = on ? 'On' : 'Off'
+  if (state.textContent !== text) state.textContent = text
+  sw.title = on
+    ? 'Fault alarm sound is on: the plant beeps while a critical alarm is not acknowledged. Click to turn it off.'
+    : 'Fault alarm sound is off: alarms still show on screen, without the beep. Click to turn it on.'
+}
+
+/**
+ * Turn the fault alarm sound on or off for the plant, and save it straight away.
+ * If the server does not take it, the switch goes back to what is stored, so it
+ * never shows Off while the plant still beeps (the toast says why).
+ */
+async function toggleSound() {
+  const DOC = studio.peek('DOC')
+  if (!DOC) return
+  const was = DOC.alarmSound
+  const on = DOC.alarmSound === false
+  if (on) DOC.alarmSound = true
+  else DOC.alarmSound = false
+  paintStats()
+  await flush()
+  if (changes()?.settings?.sound) {
+    if (was === undefined) delete DOC.alarmSound
+    else DOC.alarmSound = was
+    paintStats()
+  }
 }
 
 function shiftStat() {
@@ -341,8 +381,15 @@ function buildPage() {
   page.innerHTML = `
     <div class="dl-adm-in cc ox-view on" id="dlAdmHome">
       <div class="adh">
-        <h2>Administration</h2>
-        <p>Teams, alerts and tickets in one place. Set them up in this order, left to right.</p>
+        <div>
+          <h2>Administration</h2>
+          <p>Teams, alerts and tickets in one place. Set them up in this order, left to right.</p>
+        </div>
+        ${canAdminCard('tag_alerts') ? `
+        <button type="button" class="adm-snd" id="dlAdmSound" role="switch" aria-checked="true" aria-label="Fault alarm sound">
+          ${svg('sound', 18)}<span class="adm-snd-t">Fault alarm sound</span>
+          <span class="adm-snd-k"><span></span></span><span class="adm-snd-s">On</span>
+        </button>` : ''}
       </div>
       <div class="cc-k"></div>
       ${visibleGroups().map((group, index) => `
@@ -382,6 +429,8 @@ function buildPage() {
       }
     }
   })
+  const sound = $('#dlAdmSound')
+  if (sound) sound.onclick = () => toggleSound()
   $('#dlAdmBack').onclick = () => closeCard()
   $('#dlAdmX').onclick = () => closeCard()
 }
@@ -424,7 +473,7 @@ export function open() {
   statsTimer = setInterval(paintStats, 2000)
 }
 
-/** Back to the loop (the header's Live Cockpit). Anything not yet saved is saved on the way out. */
+/** Back to the loop (the header's Digital Twin). Anything not yet saved is saved on the way out. */
 export async function close() {
   clearInterval(statsTimer)
   closeDialogQuietly()

@@ -39,7 +39,7 @@ const ICON = {
   rep: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   exit: '<path d="M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M10 17l-5-5 5-5M5 12h11"/>',
   fs: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
-  hd: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+  hd: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   area: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
   shi: '<path d="M12 21s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.6-7 10-7 10z"/>',
 }
@@ -122,7 +122,7 @@ function build(bar) {
     bar.append(left, right)
     right.insertAdjacentHTML('beforeend',
       `<button type="button" class="ox-ib" id="oxFs" title="Full screen">${P + ICON.fs + E}</button>` +
-      `<button type="button" class="ox-ib" id="oxHd" title="Show header">${P + ICON.hd + E}</button>`)
+      `<button type="button" class="ox-ib" id="oxHd" title="Show side bar" aria-label="Show side bar">${P + ICON.hd + E}</button>`)
     /*
      * Back to SandMan, just before Exit — where ORBIX has its own way out.
      * The same address as the studio's Back (set up from the session in

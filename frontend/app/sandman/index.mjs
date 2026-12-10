@@ -152,10 +152,10 @@ function placeStrip(strip) {
   if (inPublish) sayWhetherThePlantSeesThis()
 
   /*
-   * With the ORBIX header (orbix-shell.mjs) the strip lives in that header, in
-   * every view: the lines of the cockpit, the publish pill and the way back to
-   * SandMan, beside the user. The publish bar keeps ORBIX's own structure; in
-   * the publish view the header is one press away ("Show header" in the bar).
+   * With the ORBIX side bar (orbix-shell.mjs) the strip lives in it, in every
+   * view: the lines of the cockpit under the plant. The publish bar keeps
+   * ORBIX's own structure; in the publish view the side bar is one press away
+   * (the side-bar button in the bar).
    */
   const headerSlot = document.getElementById('oxLineSlot')
   if (headerSlot) {
@@ -477,7 +477,7 @@ function explainEmpty({ lineName, oldFormat, designName }) {
 }
 
 /**
- * ORBIX's "Opening Live Cockpit…" over the plant while another line or loop
+ * ORBIX's "Opening Digital Twin…" over the plant while another line or loop
  * is read and drawn, so the old one is not taken for the new one meanwhile.
  */
 async function opening(work) {
@@ -486,7 +486,7 @@ async function opening(work) {
     cover = document.createElement('div')
     cover.id = 'oxLoad'
     cover.className = 'done'
-    cover.innerHTML = '<div><img src="sandman/orbix/ox-mark.png" alt=""><span>Opening Live Cockpit…</span></div>'
+    cover.innerHTML = '<div><img src="sandman/orbix/ox-mark.png" alt=""><span>Opening Digital Twin…</span></div>'
     document.body.append(cover)
   }
   cover.classList.remove('done')
@@ -1099,7 +1099,7 @@ function applyRole() {
 /* ----------------------------------------------------------------- boot ---- */
 
 async function boot() {
-  // The page has arrived (black loader); now the plant is being opened (white "Opening Live Cockpit…").
+  // The page has arrived (black loader); now the plant is being opened (white "Opening Digital Twin…").
   document.getElementById('dlLocked')?.classList.add('dl-stage2')
   const result = await enter()
   if (!result.ok) {
@@ -1155,7 +1155,7 @@ async function boot() {
     // The publish view's bottom bar in the ORBIX style — see publish-bar.mjs.
     installPublishBar()
 
-    // The ORBIX v59 header (logo, Live Cockpit · Administration, plant, LIVE
+    // The ORBIX v59 header (logo, Digital Twin · Administration, plant, LIVE
     // clock, way back) above the studio — see orbix-shell.mjs.
     installShell()
 

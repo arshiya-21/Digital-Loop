@@ -269,6 +269,7 @@ $$('.dtabs [data-dt]').forEach(
 $('#bDock').onclick = () => {
   $('#dock').classList.toggle('min');
   syncDockBtn();
+  if (!$('#dock').classList.contains('min')) renderDock(true); // not built while collapsed
 };
 $('#railAlerts').onclick = () => {
   if (PRESENT) {

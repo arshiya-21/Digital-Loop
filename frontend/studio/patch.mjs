@@ -549,7 +549,8 @@ const ALARM_BEEP_S = 0.1;
 const ALARM_VOLUME = 0.25;
 let ALARM_UNTIL = 0;
 function beep() {
-  if (!SOUND) return;
+  // SOUND: "Silence alarm" on this screen. DOC.alarmSound: Administration › Fault alarm sound, for the whole plant.
+  if (!SOUND || (typeof DOC !== 'undefined' && DOC && DOC.alarmSound === false)) return;
   const ctx = audioCtx();
   if (!ctx || ctx.state !== 'running') return;
   if (ctx.currentTime < ALARM_UNTIL) return; // the last triple beep is still playing
@@ -719,15 +720,12 @@ function beep() {
   This screen says what happened and nothing else.
 -->
 <div id="dlLocked" class="dl-locked-screen">
-  <div class="ox-load-hb" aria-hidden="true">
-    <span class="oxlk l"><span class="co">MPM INFOSOFT</span><img src="sandman/orbix/ox-lockup-light.png" alt=""><span class="tg">LIVE PLANT INTELLIGENCE</span></span>
-    <span class="ox-load-tab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 12l5-3M12 3v2M21 12h-2M5 12H3"/></svg>Live Cockpit</span>
-  </div>
+  <div class="ox-load-hb" aria-hidden="true"><img src="sandman/orbix/ox-mark.png" alt=""></div>
   <div class="dl-locked-card">
     <span class="dl-locked-eyebrow">SANDMAN</span>
     <h1>Digital Loop</h1>
     <img class="ox-load-mark" src="sandman/orbix/ox-mark.png" alt="" aria-hidden="true">
-    <p id="dlLockedReason">Opening Live Cockpit…</p>
+    <p id="dlLockedReason">Opening Digital Twin…</p>
   </div>
 </div>`,
   },

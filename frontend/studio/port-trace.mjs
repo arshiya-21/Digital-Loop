@@ -31,12 +31,15 @@
  *       Server, PostgreSQL) — never a sample one, never sample tables;
  *     - every call goes to the open loop with the session, and a refusal
  *       shows its reason.
+ *   then Digital Loop's own additions: port-trace-dl.mjs (Hide markers,
+ *   Disconnect, Test connection without sample rows).
  *
  * Output: frontend/app/sandman/orbix/orbix-trace.js and trace.html.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { dlTraceJs, dlTraceHtml } from './port-trace-dl.mjs'
 
 const source = process.argv[2]
 if (!source) {
@@ -70,16 +73,19 @@ swap(" *  Settings and booking data are shared with trace.html (localStorage 'ox
 
 // The studio declares DOC before any loop is open (`let DOC`), so "undefined" is not "no studio".
 swap("  if (typeof DOC === 'undefined') return;", "  if (typeof tagSev !== 'function') return;")
-swap('DOC.blocks || []', '(DOC && DOC.blocks) || []', 3)
+swap('DOC.blocks || []', '(DOC && DOC.blocks) || []', 4)
 
 // A real loop starts empty, never with the example day. The demo loop gets ORBIX's sample day
-// (the KW booking, FIFO with sample gaps) without the browser storage.
+// (the KW booking, FIFO with sample gaps, the sample Component Master sand weights) without the browser storage.
+const SAND = (/ s\.sand = (\{[^}]*\});/.exec(text) || [])[1]
+if (!SAND) throw new Error('The sample Component Master (s.sand = {…}) was not found')
 cut("    let s = null;\n    try { s = JSON.parse(localStorage.getItem('oxTrace8')); } catch (e) {}",'  let st = S(), stT = 0', `    const D = window.__dlTrace;
     if (D && !D.demo()) return { loops: [{ id: 'L1', lines: [], cycle: 1500 }], cfg: {}, pb: [] };
     const s = JSON.parse(JSON.stringify(DEF));
     s.pb = KW.pb.map(r => r.slice()); s.day0 = KW.day0;
     s.loops = s.loops && s.loops.length ? s.loops : [{}];
     Object.assign(s.loops[0], { fifo: true, coolGap: { value: 60, unit: 'moulds' }, retGap: { value: 200, unit: 'moulds' } });
+    s.sand = ${SAND};
     s.pb.forEach(r => { if (r[5]) CNAME[r[1]] = r[5]; });
     return s;
   }
@@ -106,11 +112,13 @@ cut('  // live Production Booking from server/trace-api.js', '  function now() {
     try {
       const [bk, se, so] = await Promise.all([get(a + '/booking'), get(a + '/settings'), get(a + '/source')]);
       if (LOOPKEY !== key) return;
-      ON = !!(so && so.sourceId && so.table);
+      ON = !!(so && so.connected);
       const rows = (bk && bk.rows) || [];
       const d = new Date(rows.length ? Math.min(...rows.map(r => r.start)) : Date.now()); d.setHours(0, 0, 0, 0); D0 = +d;
       const sl = ((se && se.loops) || [])[0] || {};
-      st = { day0: new Date(D0), loops: [{ id: sl.id || 'L1', lines: sl.lines || [], cycle: sl.cycle || 1500, fifo: !!sl.fifo, coolGap: sl.coolGap || {}, retGap: sl.retGap || {} }],
+      st = { day0: new Date(D0), loops: [{ id: sl.id || 'L1', lines: sl.lines || [], cycle: sl.cycle || 1500, fifo: !!sl.fifo, coolGap: sl.coolGap || {}, retGap: sl.retGap || {},
+          coolCap: sl.coolCap, coolCapU: sl.coolCapU, retCap: sl.retCap, retCapU: sl.retCapU, retCaps: sl.retCaps, retMode: sl.retMode, sandSrc: sl.sandSrc, sandKg: sl.sandKg }],
+        sand: (se && se.sand) || {},
         cfg: Object.fromEntries(Object.entries(sl.pourGap || {}).map(([k, v]) => { const g = (sl.shakeGap || {})[k] || {}; return [k, { pour: v, cool: +g.value || 0, coolU: g.unit === 'min' ? 'min' : 'moulds' }]; })),
         pb: rows.map(r => [r.line, r.componentId, (r.start - D0) / 60000, (r.end - D0) / 60000, r.moulds]) };
       rows.forEach(r => { if (r.componentName) CNAME[r.componentId] = r.componentName; });
@@ -153,10 +161,13 @@ swap(".trc-l text{font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight
 swap("const PUB = () => { try { return !!PRESENT; } catch (e) { return false; } };",
   "const PUB = () => document.body.classList.contains('present') || !CAN;")
 
-// Follow the open loop; no markers until its Production Booking is connected.
-swap("    if (!LIVE && Date.now() - stT > 5000) { stT = Date.now(); let raw = null; try { raw = localStorage.getItem('oxTrace8'); } catch (e) {} if (raw !== stRaw) { stRaw = raw; st = S(); } }",
-  "    if ((window.__dlTrace ? window.__dlTrace.key() : 'demo') !== LOOPKEY) loadLive();\n" +
-  "    if (!ON) { const l0 = document.getElementById('Ltrc'); if (l0) l0.remove(); if (POP) closePop(); return; }")
+// Follow the open loop — before the visibility check, so a loop with no markers still notices a switch.
+// No markers until its Production Booking is connected: ORBIX's VIS(), answered in port-trace-dl.mjs.
+swap("    { const v = VIS(), off = !v.conn || v.hide;",
+  "    if ((window.__dlTrace ? window.__dlTrace.key() : 'demo') !== LOOPKEY) loadLive();\n    { const v = VIS(), off = !v.conn || v.hide;")
+swap("    if (!LIVE && Date.now() - stT > 5000) { stT = Date.now(); let raw = null; try { raw = localStorage.getItem('oxTrace8'); } catch (e) {} if (raw !== stRaw) { stRaw = raw; st = S(); } }\n", '')
+// Shared through the server, not the browser storage.
+swap("  window.addEventListener('storage', e => { if (e.key === 'oxTraceVis') paint(); if (e.key === 'oxTrace8') { stT = 0; stRaw = null; paint(); } });\n", '')
 
 // The full page opens Digital Loop's copy.
 swap(`<iframe src="trace.html" title="Component traceability">`,
@@ -176,7 +187,10 @@ swap("        const h = typeof SHIFT_H0 !== 'undefined' ? SHIFT_H0 : 8;\n",
 // The first read happens once everything above exists (the cut above took ORBIX's early one).
 swap('  setTimeout(paint, 800);', '  window.oxTraceReload = () => { LOOPKEY = null; loadLive(); };\n  window.oxTraceCompName = id => CNAME[id] || \'\';\n  loadLive(); setInterval(loadLive, 60000);\n  setTimeout(paint, 800);')
 
-for (const gone of ['oxTrace8', 'oxTraceDots', 'oxTraceDotCfg', 'oxTraceLayers', 'ORBIX_CONFIG', 'SQL_SCHEMA', 'PRESENT', 'customerSource']) {
+// Digital Loop's own: Hide markers (port-trace-dl.mjs).
+dlTraceJs(swap)
+
+for (const gone of ['oxTrace8', 'oxTraceVis', 'oxTraceDots', 'oxTraceDotCfg', 'oxTraceLayers', 'ORBIX_CONFIG', 'SQL_SCHEMA', 'PRESENT', 'customerSource']) {
   if (text.includes(gone)) throw new Error(`orbix-trace.js still mentions ${gone}`)
 }
 const banner = '/* Ported from ORBIX assets/orbix-trace.js by frontend/studio/port-trace.mjs — do not edit by hand; edit the port script and run it again. */\n'
@@ -190,10 +204,8 @@ text = readFileSync(join(source, 'trace.html'), 'utf8').replace(/\r\n/g, '\n')
 swap('<script src="assets/orbix-config.js"></script>\n', '')
 cut('<link rel="preconnect" href="https://fonts.googleapis.com">', '\n', '') // the stylesheet link is on the same line
 
-// Two tabs: Configuration, Data mapping.
-swap('<button class="on" data-v="cfg">1 · Configuration</button><button data-v="live">2 · Live trace</button><button data-v="pb">Production booking</button>',
-  '<button class="on" data-v="cfg">1 · Configuration</button><button data-v="pb">2 · Data mapping</button>')
-swap(' <button class="btn" id="goLive" style="margin-top:8px">See live trace ›</button>', '')
+// Two tabs, Configuration and Data Mapping, as ORBIX has them since 10 Dec; its hidden "See live trace" goes.
+swap(' <button class="btn" id="goLive" style="display:none" style="margin-top:8px">See live trace ›</button>', '')
 swap("$('goLive').onclick=()=>document.querySelector('.tabs button[data-v=live]').click();\n", '')
 swap('<button class="btn p" id="reset" style="margin-top:8px;background:#0B1320;border-color:#0B1320">Reset to example settings</button>', '')
 swap("$('reset').onclick=()=>{S=JSON.parse(JSON.stringify(DEF));S.pb=KW.pb.map(r=>r.slice());S.day0=KW.day0;S.pbv=KW.v;RC={};TC.clear();loop=S.loops[0];save();cfgUI();pbUI()};\n", '')
@@ -212,14 +224,25 @@ swap("if(S.pbv!==KW.v){S.pb=KW.pb.map(r=>r.slice());S.day0=KW.day0;S.pbv=KW.v;S.
   'if(DEMO){S.pb=KW.pb.map(r=>r.slice());S.day0=KW.day0}\n')
 swap("if(S.fifoV!==1){S.fifoV=1;S.loops=S.loops||[{}];S.loops[0].fifo=true;S.loops[0].coolGap={value:60,unit:'moulds'};S.loops[0].retGap={value:200,unit:'moulds'};try{localStorage.setItem('oxTrace8',JSON.stringify(S))}catch(e){}}\n",
   "if(DEMO){S.loops[0].fifo=true;S.loops[0].coolGap={value:60,unit:'moulds'};S.loops[0].retGap={value:200,unit:'moulds'}}\n")
+// ORBIX's sample Component Master (sand weight per component) on the demo loop only; a real loop's comes from the server.
+{
+  const m = /if\(!S\.sand\|\|S\.sandV!==1\)\{(S\.sand=\{[^}]*\});S\.sandV=1;try\{localStorage\.setItem\('oxTrace8',JSON\.stringify\(S\)\)\}catch\(e\)\{\}\}/.exec(text)
+  if (!m) throw new Error('The sample Component Master (S.sand={…}) was not found in trace.html')
+  text = text.replace(m[0], `if(DEMO){${m[1]}}`)
+}
 swap(`let API=(((window.ORBIX_CONFIG||(parent&&parent.ORBIX_CONFIG))||{}).traceApi||'').replace(/\\/+$/,'');let LIVE=false,putT=null;`,
 `let API=DEMO?'':DL.api();let LIVE=false,putT=null;
 /* every call with the session; a refusal comes back as {error} with the server's reason */
 const fetch=(u,o)=>window.fetch(u,Object.assign({credentials:'same-origin'},o||{},{headers:Object.assign({'x-requested-with':'digital-loop'},(o&&o.headers)||{})})).then(async r=>{if(r.ok)return r;let m='Request failed ('+r.status+')';try{const j=await r.json();m=(j.error&&(j.error.message||j.error))||j.message||m}catch(e){}return{ok:false,json:async()=>({error:String(m)})}});
 const told=()=>{try{DL&&DL.changed()}catch(e){}};`)
 swap("const save=()=>{try{localStorage.setItem('oxTrace8',JSON.stringify(S))}catch(e){}\n", 'const save=()=>{\n')
+// ORBIX keeps its 10 Dec settings (vessel capacities and their units, return sand silos, sand per mould) in the
+// browser only; here they are saved with the loop and read back with it.
 swap("retGap:l.retGap||{value:0,unit:'moulds'}}]})}).catch(()=>{})},800)}};",
-  "retGap:l.retGap||{value:0,unit:'moulds'}}]})}).then(told).catch(()=>{})},800)}};")
+  "retGap:l.retGap||{value:0,unit:'moulds'},\n" +
+  "    coolCap:l.coolCap,coolCapU:l.coolCapU,retCap:l.retCap,retCapU:l.retCapU,retCaps:l.retCaps||{},retMode:l.retMode||'pool',sandSrc:l.sandSrc||'master',sandKg:l.sandKg}]})}).then(told).catch(()=>{})},800)}};")
+swap('if(sl.retGap)loop.retGap=sl.retGap;',
+  "if(sl.retGap)loop.retGap=sl.retGap;for(const k of ['coolCap','coolCapU','retCap','retCapU','retCaps','retMode','sandSrc','sandKg'])if(sl[k]!=null)loop[k]=sl[k];if(st.sand)S.sand=st.sand;")
 // A loop with no booking yet still loads its settings (and can save them).
 swap('const rows=bk.rows||[];if(!rows.length)return;\n  const d0=new Date(Math.min(...rows.map(r=>r.start)));',
   'const rows=bk.rows||[];\n  const d0=new Date(rows.length?Math.min(...rows.map(r=>r.start)):Date.now());')
@@ -269,7 +292,10 @@ swap("catch(e){$('dbMsg').textContent='Could not reach the traceability server a
 swap("$('dbMsg').textContent='Saved · reading the booking now';setTimeout(()=>{dbLoad();loadLive()},2500)}",
   "$('dbMsg').textContent='Saved · reading the booking now';told();setTimeout(()=>{dbLoad();loadLive()},2500)}")
 
-for (const gone of ['oxTrace8', 'ORBIX_CONFIG', 'orbix-config', 'SandMan_Prod', "getElementById('app')", 'fonts.googleapis']) {
+// Digital Loop's own: Hide markers, Disconnect, Test without sample rows (port-trace-dl.mjs).
+dlTraceHtml(swap, cut)
+
+for (const gone of ['oxTrace8', 'oxTraceVis', 'ORBIX_CONFIG', 'orbix-config', 'SandMan_Prod', "getElementById('app')", 'fonts.googleapis']) {
   if (text.includes(gone)) throw new Error(`trace.html still mentions ${gone}`)
 }
 swap('<!doctype html>', '<!doctype html><!-- Ported from ORBIX trace.html by frontend/studio/port-trace.mjs — do not edit by hand. -->')

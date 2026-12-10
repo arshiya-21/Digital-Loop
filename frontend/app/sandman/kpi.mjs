@@ -308,7 +308,6 @@ export function install({ back, cockpit }) {
       } catch (error) {
         console.error('KPI module could not join the studio:', error)
       }
-      // "✦ What's new" (the tour of the KPIs) is in the header for everyone, as in ORBIX.
       resolve()
     }
     script.onerror = () => reject(new Error('The KPI module could not be loaded.'))

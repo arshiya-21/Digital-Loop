@@ -31,7 +31,7 @@
      was replaced at the user's request by the latest file only:
      Consumptionbooking_08-Dec-2026_TO_09-Dec-2026_SAVELLI.xlsx (8 Dec 08:13 to 9 Dec 10:25) = first moulding line ('@1').
      Rows with 0 moulds are left out. Replaces saved data once (version 'sav08'). */
-  const KW = { v: 'sav08', day0: '2026-12-08T00:00:00', pb: [["@1", "51012640010", 1192, 1420, 6.0, "JD PRCT HST 51012640010"], ["@1", "51030590", 1420, 1436, 13.0, "CNH Hsg Final Drive 7704 (SGI) 51030590"], ["@1", "51030590", 1445, 1514, 71.0, "CNH Hsg Final Drive 7704 (SGI) 51030590"], ["@1", "53031300", 1514, 1575, 63.0, "JD SUPPORT DRIVE MOUNT CLASS III 50 HP NETHERLAD [SGI] 53031300"], ["@1", "53031310010", 1575, 1591, 15.0, "JD UPRIGHT BOTTOM LH (SGI) 53031310010"], ["@1", "53030900", 1591, 1729, 122.0, "JD SUPPORT DRIVE MOUNT CLAS III (SGI) 53030900"], ["@1", "53031320010", 1729, 1744, 16.0, "JD UPRIGHT BOTTOM RH (SGI) 53031320010"], ["@1", "53030900", 1744, 1880, 128.0, "JD SUPPORT DRIVE MOUNT CLAS III (SGI) 53030900"], ["@1", "51012530", 1880, 1919, 38.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51012530", 1920, 2002, 81.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51017150010", 2002, 2065, 53.0, "ESCORTS CT EPI NEW TOOLING 51017150010"]] };
+  const KW = { v: 'sav09', day0: '2026-12-09T00:00:00', pb: [["@1", "51030590", 5, 74, 71.0, "CNH Hsg Final Drive 7704 (SGI) 51030590"], ["@1", "53031300", 74, 135, 63.0, "JD SUPPORT DRIVE MOUNT CLASS III 50 HP NETHERLAD [SGI] 53031300"], ["@1", "53031310010", 135, 151, 15.0, "JD UPRIGHT BOTTOM LH (SGI) 53031310010"], ["@1", "53030900", 151, 289, 122.0, "JD SUPPORT DRIVE MOUNT CLAS III (SGI) 53030900"], ["@1", "53031320010", 289, 304, 16.0, "JD UPRIGHT BOTTOM RH (SGI) 53031320010"], ["@1", "53030900", 304, 440, 128.0, "JD SUPPORT DRIVE MOUNT CLAS III (SGI) 53030900"], ["@1", "51012530", 440, 479, 38.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51012530", 480, 562, 81.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51017150010", 562, 626, 54.0, "ESCORTS CT EPI NEW TOOLING 51017150010"], ["@1", "51010620020", 626, 634, 10.0, "ITL TRANS HSG MST NEW 10040513BA 51010620020"], ["@1", "51017150010", 634, 684, 61.0, "ESCORTS CT EPI NEW TOOLING 51017150010"], ["@1", "51017940020", 684, 709, 26.0, "ESCORTS HT Single CL 1000 RPM 51017940020"], ["@1", "53031310010", 709, 758, 42.0, "JD UPRIGHT BOTTOM LH (SGI) 53031310010"], ["@1", "51010290010", 758, 835, 55.0, "CNH A C 1235 NEW 1690 [1235] ECN 51010290010"], ["@1", "51012880020", 835, 903, 42.0, "CNH GEAR BOX HSG.1388 \\ 4672 51012880020"], ["@1", "51014920", 903, 959, 31.0, "CARRARO G.B. HSG 470665 (12301) 51014920"], ["@1", "51014920", 960, 984, 13.0, "CARRARO G.B. HSG 470665 (12301) 51014920"], ["@1", "53010971", 984, 993, 8.0, "JD REAR AXLE HOUSING (PELICAN) 53010971"], ["@1", "51014920", 993, 1004, 14.0, "CARRARO G.B. HSG 470665 (12301) 51014920"], ["@1", "51016490", 1004, 1031, 30.0, "CARRARO INTERMEDIATE HSG 406638 51016490"], ["@1", "51011560020", 1031, 1046, 17.0, "CARRARO REAR HSG 465973 (550880) 51011560020"], ["@1", "51010300010", 1046, 1105, 71.0, "CNH 4237 NEW / CNH 286 51010300010"], ["@1", "51011660020", 1105, 1151, 54.0, "CNH MCH 6320 (6699)NEW 51011660020"], ["@1", "51010007", 1151, 1176, 30.0, "JD ILC CLUTCH HOUSING 24X8 HILO 51010007"], ["@1", "51011490010", 1176, 1217, 45.0, "POWER BUILD K10 SPEED REDUCER 51011490010"], ["@1", "51015030010", 1217, 1258, 46.0, "CARRARO REAR HSG 12192 51015030010"], ["@1", "51010290010", 1258, 1312, 45.0, "CNH A C 1235 NEW 1690 [1235] ECN 51010290010"], ["@1", "51012530", 1312, 1394, 110.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51011080010", 1394, 1437, 45.0, "TAFE CENTER HSG HITCH 51011080010"], ["@1", "51011080010", 1440, 1442, 3.0, "TAFE CENTER HSG HITCH 51011080010"], ["@1", "51011080010", 1442, 1460, 23.0, "TAFE CENTER HSG HITCH 51011080010"], ["@1", "53010002", 1460, 1502, 54.0, "JD (MANNHEIM) REAR AXLE HSG LH TWIN 53010002"], ["@1", "51012750010", 1502, 1547, 52.0, "ESCORT KUBOTA CT ECN 51012750010"], ["@1", "51011910", 1547, 1579, 37.0, "MONTANARI HOUSING MGV 34 S/M SMALL 51011910"], ["@1", "51018142", 1579, 1639, 50.0, "ESCORTS 3 CYL BLOCK EURO 5051018142"], ["@1", "51011370020", 1639, 1730, 110.0, "ITL TRANS. HSG. (MST) NEW 51011370020"], ["@1", "51011410010", 1730, 1746, 17.0, "MONTANARI HOUSING MGV 34 ML/L BIG 51011410010"], ["@1", "53011090", 1746, 1806, 60.0, "MONTANARI CARTER M76 / M77 53011090"], ["@1", "51011490010", 1806, 1867, 63.0, "POWER BUILD K10 SPEED REDUCER 51011490010"], ["@1", "51012530", 1867, 1919, 59.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51012530", 1920, 1971, 58.0, "JD Clutch Hsg Reg ( Single Cavity) #51012530"], ["@1", "51015030010", 1971, 1988, 19.0, "CARRARO REAR HSG 12192 51015030010"]] }; /* 10 Dec: same file as trace.html (Consumptionbooking_09-Dec-2026_TO_10-Dec-2026_SAVELLI.xlsx) */
   function S() {
     // (names of components from an uploaded booking are picked up below)
     const D = window.__dlTrace;
@@ -40,6 +40,7 @@
     s.pb = KW.pb.map(r => r.slice()); s.day0 = KW.day0;
     s.loops = s.loops && s.loops.length ? s.loops : [{}];
     Object.assign(s.loops[0], { fifo: true, coolGap: { value: 60, unit: 'moulds' }, retGap: { value: 200, unit: 'moulds' } });
+    s.sand = {"51010007":1100.0,"51010290010":1065.0,"51010300010":1135.0,"51010620020":1070.0,"51011080010":1100.0,"51011370020":1070.0,"51011410010":1040.0,"51011490010":1090.0,"51011560020":1100.0,"51011660020":1070.0,"51011910":1010.0,"51012530":950.0,"51012750010":1080.0,"51012880020":1030.0,"51014920":1065.0,"51015030010":1120.0,"51016490":1020.0,"51017150010":1120.0,"51017940020":1010.0,"51018142":1010.0,"51030590":1185.0,"53010002":1050.0,"53010971":1050.0,"53011090":1170.0,"53030900":1210.0,"53031300":1100.0,"53031310010":1100.0,"53031320010":1100.0};
     s.pb.forEach(r => { if (r[5]) CNAME[r[1]] = r[5]; });
     return s;
   }
@@ -72,12 +73,21 @@
      of all lines added together; a gap in minutes is clock time. FIFO off: these two stages are not traced. */
   const LOOP = () => (st.loops && st.loops[0]) || {};
   const FIFO = () => !!LOOP().fifo;
-  const gapOf = k => { const g = LOOP()[k + 'Gap'] || {}; return { v: Math.max(0, +g.value || 0), min: g.unit === 'min' }; };
+  const gapOf = k => { const g = LOOP()[k + 'Gap'] || {}; return { v: Math.max(0, +g.value || 0), unit: ['min', 't'].includes(g.unit) ? g.unit : 'moulds' }; };
+  /* 10 Dec: step back from moment tm by v moulds / v tonnes of sand / v minutes (null = before the data) */
+  function backBy(tm, v, unit) {
+    if (!v) return tm; if (unit === 'min') return tm - v;
+    let n = combinedAt(tm);
+    if (unit === 't') { let rem = v * 1000, it = 0; while (rem > 0 && n > 0 && it++ < 20000) { const t2 = timeAtCombined(n); if (t2 == null) return null; const mix = compAt(t2); rem -= mix.length ? mix.reduce((s, x) => s + x.s * sandKg(x.c), 0) : (+LP().sandKg || 1100); n -= 1; } }
+    else n -= v;
+    return n < 0 || !st.pb.length ? null : timeAtCombined(n);
+  }
   function poolAt(k, t) {
     let tm = t;
-    for (const s of (k === 'ret' ? ['ret', 'cool'] : ['cool'])) {
-      const g = gapOf(s);
-      if (g.min) tm -= g.v; else { const n = combinedAt(tm) - g.v; tm = n < 0 || !st.pb.length ? null : timeAtCombined(n); }
+    /* 10 Dec: return sand starts at the cooler drum OUTLET: step back over the return gap, then over the cooler drum's own content, then the shakeout gap */
+    for (const s of (k === 'ret' ? ['ret', 'coolCap', 'cool'] : ['cool'])) {
+      const g = s === 'coolCap' ? { v: +LOOP().coolCap || 10, unit: LOOP().coolCapU || 't' } : gapOf(s);
+      tm = backBy(tm, g.v, g.unit);
       if (tm == null) break;
     }
     const rows = LINES().map(l => { const b = tm == null ? null : at(l, 'shake', tm); if (!b) return { l, b: null, r: 0 }; const r = runs(l).find(r => b.t >= r.a && b.t <= r.b); return { l, b: { c: b.c, t: b.t }, r: r ? r.rate : 0 }; });
@@ -100,25 +110,28 @@
   // plant time: replays the booking day in step with the clock (booking starts 08:00)
   const API = () => { try { return window.__dlTrace ? window.__dlTrace.api() : ''; } catch (e) { return ''; } };
   const get = u => fetch(u, { credentials: 'same-origin', headers: { 'x-requested-with': 'digital-loop' } }).then(r => (r.ok ? r.json() : null));
-  // LOOPKEY: which loop the data is for · ON: markers shown (the booking is connected) · CAN: may move and style them
-  let LIVE = false, D0 = 0, LOOPKEY = null, ON = false, CAN = false;
+  // LOOPKEY: which loop the data is for · ON: the booking is connected · CAN: may move and style them
+  // HIDE: the loop's markers are hidden (Hide traceability on canvas, in Component traceability)
+  let LIVE = false, D0 = 0, LOOPKEY = null, ON = false, CAN = false, HIDE = false;
   async function loadLive() {
     const D = window.__dlTrace, key = D ? D.key() : 'demo';
     if (key !== LOOPKEY) {
-      LOOPKEY = key; LIVE = false; st = S(); ON = !D || D.demo(); CAN = ON;
+      LOOPKEY = key; LIVE = false; st = S(); ON = !D || D.demo(); CAN = ON; HIDE = false;
       closePop(); POS = {}; DCFG = dcfg0(); LCFG = {};
       const lay = document.getElementById('Ltrc'); if (lay) lay.innerHTML = '';
-      if (D) D.look().then(x => { if (LOOPKEY !== key || !x) return; POS = x.pos || {}; LCFG = x.layers || {}; if (x.dots) DCFG = Object.assign(dcfg0(), x.dots); CAN = !!x.canChange; }).catch(() => {});
+      if (D) D.look().then(x => { if (LOOPKEY !== key || !x) return; HIDE = !!x.hidden; POS = x.pos || {}; LCFG = x.layers || {}; if (x.dots) DCFG = Object.assign(dcfg0(), x.dots); CAN = !!x.canChange; }).catch(() => {});
     }
     const a = API(); if (!a) return;
     try {
-      const [bk, se, so] = await Promise.all([get(a + '/booking'), get(a + '/settings'), get(a + '/source')]);
+      const [bk, se, so, lk] = await Promise.all([get(a + '/booking'), get(a + '/settings'), get(a + '/source'), get(a + '/look')]);
       if (LOOPKEY !== key) return;
-      ON = !!(so && so.sourceId && so.table);
+      ON = !!(so && so.connected); if (lk) HIDE = !!lk.hidden;
       const rows = (bk && bk.rows) || [];
       const d = new Date(rows.length ? Math.min(...rows.map(r => r.start)) : Date.now()); d.setHours(0, 0, 0, 0); D0 = +d;
       const sl = ((se && se.loops) || [])[0] || {};
-      st = { day0: new Date(D0), loops: [{ id: sl.id || 'L1', lines: sl.lines || [], cycle: sl.cycle || 1500, fifo: !!sl.fifo, coolGap: sl.coolGap || {}, retGap: sl.retGap || {} }],
+      st = { day0: new Date(D0), loops: [{ id: sl.id || 'L1', lines: sl.lines || [], cycle: sl.cycle || 1500, fifo: !!sl.fifo, coolGap: sl.coolGap || {}, retGap: sl.retGap || {},
+          coolCap: sl.coolCap, coolCapU: sl.coolCapU, retCap: sl.retCap, retCapU: sl.retCapU, retCaps: sl.retCaps, retMode: sl.retMode, sandSrc: sl.sandSrc, sandKg: sl.sandKg }],
+        sand: (se && se.sand) || {},
         cfg: Object.fromEntries(Object.entries(sl.pourGap || {}).map(([k, v]) => { const g = (sl.shakeGap || {})[k] || {}; return [k, { pour: v, cool: +g.value || 0, coolU: g.unit === 'min' ? 'min' : 'moulds' }]; })),
         pb: rows.map(r => [r.line, r.componentId, (r.start - D0) / 60000, (r.end - D0) / 60000, r.moulds]) };
       rows.forEach(r => { if (r.componentName) CNAME[r.componentId] = r.componentName; });
@@ -257,17 +270,88 @@
     return Object.entries(m).map(([c, s]) => ({ c, s })).sort((a, b) => b.s - a.s);
   }
   const mouldT = rows => { const on = rows.filter(x => x.b && x.r), t = on.reduce((a, x) => a + x.r, 0); return t ? on.reduce((a, x) => a + x.b.t * x.r, 0) / t : null; };
+  /* 10 Dec: vessel content by capacity. From the inlet, count back mould by mould and add each mould's sand weight
+     until the capacity (t) is reached. Sand per mould: Component Master (Sand Weight, kg) or one fixed value;
+     a component missing from the master uses the fixed value. Settings in st.loops[0]: coolCap, retCap, sandSrc, sandKg; master in st.sand. */
+  const LP = () => (st.loops && st.loops[0]) || {};
+  const sandKg = c => { const L = LP(), fx = +L.sandKg || 1100; if ((L.sandSrc || 'master') === 'fixed') return fx; const m = st.sand && st.sand[c]; return +m > 0 ? +m : fx; };
+  const VN = {};
+  window.oxTraceVesselN = k => { try { const a = mouldT(poolAt(k, now())); if (a == null) return null; vesselEnd(a, k); return VN[k] || null; } catch (e) { return null; } };
+  function vesselEnd(a, k) {
+    const rc = LP().retCaps, rSum = rc ? Object.values(rc).reduce((a, b) => a + (+b || 0), 0) : 0;
+    const capV = +(k === 'cool' ? LP().coolCap : (rSum || LP().retCap)) || (k === 'cool' ? 10 : 30), capU = k === 'ret' && rSum ? 't' : (LP()[k + 'CapU'] || 't');
+    if (capU !== 't') { /* capacity in moulds or minutes: the oldest sand is that many moulds / minutes before the inlet */
+      const b2 = capU === 'min' ? a - capV : timeAtCombined(Math.max(0, combinedAt(a) - capV));
+      let kg = 0, n2 = combinedAt(a), n0 = b2 == null ? 0 : combinedAt(b2), c2 = 0; for (let n = n2; n > n0 && c2 < 20000; n--, c2++) { const tm = timeAtCombined(n); const mix = tm == null ? [] : compAt(tm); kg += mix.length ? mix.reduce((s, x) => s + x.s * sandKg(x.c), 0) : (+LP().sandKg || 1100); }
+      VN[k] = { moulds: Math.round(n2 - n0), kg: Math.round(kg), capT: kg / 1000 }; return b2 == null ? Math.min(...st.pb.map(r => r[2])) : b2; }
+    const cap = capV * 1000;
+    let n = combinedAt(a), rem = cap, it = 0, cnt = 0;
+    while (rem > 0 && n > 0 && it++ < 5000) { const tm = timeAtCombined(n); if (tm == null) break; const mix = compAt(tm); const w = mix.length ? mix.reduce((s, x) => s + x.s * sandKg(x.c), 0) : (+LP().sandKg || 1100); rem -= w; n -= 1; cnt++; }
+    VN[k] = { moulds: cnt, kg: Math.round(cap - Math.max(rem, 0)), capT: cap / 1000 }; /* estimated moulds (boxes) in the vessel now */
+    return n > 0 ? timeAtCombined(n) : Math.min(...st.pb.map(r => r[2]));
+  }
+  window.oxTraceVessel = (k, T) => { try { const a = mouldT(poolAt(k, T == null ? now() : T)); if (a == null) return null; return { from: a, to: vesselEnd(a, k) }; } catch (e) { return null; } };
   function layersOf(k, T, N) {
-    // a = moulding time of the newest sand (inlet / top), b = of the oldest (outlet / bottom)
+    // a = moulding time of the newest sand (inlet / top), b = of the oldest (outlet / bottom), found from the vessel's capacity
     let a, b;
-    if (k === 'cool') { a = mouldT(poolAt('cool', T)); b = mouldT(poolAt('ret', T)); }
-    else { a = mouldT(poolAt('ret', T)); const n = combinedAt(T) - LCY(); b = n < 0 || !st.pb.length ? null : timeAtCombined(n); }
+    a = mouldT(poolAt(k, T));
+    if (a != null) b = vesselEnd(a, k);
     if (a == null) return [];
     if (b == null || b > a) b = a;
     const out = []; for (let i = 0; i < N; i++) out.push(compAt(a - (a - b) * (i + .5) / N)); return out;
   }
   // the layers joined into bands of one component; index 0 = newest (inlet / top)
   function bandsOf(k, T, N) { const L = layersOf(k, T, N), out = []; for (let i = 0; i < N; i++) { const c = (L[i] && L[i][0]) ? L[i][0].c : null, lb = out[out.length - 1]; if (lb && lb.c === c) lb.n++; else out.push({ c, i, n: 1 }); } return out; }
+
+  /* 10 Dec: return sand silos used in turn (retMode 'alt'). Sand from the cooler fills SILO-1 to its capacity, then SILO-2, then SILO-1 again.
+     While one fills, the full one empties to the mixer, oldest sand first (FIFO), at the same rate. Settings: retMode ('pool' | 'alt'),
+     retCaps {siloName: t}. Each silo shows its own layers; the emptying one is marked "to mixer". */
+  let CW = null, CWst = null;
+  function cumW() { // per combined mould n (1..N): cumulative sand kg and the main component
+    if (CWst === st && CW) return CW; CWst = st;
+    const N = Math.floor(combinedAt(Math.max(...st.pb.map(r => r[3])) + 1)), kg = new Float64Array(N + 1), comp = new Array(N + 1);
+    for (let n = 1; n <= N; n++) { const tm = timeAtCombined(n - .5); const mix = tm == null ? [] : compAt(tm); comp[n] = mix[0] ? mix[0].c : null; kg[n] = kg[n - 1] + (mix.length ? mix.reduce((a, x) => a + x.s * sandKg(x.c), 0) : (+LP().sandKg || 1100)); }
+    return (CW = { N, kg, comp });
+  }
+  const retSilos = () => ((DOC && DOC.blocks) || []).filter(b => /return_sand/i.test(b.type || '')).sort((a, b) => num(a.name) - num(b.name));
+  function mixOf(w0, w1) { // components of the sand between cumulative kg w0..w1, newest first
+    const C = cumW(), out = []; if (w1 <= w0) return out;
+    let n = 1; { let lo = 1, hi = C.N; while (lo < hi) { const m = (lo + hi) >> 1; if (C.kg[m] < w0) lo = m + 1; else hi = m; } n = lo; }
+    const by = {}; for (; n <= C.N && C.kg[n - 1] < w1; n++) { const c = C.comp[n] || '?', a = Math.max(w0, C.kg[n - 1]), b2 = Math.min(w1, C.kg[n]); if (!by[c]) { by[c] = { c, kg: 0, n: 0, last: n }; out.push(by[c]); } by[c].kg += b2 - a; by[c].n += (b2 - a) / (C.kg[n] - C.kg[n - 1]); by[c].last = n; }
+    return out.sort((x, y) => y.last - x.last);
+  }
+  function siloState(T) {
+    const S2 = retSilos(); if (!S2.length) return null;
+    const L = LP(), caps = S2.map(b => Math.max(.1, +((L.retCaps || {})[b.name]) || (+L.retCap || 30) / S2.length) * 1000), tot = caps.reduce((a, b) => a + b, 0);
+    const a = mouldT(poolAt('ret', T)); if (a == null) return { silos: S2.map((b, i) => ({ b, cap: caps[i], state: 'empty', mix: [], kg: 0 })) };
+    const C = cumW(), nIn = Math.min(C.N, Math.max(0, combinedAt(a))), fl = Math.floor(nIn), Win = C.kg[fl] + (fl < C.N ? (nIn - fl) * (C.kg[fl + 1] - C.kg[fl]) : 0);
+    const cyc = Math.floor(Win / tot), p = Win - cyc * tot; let k = 0, off = 0; while (k < caps.length - 1 && p >= off + caps[k]) { off += caps[k]; k++; }
+    const filled = p - off, frac = filled / caps[k], out = S2.map((b, i) => ({ b, cap: caps[i], state: 'waiting', mix: [], kg: 0 }));
+    const fS = Win - filled; out[k] = { b: S2[k], cap: caps[k], state: 'filling', kg: filled, mix: mixOf(fS, Win) };
+    // the other silos hold earlier batches; the oldest one empties (FIFO), the rest wait full
+    let end = fS; for (let j = 1; j < S2.length; j++) { const i = (k - j + S2.length * 2) % S2.length, st0 = end - caps[i];
+      if (j === S2.length - 1) { const gone = caps[i] * Math.min(1, frac), w0 = Math.max(0, st0 + gone); out[i] = { b: S2[i], cap: caps[i], state: 'emptying', kg: Math.max(0, end - w0), mix: mixOf(w0, end) }; }
+      else out[i] = { b: S2[i], cap: caps[i], state: 'full', kg: Math.max(0, end - Math.max(0, st0)), mix: mixOf(Math.max(0, st0), end) };
+      end = st0; }
+    if (S2.length === 1) out[0].state = 'filling';
+    return { silos: out };
+  }
+  window.oxTraceSilos = T => { try { return siloState(T == null ? now() : T); } catch (e) { return null; } };
+  function drawSilo(b, T, lay2) {
+    let g = lay2.querySelector('[data-l="' + b.id + '"]'); const v = lc(b.id, 'ret'), bg = document.getElementById('bk_' + b.id);
+    if (!bg) { if (g) g.remove(); return; }
+    if (!g) { g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'trc-l'); g.setAttribute('data-l', b.id); lay2.appendChild(g); wireL(g, b, 'ret', '*ret'); }
+    g.setAttribute('transform', bg.getAttribute('transform') || ''); let bb; try { bb = bg.getBBox(); } catch (e) { return; }
+    const f = v.box || LDEF.ret, x = bb.x + f.fx * bb.width, y = bb.y + f.fy * bb.height, w = f.fw * bb.width, h = f.fh * bb.height;
+    const S3 = siloState(T), me = S3 && S3.silos.find(q => q.b.id === b.id); if (!me) return;
+    const lvl = Math.min(1, me.kg / me.cap), top = y + h * (1 - lvl); let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#9aa19a" opacity=".12"/>`, yy = top;
+    for (const m of me.mix) { const hh = h * lvl * (m.kg / Math.max(1, me.kg)); if (hh <= 0) continue; s += `<rect x="${x}" y="${yy}" width="${w}" height="${hh}" fill="${col(m.c)}" opacity="${v.op}"/><line x1="${x}" y1="${yy}" x2="${x + w}" y2="${yy}" stroke="rgba(255,255,255,.7)" stroke-width="1.2"/>`;
+      const fs = Math.min(w * .14, hh * .6, 14); if (fs >= 5) s += `<text x="${x + w / 2}" y="${yy + hh / 2}" font-size="${fs}" text-anchor="middle" dominant-baseline="central">${esc(String(m.c))}</text>`; yy += hh; }
+    const tag = me.state === 'filling' ? 'filling' : me.state === 'emptying' ? '→ to mixer' : me.state === 'full' ? 'full · waiting' : 'empty';
+    const fs2 = Math.max(8, Math.min(13, w / 9)); s += `<text class="trc-vn" x="${x + w / 2}" y="${y - fs2 * .6}" font-size="${fs2}" text-anchor="middle" style="fill:${me.state === 'emptying' ? '#5F7B17' : '#14161a'};stroke:#fff;stroke-width:3px;paint-order:stroke;font-family:Inter,sans-serif;font-weight:700">${esc(b.name)} · ${tag} · ${(me.kg / 1000).toFixed(1)} t</text>`;
+    s += `<rect class="lbx" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+    if (g.__h !== s) { g.innerHTML = s; g.__h = s; }
+  }
   let ADJ = null, LDRAG = null;
   function drawLayers(b, k, T, lay2, l) {
     let g = lay2.querySelector('[data-l="' + b.id + '"]');
@@ -298,6 +382,7 @@
         if (fs >= 5) s += `<text x="${sx + sw / 2}" y="${sy + sh / 2}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"${rot ? ` transform="rotate(-90 ${sx + sw / 2} ${sy + sh / 2})"` : ''}>${esc(t)}</text>`;
       }
     }
+    { const vn = VN[k]; if (vn && vn.moulds) { const fs2 = Math.max(8, Math.min(13, w / 14)); s += `<text class="trc-vn" x="${x + w / 2}" y="${y - fs2 * .6}" font-size="${fs2}" text-anchor="middle" style="fill:#14161a;stroke:#fff;stroke-width:3px;paint-order:stroke;font-family:Inter,sans-serif;font-weight:600">≈ ${vn.moulds} moulds in ${esc(b.name)}</text>`; } }
     const hs = Math.max(6, Math.min(w, h) * .08);
     s += `<rect class="lbx" x="${x}" y="${y}" width="${w}" height="${h}"/>` + [['tl', x, y], ['tr', x + w, y], ['bl', x, y + h], ['br', x + w, y + h]].map(([c, px, py]) => `<rect class="lh ${c}" data-h="${c}" x="${px - hs / 2}" y="${py - hs / 2}" width="${hs}" height="${hs}" rx="2"/>`).join('');
     if (ADJ === b.id && !PUB()) { const fs = Math.max(8, Math.min(12, w / 18)); s += `<text x="${x}" y="${y - fs * .8}" font-size="${fs}" style="fill:#3F5410;stroke:#fff;stroke-width:3px;paint-order:stroke;font-family:Inter,sans-serif;font-weight:600">Drag to move · corners to resize · click outside when done</text>`; }
@@ -377,9 +462,14 @@
     const x = mm ? +mm[1] : b.x || 0, y = mm ? +mm[2] : b.y || 0, o = POS[b.id] || defPos(b);
     m.setAttribute('transform', `translate(${x + o.dx},${y + o.dy})`);
   }
+  /* 10 Dec: visibility on the canvas (set in trace.html; kept with the loop on the server).
+     Disconnected → no traceability at all. Hidden → markers and layers off; data and oxTraceComp keep working. */
+  const VIS = () => ({ conn: ON, hide: HIDE });
   function paint() {
     if ((window.__dlTrace ? window.__dlTrace.key() : 'demo') !== LOOPKEY) loadLive();
-    if (!ON) { const l0 = document.getElementById('Ltrc'); if (l0) l0.remove(); if (POP) closePop(); return; }
+    { const v = VIS(), off = !v.conn || v.hide;
+      ['Ltrc', 'Ltrl'].forEach(id => { const g = document.getElementById(id); if (g) g.style.display = off ? 'none' : ''; });
+      if (off) { closePop(); const c = document.getElementById('trcCfg'); if (c) c.remove(); return; } }
     const T = now(), vp = document.getElementById('vp');
     if (!vp) return;
     let lay = document.getElementById('Ltrc');
@@ -418,7 +508,7 @@
       }
       const LY = (k === 'cool' || k === 'ret') && lc(b.id, k).show !== 'dot';
       m.style.display = LY ? 'none' : '';
-      if (k === 'cool' || k === 'ret') drawLayers(b, k, T, lay2, l);
+      if (k === 'ret' && LP().retMode === 'alt' && retSilos().length > 1 && lc(b.id, k).show !== 'dot') drawSilo(b, T, lay2); else if (k === 'cool' || k === 'ret') drawLayers(b, k, T, lay2, l);
       if (POP && POP.id === b.id) fillPop();
     }
     const old = document.getElementById('trcStrip'); if (old) old.remove();
@@ -618,6 +708,7 @@
   /* which component is at this machine now (moulding line, pouring line; mixer = the biggest share).
      Component spec limits use it to switch the machine's tag alerts to that component's group limits. */
   window.oxTraceComp = function (id) {
+    if (!VIS().conn) return null; /* disconnected: no running component from traceability */
     try { const T = now(); for (const [b, k, l] of MAP_()) { if (b.id !== id) continue;
       if (l[0] === '*') { const mx = shareAt(l, T).filter(x => x.b).sort((a, c) => c.s - a.s); return mx[0] ? String(mx[0].b.c) : null; }
       const cur = at(l, k, T); return cur ? String(cur.c) : null; } } catch (e) {}

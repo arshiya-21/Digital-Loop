@@ -1466,50 +1466,13 @@ body.present .pbar { box-sizing: border-box; }
 .oxlk .tg { font: 600 8px Inter, system-ui, sans-serif; letter-spacing: .22em; white-space: nowrap; color: #5f7b17; }
 
 /* ======================================================================
- * ORBIX v59 application header — see orbix-shell.mjs
+ * ORBIX frame — see orbix-shell.mjs. No top bar: the side bar carries the
+ * publish pill, the language and the way back, so the studio and the
+ * Administration page run the full height of the window.
  * ==================================================================== */
-body.ox-shell .app {
-  height: calc(100vh - 60px);
-  height: calc(100dvh - 60px);
-  margin-top: 60px;
-}
-.ox-hb {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 57;
-  height: 60px;
-  display: flex; align-items: center; gap: 24px;
-  padding: 0 20px;
-  background: #fff;
-  color: #1f2937;
-  border-bottom: 1px solid #e3e8ef;
-  box-shadow: 0 1px 0 rgba(20, 30, 10, .02), 0 6px 18px -14px rgba(20, 30, 10, .25);
-  font-family: "Inter", "IBM Plex Sans", system-ui, sans-serif;
-  transition: transform .25s ease;
-}
-.ox-logo { display: flex; align-items: center; flex: none; }
+body.ox-shell .app { height: 100vh; height: 100dvh; margin-top: 0; }
 .ox-tabs { display: flex; align-items: center; gap: 4px; height: 100%; }
-/* !important: the studio styles every <button> on the page, and these are buttons. */
-.ox-hb .ox-mod {
-  display: flex; align-items: center; gap: 9px;
-  height: 40px !important; padding: 0 14px !important;
-  border: 0 !important; border-radius: 10px !important; background: none !important;
-  color: #52525b !important; font: 500 15px "Inter", "IBM Plex Sans", system-ui, sans-serif !important;
-  white-space: nowrap; cursor: pointer; box-shadow: none !important;
-}
-.ox-hb .ox-mod[hidden] { display: none !important; }
-.ox-hb .ox-mod:hover { color: #111827 !important; background: #eef1f5 !important; }
-.ox-hb .ox-mod.on { color: #334155 !important; background: #eaf0f7 !important; font-weight: 600 !important; }
-.ox-hb .ox-mod svg { width: 20px; height: 20px; color: #52525b; }
-.ox-hb .ox-mod.on svg { color: #6c8a1d; }
-.ox-r { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13.5px; min-width: 0; }
-.ox-hb .ox-chip {
-  display: inline-flex; align-items: center; height: 34px !important; flex: none;
-  border: 1px solid #e3e8ef !important; border-radius: 999px !important; padding: 0 13px !important;
-  background: #fff !important; color: #3f3f46 !important; font: 500 13.5px "Inter", system-ui, sans-serif !important;
-  white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: none !important;
-}
-.ox-hb .ox-live { font-size: 13px !important; flex: none; }
 .ox-chip:hover { border-color: #a7cc3c; color: #111827; background: #f8fafc; }
-.ox-plant { cursor: default; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .ox-live { display: flex; gap: 6px; align-items: center; font: 500 12.5px "IBM Plex Mono", monospace; color: #16a34a; white-space: nowrap; }
 .ox-live .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
 .ox-live #oxClk { color: #3f3f46; }
@@ -1520,68 +1483,7 @@ body.ox-shell .app {
   border: 1px solid #5f7b17; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
   font: 600 12.5px "Inter", system-ui, sans-serif;
 }
-/* The cockpit's lines, in the header: the studio's line strip, dressed as ORBIX chips.
-   The plant is the chip beside it; Administration is the header's tab; Back is the
-   header's own link — so the strip shows the line picker and, for admins, the publish pill. */
-/* Nothing in the header shrinks into its neighbour: every item keeps its own
-   width, and the least needed ones give way on narrower screens (below). */
-.ox-hb { gap: 18px !important; }
-.ox-hb .ox-r { gap: 8px !important; flex-wrap: nowrap; }
-.ox-hb .ox-r > * { flex: none; }
-.ox-hb .ox-tabs, .ox-hb .ox-logo { flex: none; }
-.ox-hb .ox-mod svg { width: 18px; height: 18px; }
-.ox-hb .ox-lines { display: flex; align-items: center; flex: none; }
-.ox-hb .ox-lines .dl-linebar { gap: 8px; margin: 0; padding: 0; flex: none; }
-.ox-hb .ox-lines .dl-linebar > * { flex: none; }
-.ox-hb .ox-av { width: 30px; height: 30px; font-size: 12px; }
-.ox-hb .ox-lines #dlPlant,
-.ox-hb .ox-lines .dl-back,
-.ox-hb .ox-lines .dl-adm-btn { display: none !important; }
-.ox-hb .ox-lines #dlLine {
-  height: 34px; min-width: 0; width: auto; max-width: 200px;
-  padding: 0 30px 0 13px; border: 1px solid #e3e8ef; border-radius: 999px;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;
-  appearance: none; -webkit-appearance: none;
-  color: #1f2937; font: 500 13.5px Inter, system-ui, sans-serif; cursor: pointer;
-}
-.ox-hb .ox-lines #dlLine:hover { border-color: #a7cc3c; }
-.ox-hb .ox-lines .dl-publish { height: 30px; border-radius: 999px; font-size: 12px; padding: 0 12px; white-space: nowrap; }
-.ox-hb .ox-user { display: flex; align-items: center; gap: 8px; }
-.ox-hb .ox-who { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
-.ox-hb .ox-who b { font: 600 13px Inter, system-ui, sans-serif; color: #111827; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
-.ox-hb .ox-who small { font: 500 11px Inter, system-ui, sans-serif; color: #5f7b17; white-space: nowrap; }
-.ox-hb .ox-back { font-weight: 600 !important; color: #2c4458 !important; }
-.ox-hb .ox-back:hover { color: #111827 !important; }
-.ox-hb .ox-plant { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Where ORBIX has "Plant 1 ▾": the foundry above, the line below (a dropdown of
-   every line, or the one line's name), in a single chip. */
-.ox-hb .ox-place {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px;
-  height: 42px; padding: 0 6px 0 14px;
-  border: 1px solid #e3e8ef; border-radius: 12px; background: #fff;
-}
-.ox-hb .ox-place.single { padding-right: 14px; }
-.ox-hb .ox-place:hover { border-color: #a7cc3c; }
-.ox-hb .ox-place > small {
-  font: 700 9.5px Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
-  color: #6b7686; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; line-height: 1.1;
-}
-.ox-hb .ox-place .ox-oneline { font: 600 13.5px Inter, system-ui, sans-serif; color: #1f2937; white-space: nowrap; line-height: 1.2; }
-.ox-hb .ox-place.single .ox-lines { display: none; }
-.ox-hb .ox-place .ox-lines #dlLine {
-  height: 20px !important; min-width: 0; max-width: 220px;
-  padding: 0 22px 0 0 !important; border: 0 !important; border-radius: 0 !important;
-  background-color: transparent !important; background-position: right 4px center !important;
-  font: 600 13.5px Inter, system-ui, sans-serif !important; color: #1f2937; line-height: 20px;
-}
-.ox-hb .ox-pub:empty { display: none; }
-.ox-hb .ox-pub .dl-publish { height: 30px; border-radius: 999px; font-size: 12px; padding: 0 12px; white-space: nowrap; }
-/* ORBIX's spacing on the right: a few items, evenly apart. */
-.ox-hb .ox-r { gap: 14px !important; }
-/* The way back lives in the publish bar, before Exit. The header shows it whenever
-   that bar cannot be seen: while designing, and over the Administration page. */
-body.present:not(.dl-adm-on) .ox-hb .ox-back { display: none !important; }
+/* The publish bar's "Back", before Exit: the way out while the side bar is put away. */
 body.dl-orbix-bar.present #pbar .ox-bk {
   display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 9px;
   background: #eef1f5; color: #2c4458; font: 600 13px Inter, "IBM Plex Sans", system-ui, sans-serif;
@@ -1589,30 +1491,11 @@ body.dl-orbix-bar.present #pbar .ox-bk {
 }
 body.dl-orbix-bar.present #pbar .ox-bk:hover { background: #e2e8f0; color: #111827; }
 body.dl-orbix-bar.present #pbar .ox-bk .ox-i { margin-right: 6px; }
-/* Narrower screens: the least needed item goes first. */
-@media (max-width: 1750px) { .ox-hb .ox-fs { display: none !important; } }
-@media (max-width: 1600px) { .ox-hb .ox-who { display: none; } }
-@media (max-width: 1450px) { .ox-hb .ox-pub { display: none !important; } }
-@media (max-width: 1250px) { .ox-hb .ox-live { display: none !important; } .ox-hb .ox-mod .ox-lb { display: none; } }
-
-/* The publish view is the plant and its bar; the header slides away, as in ORBIX. */
-body.ox-shell.present .ox-hb { transform: translateY(-102%); }
-body.ox-shell.present .app { height: 100vh; height: 100dvh; margin-top: 0; }
-/* Administration page and its bar sit under the ORBIX header. */
-body.ox-shell .dl-adm { top: 60px; }
-body.ox-shell .dl-adm-bar { top: 60px; }
-body.ox-shell.dl-adm-on.dl-adm-card #modal { top: 108px; }
-body.ox-shell.present .dl-adm, body.ox-shell.present .dl-adm-bar { top: 0; }
-body.ox-shell.present.dl-adm-on.dl-adm-card #modal { top: 48px; }
-/* While Administration is open the header is shown even from the publish view. */
-body.ox-shell.present.dl-adm-on .ox-hb { transform: none; }
-body.ox-shell.present.dl-adm-on .dl-adm { top: 60px; }
-body.ox-shell.present.dl-adm-on .dl-adm-bar { top: 60px; }
-body.ox-shell.present.dl-adm-on.dl-adm-card #modal { top: 108px; }
-/* The header's Administration tab replaces the strip's button there. */
+/* The Administration page and its bar start at the top of the window. */
+body.ox-shell .dl-adm, body.ox-shell .dl-adm-bar { top: 0; }
+body.ox-shell.dl-adm-on.dl-adm-card #modal { top: 48px; }
+/* The side bar's Administration tab replaces the strip's button. */
 body.ox-shell .dl-linebar:not(.dl-in-publish) .dl-adm-btn { display: none !important; }
-@media (max-width: 1200px) { .ox-live, .ox-fs { display: none; } }
-@media (max-width: 900px) { .ox-mod .ox-lb { display: none; } .ox-hb { gap: 10px; padding: 0 10px; } }
 
 .dl-adm-btn {
   display: inline-flex;
@@ -1750,6 +1633,23 @@ body.dl-adm-on .dl-adm { display: block; }
 .dl-adm .cc-card .cc-ps { grid-area: ps; justify-self: end; }
 .dl-adm .cc-line { grid-area: sb; font-size: 12.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl-adm .cc-go { grid-area: go; justify-self: end; display: flex; align-items: center; gap: 5px; font: 600 12.5px Inter, sans-serif; color: #0f172a; }
+/* Fault alarm sound: a switch at the top right of the page, beside the title. */
+.dl-adm .cc .adh { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dl-adm .adm-snd {
+  flex: none; display: inline-flex; align-items: center; gap: 10px; margin-top: 4px; height: 40px; padding: 0 14px;
+  border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #0f172a; cursor: pointer;
+  font: 600 14px Inter, sans-serif; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+}
+.dl-adm .adm-snd:hover { border-color: #b9cc7a; background: #fafcf5; }
+.dl-adm .adm-snd:focus-visible { outline: 2px solid #9cc22f; outline-offset: 2px; }
+.dl-adm .adm-snd svg { color: #334155; }
+.dl-adm .adm-snd-k { width: 38px; height: 22px; padding: 2px; border-radius: 999px; background: #cbd5e1; transition: background .15s; box-sizing: border-box; }
+.dl-adm .adm-snd-k > span { display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .25); transition: transform .15s; }
+.dl-adm .adm-snd[aria-checked="true"] .adm-snd-k { background: #6c8a1d; }
+.dl-adm .adm-snd[aria-checked="true"] .adm-snd-k > span { transform: translateX(16px); }
+.dl-adm .adm-snd-s { min-width: 24px; font-weight: 600; color: #067647; }
+.dl-adm .adm-snd[aria-checked="false"] .adm-snd-s { color: #b54708; }
+.dl-adm .adm-snd[aria-checked="false"] svg { color: #94a3b8; }
 .dl-adm .cc-p { flex: none; font: 600 11.5px Inter, sans-serif; border-radius: 999px; padding: 2px 8px; white-space: nowrap; border: 1px solid transparent; }
 .dl-adm .cc-p.ok { background: #ecfdf3; color: #067647; border-color: #abefc6; }
 .dl-adm .cc-p.warn { background: #fffaeb; color: #b54708; border-color: #fedf89; }
@@ -1803,7 +1703,6 @@ body.dl-adm-on.dl-adm-card #mbox {
 }
 body.dl-adm-on.dl-adm-card #mbox > .mclose { display: none !important; }
 
-
 @media (max-width: 700px) {
   .dl-adm-in { padding: 20px 16px 32px; }
   .dl-adm-cards { grid-template-columns: 1fr; }
@@ -1855,8 +1754,6 @@ body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish #dlLine{height:36px;bo
 body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish .dl-back,body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish .dl-adm-btn{height:36px!important;border-radius:9px!important}
 @media (max-width:1560px){body.dl-orbix-bar.present #pbar .ox-left > button:not(#pMon):not(#pAlarm) .ox-l,body.dl-orbix-bar.present #pbar .ox-left .p10t{display:none!important}body.dl-orbix-bar.present #pbar .ox-left > button:not(#pMon):not(#pAlarm) .ox-i{margin-right:0}body.dl-orbix-bar.present #pbar .pinfo #pState{max-width:150px}body.dl-orbix-bar.present #pbar .dl-adm-btn span{display:none}}
 @media (max-width:1180px){body.dl-orbix-bar.present #pbar .pinfo #pState{display:none}body.dl-orbix-bar.present #pbar .ox-seg .ox-l{display:none}body.dl-orbix-bar.present #pbar .ox-seg .ox-i{margin-right:0}}
-/* "Show header": the ORBIX header over the plant in the publish view. */
-body.ox-shell.present.ox-hb-open .ox-hb{transform:none}
 
 /* ---------------------------------------------------------------------------
    Equipment KPIs (ORBIX kpi.js, see kpi.mjs). Its pages — Equipment KPI
@@ -1871,9 +1768,6 @@ body.ox-shell.present.ox-hb-open .ox-hb{transform:none}
 #dlAdmPage .ox-view > .ph > p { color: #5b6678; margin: 0 0 22px; }
 /* The KPI dialogs and pop-overs sit over the Administration page as well as the studio. */
 #kpDlg, #kpTour, .kp-pop, #kpToast { z-index: 70; }
-/* "✦ What's new" (the KPI tour) in the ORBIX header. */
-#oxHeader #kpNew { flex: none; }
-@media (max-width: 1500px) { #oxHeader #kpNew { display: none; } }
 
 /* ---------------------------------------------------------------------------
    Loading — ORBIX's: the spinning ORBIX mark on black, then the plant.
@@ -1886,15 +1780,12 @@ body.ox-shell.present.ox-hb-open .ox-hb{transform:none}
 #dlLocked:not(.dl-stage2):not(.dl-failed) .ox-load-hb,
 #dlLocked:not(.dl-stage2):not(.dl-failed) #dlLockedReason { visibility: hidden; }
 #dlLocked:not(.dl-stage2):not(.dl-failed) .ox-load-mark { filter: drop-shadow(0 0 14px rgba(156,194,47,.5)); }
-/* Stage 2 (ORBIX's "Opening Live Cockpit…"): white, under the ORBIX header, while the plant is opened. */
+/* Stage 2 (ORBIX's "Opening Digital Twin…"): white, beside the side bar, while the plant is opened. */
 #dlLocked.dl-stage2.dl-locked-screen, #dlLocked.dl-failed.dl-locked-screen { background: #f4f2f1 !important; }
-#dlLocked .ox-load-hb { position: absolute; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: center; gap: 22px; padding: 0 24px; background: #fff; border-bottom: 1px solid #e3e8ef; box-shadow: 0 6px 18px -14px rgba(20,30,10,.25); }
-#dlLocked .ox-load-hb .oxlk { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1; }
-#dlLocked .ox-load-hb .oxlk .co { font: 700 9.5px Inter, system-ui, sans-serif; letter-spacing: .18em; color: #111827; }
-#dlLocked .ox-load-hb .oxlk img { height: 24px; width: auto; display: block; }
-#dlLocked .ox-load-hb .oxlk .tg { font: 600 8px Inter, system-ui, sans-serif; letter-spacing: .22em; color: #5f7b17; white-space: nowrap; }
-#dlLocked .ox-load-tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; background: #eaf0f7; color: #334155; font: 600 15px Inter, system-ui, sans-serif; }
-#dlLocked .ox-load-tab svg { color: #6c8a1d; }
+/* The side bar's place, dark and narrow as the Digital Twin opens with it, so the page does not jump when it arrives. */
+#dlLocked .ox-load-hb { position: absolute; top: 0; left: 0; bottom: 0; width: 72px; display: flex; justify-content: center; padding-top: 18px; background: #17191d; }
+#dlLocked .ox-load-hb img { width: 32px; height: 32px; display: block; }
+#dlLocked.dl-stage2, #dlLocked.dl-failed { padding-left: 72px; }
 #dlLocked .dl-locked-card { background: none !important; border: 0 !important; box-shadow: none !important; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; max-width: 520px; padding: 0 !important; }
 #dlLocked .dl-locked-eyebrow, #dlLocked .dl-locked-card h1 { display: none !important; }
 #dlLocked .ox-load-mark { width: 84px; height: 84px; display: block; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite; }
@@ -1904,8 +1795,10 @@ body.ox-shell.present.ox-hb-open .ox-hb{transform:none}
 @keyframes oxSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #dlLocked .ox-load-mark { animation: none; } }
 
-/* Opening another loop or line: ORBIX's "Opening Live Cockpit…" over the plant. */
+/* Opening another loop or line: ORBIX's "Opening Digital Twin…" over the plant. */
 #oxLoad { position: fixed; inset: 0; z-index: 8000; display: grid; place-items: center; background: rgba(244, 242, 241, .92); transition: opacity .3s, visibility .3s; }
+/* Beside the side bar, which stays in view while another line opens. */
+body.ox-shell:not(.present) #oxLoad { left: var(--ox-rw); }
 #oxLoad.done { opacity: 0; visibility: hidden; pointer-events: none; }
 #oxLoad > div { display: flex; flex-direction: column; align-items: center; gap: 12px; font: 600 14px Inter, system-ui, sans-serif; color: #5f6066; }
 #oxLoad img { width: 64px; height: 64px; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite; }
@@ -1946,3 +1839,148 @@ body.dl-adm-on:not(.dl-adm-card) > .app { content-visibility: hidden; }
 /* Component spec limits: Low-Low and High-High sit outside Min – Max (orbix/kpi.js, port-kpi.mjs). Narrower, and red-tinted: they are the Critical limits. */
 .rg input.cs-x { width: 54px; color: #b42318; }
 .rg input.cs-x::placeholder { color: #e8a5a0; }
+
+/* ======================================================================
+ * ORBIX side bar (10 Dec, "SandMan pattern, dark") — orbix-shell.mjs
+ * The logo, who is signed in and the plant, the modules, the publish pill,
+ * the language and the way back, and at the foot the LIVE clock and Full
+ * screen. Narrow (icons only, 72px) until its button widens it (252px). There
+ * is no top bar: the studio and the Administration page start beside it.
+ * ==================================================================== */
+body.ox-shell { --ox-rw: 252px; }
+body.ox-shell.ox-rc { --ox-rw: 72px; }
+.ox-rail {
+  position: fixed; left: 0; top: 0; bottom: 0; z-index: 59; width: var(--ox-rw);
+  display: flex; flex-direction: column; overflow: visible;
+  background: #17191d; color: #c9cdd3; font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+}
+.ox-rail svg { width: 16px; height: 16px; flex: none; }
+.ox-rail .ox-rtop { display: flex; align-items: center; justify-content: space-between; padding: 18px 14px 14px 18px; }
+.ox-rail .ox-rmk { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ox-rail .ox-rmk img { width: 32px; height: 32px; display: block; }
+.ox-rail .ox-rmk b { display: block; font: 800 18px Inter, "Segoe UI", sans-serif; letter-spacing: .6px; color: #fff; line-height: 1.05; }
+.ox-rail .ox-rmk small { display: block; margin-top: 4px; font: 700 8.5px Inter, "Segoe UI", sans-serif; letter-spacing: .22em; color: #9cc22f; }
+.ox-rail .ox-rcol {
+  width: 28px !important; height: 28px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important;
+  background: #1f2226 !important; color: #9aa0a8 !important; display: grid; place-items: center; cursor: pointer; box-shadow: none !important;
+}
+.ox-rail .ox-rcol:hover { color: #fff !important; background: #2a2d32 !important; }
+.ox-rail .ox-rcol svg { width: 15px; height: 15px; }
+/* who is signed in, and the plant and its line */
+.ox-rail .ox-rus { margin: 0 12px 14px; border-radius: 12px; overflow: hidden; background: #1f2226; border: 1px solid #2a2d32; }
+.ox-rail .ox-me { display: flex; align-items: center; gap: 11px; padding: 10px 12px; }
+.ox-rail .ox-av {
+  position: relative; width: 36px; height: 36px; border: 0; font: 700 12.5px Inter, sans-serif;
+  background: linear-gradient(135deg, #8db32a, #3f5410); box-shadow: none;
+}
+.ox-rail .ox-av::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; border: 2px solid #1f2226; }
+.ox-rail .ox-tx { line-height: 1.3; min-width: 0; }
+.ox-rail .ox-tx b { display: block; font: 600 14px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.ox-rail .ox-tx span { font: 500 12px Inter, sans-serif; color: #9aa0a8; }
+.ox-rail .ox-place { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #2a2d32; background: #1b1e22; }
+.ox-rail .ox-place .ox-fi { color: #9cc22f; }
+.ox-rail .ox-v { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ox-rail .ox-v small { font: 500 11px Inter, sans-serif; color: #6f757d; margin-bottom: 1px; }
+.ox-rail .ox-pv { font: 500 13px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-oneline { font: 500 12.5px Inter, sans-serif; color: #a3a8b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-place.single .ox-lines { display: none; }
+.ox-rail .ox-lines .dl-linebar { display: flex; margin: 0; padding: 0; gap: 0; }
+.ox-rail .ox-lines #dlPlant, .ox-rail .ox-lines .dl-back, .ox-rail .ox-lines .dl-adm-btn { display: none !important; }
+.ox-rail .ox-lines #dlLine {
+  width: 100%; max-width: 100%; height: 22px; margin-top: 2px; padding: 0 20px 0 0; border: 0; border-radius: 0;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa0a8' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 2px center;
+  color: #a3a8b0; font: 500 12.5px Inter, sans-serif;
+}
+.ox-rail .ox-lines #dlLine:hover { color: #fff; }
+.ox-rail .ox-lines #dlLine option { color: #1f2937; background: #fff; }
+/* the modules */
+.ox-rail .ox-tabs { display: flex; flex-direction: column; height: auto; gap: 0; padding: 8px 0; border-top: 1px solid #26292e; flex: 1; min-height: 0; overflow: auto; }
+.ox-rail .ox-mod {
+  position: relative; display: flex !important; align-items: center; gap: 12px; width: 100%;
+  height: 42px !important; padding: 0 16px 0 18px !important; border: 0 !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; text-align: left; white-space: nowrap; cursor: pointer;
+  color: #c9cdd3 !important; font: 500 14px Inter, "Segoe UI", sans-serif !important;
+}
+.ox-rail .ox-mod[hidden] { display: none !important; }
+.ox-rail .ox-mod svg { width: 19px; height: 19px; color: #8b9098; }
+.ox-rail .ox-mod:hover { background: #1f2226 !important; color: #fff !important; }
+.ox-rail .ox-mod.on { background: #22262b !important; color: #fff !important; font-weight: 600 !important; }
+.ox-rail .ox-mod.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #9cc22f; }
+.ox-rail .ox-mod.on svg { color: #9cc22f; }
+/* the foot: LIVE clock, Full screen */
+.ox-rail .ox-rbot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 12px 18px; border-top: 1px solid #26292e; }
+.ox-rail .ox-live {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  color: #86efac; font: 600 12px Inter, sans-serif; background: rgba(34, 197, 94, .1); border: 1px solid rgba(34, 197, 94, .25);
+}
+.ox-rail .ox-live .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .2); }
+.ox-rail .ox-live #oxClk { color: #86efac; }
+.ox-rail .ox-ric { display: flex; gap: 2px; }
+.ox-rail .ox-ric button {
+  width: 30px !important; height: 30px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important;
+  background: none !important; color: #9aa0a8 !important; display: grid; place-items: center; cursor: pointer; box-shadow: none !important;
+}
+.ox-rail .ox-ric button:hover { background: #1f2226 !important; color: #fff !important; }
+/* narrow: icons only */
+body.ox-rc .ox-rail .ox-rtop { flex-direction: column; gap: 12px; padding: 18px 0 14px; }
+body.ox-rc .ox-rail .ox-rmk > span, body.ox-rc .ox-rail .ox-tx, body.ox-rc .ox-rail .ox-place,
+body.ox-rc .ox-rail .ox-mod .ox-lb, body.ox-rc .ox-rail .ox-live { display: none !important; }
+body.ox-rc .ox-rail .ox-rcol svg { transform: rotate(180deg); }
+body.ox-rc .ox-rail .ox-rus { margin: 0 auto 12px; border: 0; background: none; }
+body.ox-rc .ox-rail .ox-me { padding: 4px; justify-content: center; }
+body.ox-rc .ox-rail .ox-mod { justify-content: center; padding: 0 !important; }
+body.ox-rc .ox-rail .ox-rbot { flex-direction: column; gap: 6px; padding: 10px 0; }
+body.ox-rc .ox-rail .ox-ric { flex-direction: column; }
+
+/* Above the LIVE clock: the publish pill, the language and the way back to SandMan (no top bar). */
+.ox-rail .ox-rx { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px 12px 18px; border-top: 1px solid #26292e; }
+.ox-rail .ox-pub:empty { display: none; }
+.ox-rail .ox-pub .dl-publish { width: 100%; justify-content: center; height: 32px; border-radius: 999px; font-size: 12.5px; padding: 0 12px; white-space: nowrap; }
+.ox-rail .ox-lang { display: flex; }
+.ox-rail .ox-lang .oxl { display: flex; width: 100%; }
+.ox-rail .ox-lang .oxl-b, .ox-rail .ox-rback {
+  width: 100%; height: 34px !important; padding: 0 12px !important; display: flex !important; align-items: center; gap: 8px;
+  border: 1px solid #2f3338 !important; border-radius: 999px !important; background: #1f2226 !important; box-shadow: none !important;
+  color: #d4d7dc !important; font: 500 13px Inter, "Segoe UI", sans-serif !important; white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.ox-rail .ox-lang .oxl-b svg { width: 15px; height: 15px; }
+.ox-rail .ox-lang .oxl-n { flex: 1; text-align: left; }
+.ox-rail .ox-lang .oxl-b:hover, .ox-rail .ox-rback:hover { border-color: #9cc22f !important; color: #fff !important; background: #24282d !important; }
+/* The language menu opens upwards, beside the side bar's edge rather than under the window's. */
+.ox-rail .ox-lang .oxl-m { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
+/* narrow: icons only — the pill keeps its coloured dot, the language its globe, the way back its arrow */
+body.ox-rc .ox-rail .ox-rx { align-items: center; padding: 10px 0; }
+body.ox-rc .ox-rail .ox-pub .dl-publish { width: 30px; height: 30px; padding: 0; gap: 0; font-size: 0; }
+body.ox-rc .ox-rail .ox-lang, body.ox-rc .ox-rail .ox-lang .oxl { width: 34px; }
+body.ox-rc .ox-rail .ox-lang .oxl-b, body.ox-rc .ox-rail .ox-rback { width: 34px; padding: 0 !important; justify-content: center; }
+body.ox-rc .ox-rail .ox-lang .oxl-b > span, body.ox-rc .ox-rail .ox-rback .ox-lb { display: none; }
+body.ox-rc .ox-rail .ox-lang .oxl-m { bottom: 0; left: calc(100% + 10px); }
+
+/* The thin top bar after it: the page title (and the studio's mode), then the publish pill, the language, the way back. */
+
+/* The studio and the Administration page start after the side bar. */
+body.ox-shell .app { margin-left: var(--ox-rw); }
+body.ox-shell .dl-adm, body.ox-shell .dl-adm-bar { left: var(--ox-rw); }
+body.ox-shell.dl-adm-on.dl-adm-card #modal { left: var(--ox-rw); }
+
+/* Publish view: the plant has the whole screen. The bar's side-bar button brings the side bar back over it,
+   as in ORBIX; so does the Administration page opened from there. */
+body.ox-shell.present .app { margin-left: 0; }
+body.ox-shell.present .ox-rail { transform: translateX(-102%); }
+body.ox-shell.present.ox-hb-open .ox-rail, body.ox-shell.present.dl-adm-on .ox-rail { transform: none; }
+body.ox-shell.present:not(.dl-adm-on) .dl-adm, body.ox-shell.present:not(.dl-adm-on) .dl-adm-bar { left: 0; }
+
+@media (max-width: 900px) {
+  body.ox-shell { --ox-rw: 72px; }
+  .ox-rail .ox-rmk > span, .ox-rail .ox-tx, .ox-rail .ox-place, .ox-rail .ox-mod .ox-lb, .ox-rail .ox-live, .ox-rail .ox-rcol,
+  .ox-rail .ox-lang .oxl-b > span, .ox-rail .ox-rback .ox-lb { display: none !important; }
+  .ox-rail .ox-mod { justify-content: center; padding: 0 !important; }
+  .ox-rail .ox-rbot, .ox-rail .ox-ric { flex-direction: column; }
+}
+
+/* Component spec limits — where a process's groups and running component come from (port-kpi.mjs csLinkBar). */
+#csPage .cs2-link { display: flex; flex-wrap: wrap; gap: 10px 32px; padding: 14px 20px; }
+#csPage .cs2-lk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+#csPage .cs2-lkl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #5F7B17; }
+#csPage .cs2-lkv { font-weight: 600; }

@@ -2,25 +2,27 @@ import { session, canAdminister } from './session.mjs'
 import * as admin from './admin.mjs'
 
 /**
- * The ORBIX v59 application header, around the Digital Loop studio.
+ * The ORBIX application frame, around the Digital Loop studio.
  *
- * ORBIX wraps its plant screen in a white header: the ORBIX logo, the modules
- * (Live Cockpit · Data Management · Administration), and on the right Full
- * screen, the plant, a LIVE clock, Sign out and the user's initials. In ORBIX
- * the studio runs in an iframe under it; here the studio is this page, so the
- * header is put above it and the studio is given the rest of the height.
+ * ORBIX puts its modules in a dark side bar on the left: logo, the signed-in
+ * user, the plant and line, the modules, then the publish pill, the language
+ * and the way back, and a LIVE clock with Full screen at the foot. There is no
+ * top bar. The side bar folds to icons and starts narrow, so the drawing has
+ * the room; only its own button widens it, and it stays as it was left while
+ * moving between modules (a reload starts it narrow again). In ORBIX the studio runs
+ * in an iframe beside it; here the studio is this page, so the page is moved
+ * right by the side bar's width (the studio's own .rail is its tool strip,
+ * hence ox-rail here).
  *
  * Digital Loop's own version of it:
- *   - no Data Management (not part of Digital Loop);
+ *   - no Maintenance or Data Management (not part of this drop);
  *   - Administration only for whoever may use it (admin, or ticked in
  *     SandMan user access) and it opens the Administration page (admin.mjs);
- *   - the plant is the foundry from the session, and the line strip (every
- *     line of the cockpit, the publish pill) lives in this header in every view;
- *   - the signed-in user (name and role) is shown by the avatar;
+ *   - the plant is the foundry from the session, with the line picker under it;
  *   - "Back to SandMan" takes the place of ORBIX's Sign out.
  *
- * In the publish view the header slides away, as it does in ORBIX: an
- * operator sees the plant and the bar under it.
+ * In the publish view the side bar slides away, as in ORBIX: an operator sees
+ * the plant and the bar under it, whose side-bar button brings it back.
  */
 
 const $ = selector => document.querySelector(selector)
@@ -31,6 +33,9 @@ const ICON = {
 }
 const svg = name =>
   `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${ICON[name]}</svg>`
+/** A line icon from one path, as ORBIX's side bar draws them. */
+const line = (d, cls = '') =>
+  `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
 
 const initials = name =>
   String(name || '?').split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'
@@ -47,10 +52,10 @@ function brand() {
   const wm = $('.brandA .wm')
   if (wm && wm.textContent !== 'ORBIX') wm.textContent = 'ORBIX'
   const sub = $('.brandA .bsub')
-  if (sub && sub.textContent !== 'Live Cockpit') sub.textContent = 'Live Cockpit'
+  if (sub && sub.textContent !== 'Digital Twin') sub.textContent = 'Digital Twin'
   const crumb = $('.docA .bc')
   if (crumb && crumb.textContent !== 'ORBIX ›') crumb.textContent = 'ORBIX ›'
-  if (document.title !== 'ORBIX — Live Cockpit') document.title = 'ORBIX — Live Cockpit'
+  if (document.title !== 'ORBIX — Digital Twin') document.title = 'ORBIX — Digital Twin'
 }
 
 function build() {
@@ -79,35 +84,51 @@ function build() {
   // The studio rewrites its header from time to time; keep the brand on it.
   setInterval(brand, 2000)
 
-  const header = document.createElement('header')
-  header.id = 'oxHeader'
-  header.className = 'ox-hb'
-  header.innerHTML = `
-    <span class="oxlk l ox-logo" aria-label="MPM Infosoft ORBIX — Live plant intelligence">
-      <span class="co">MPM INFOSOFT</span>
-      <img src="sandman/orbix/ox-lockup-light.png" alt="ORBIX">
-      <span class="tg">LIVE PLANT INTELLIGENCE</span>
-    </span>
+  /*
+   * ORBIX's side bar (10 Dec, "SandMan pattern, dark"): the logo, who is signed
+   * in and the plant, the modules, and at the foot the LIVE clock and Full
+   * screen. Narrow (icons only) on the Digital Twin, which gets the
+   * width; wide on Administration. `ox-rail`, not ORBIX's `rail`: the studio
+   * already has a `.rail` of its own (its tool strip) on this page.
+   */
+  const rail = document.createElement('aside')
+  rail.id = 'oxRail'
+  rail.className = 'ox-rail'
+  rail.setAttribute('aria-label', 'Modules')
+  rail.innerHTML = `
+    <div class="ox-rtop">
+      <span class="ox-rmk" aria-label="ORBIX by MPM Infosoft"><img src="sandman/orbix/ox-mark.png" alt=""><span><b>ORBIX</b><small>MPM INFOSOFT</small></span></span>
+      <button type="button" class="ox-rcol" id="oxRailBtn">${line('M15 6l-6 6 6 6')}</button>
+    </div>
+    <div class="ox-rus">
+      <div class="ox-me" id="oxUser"><span class="ox-av" id="oxAv"></span><span class="ox-tx"><b id="oxName"></b><span id="oxRole"></span></span></div>
+      <div class="ox-place" id="oxPlace">
+        ${line('M3 21V10l6 4V10l6 4V4h6v17z M7 17h2M12 17h2M17 17h1', 'ox-fi')}
+        <span class="ox-v">
+          <small>Plant</small><span class="ox-pv" id="oxFoundry"></span>
+          <span class="ox-lines" id="oxLineSlot" aria-label="Production line"></span>
+          <b class="ox-oneline" id="oxOneLine" hidden></b>
+        </span>
+      </div>
+    </div>
     <nav class="ox-tabs" aria-label="Modules">
-      <button type="button" class="ox-mod on" data-ox="cockpit">${svg('cockpit')}<span class="ox-lb">Live Cockpit</span></button>
-      <button type="button" class="ox-mod" data-ox="admin" hidden>${svg('admin')}<span class="ox-lb">Administration</span></button>
+      <button type="button" class="ox-mod on" data-ox="cockpit" title="Digital Twin">${svg('cockpit')}<span class="ox-lb">Digital Twin</span></button>
+      <button type="button" class="ox-mod" data-ox="admin" title="Administration" hidden>${svg('admin')}<span class="ox-lb">Administration</span></button>
     </nav>
-    <div class="ox-r">
-      <button type="button" class="ox-chip ox-fs" id="oxFsBtn" title="Use the whole screen">⛶ Full screen</button>
-      <span class="ox-place" id="oxPlace">
-        <small id="oxFoundry"></small>
-        <span class="ox-lines" id="oxLineSlot" aria-label="Production line"></span>
-        <b class="ox-oneline" id="oxOneLine" hidden></b>
-      </span>
+    <div class="ox-rx">
       <span class="ox-pub" id="oxPubSlot"></span>
+      <span class="ox-lang" id="oxLangSlot"></span>
+      <a class="ox-rback" id="oxBack" href="/" title="Leave Digital Loop and go back to SandMan">${line('M15 18l-6-6 6-6')}<span class="ox-lb">Back to SandMan</span></a>
+    </div>
+    <div class="ox-rbot">
       <span class="ox-live"><span class="dot"></span>LIVE · <span id="oxClk"></span></span>
-      <span class="ox-user" id="oxUser">
-        <span class="ox-av" id="oxAv"></span>
+      <span class="ox-ric">
+        <button type="button" id="oxFsBtn" title="Full screen" aria-label="Full screen">${line('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}</button>
       </span>
-      <a class="ox-chip ox-back" id="oxBack" href="/" title="Leave Digital Loop and go back to SandMan">‹ Back to SandMan</a>
     </div>`
-  document.body.prepend(header)
-  document.body.classList.add('ox-shell')
+
+  document.body.prepend(rail)
+  document.body.classList.add('ox-shell', 'ox-rc')
 
   // Where ORBIX says "Plant 1 ▾": the foundry on top, the line under it —
   // a dropdown of every line of the cockpit, or just its name when there is one.
@@ -122,8 +143,10 @@ function build() {
   }
   const name = session.user?.name || session.user?.sandmanUserId || ''
   $('#oxAv').textContent = initials(name)
-  // Initials only, as ORBIX shows them; who it is, and the role, on hover.
+  // Who is signed in and their role, as ORBIX's side bar shows them (initials only when it is narrow).
   const role = session.user?.role === 'admin' ? 'Administrator' : 'Operator'
+  $('#oxName').textContent = name
+  $('#oxRole').textContent = role
   $('#oxUser').title = `${name} · ${role}`
 
   // The way back: the same address the studio's own Back uses, out of SandMan's frame.
@@ -131,25 +154,30 @@ function build() {
   $('#oxBack').href = back?.href || session.sandmanUrl || '/'
   if (back?.target) $('#oxBack').target = back.target
 
-  // Every line of this cockpit, in the header: the line strip lives here now.
+  // Every line of this cockpit, in the side bar under the plant: the line strip lives here now.
   const strip = $('#dlLineBar')
   if (strip) {
     strip.classList.remove('dl-in-publish')
     $('#oxLineSlot').append(strip)
-    // The publish pill (administrators) sits beside the place, not under it.
+    // The publish pill (administrators) sits above the LIVE clock.
     const pill = $('#dlPublish')
     if (pill) $('#oxPubSlot').append(pill)
   }
 
-  const adminTab = header.querySelector('[data-ox="admin"]')
+  const adminTab = rail.querySelector('[data-ox="admin"]')
   adminTab.hidden = !canAdminister()
-  header.querySelector('[data-ox="cockpit"]').onclick = () => admin.isOpen() && admin.close()
+  rail.querySelector('[data-ox="cockpit"]').onclick = () => admin.isOpen() && admin.close()
   adminTab.onclick = () => (admin.isOpen() ? null : admin.open())
 
   $('#oxFsBtn').onclick = toggleFull
   document.addEventListener('fullscreenchange', () => {
-    $('#oxFsBtn').textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen'
+    const label = document.fullscreenElement ? 'Exit full screen' : 'Full screen'
+    $('#oxFsBtn').title = label
+    $('#oxFsBtn').setAttribute('aria-label', label)
   })
+  $('#oxRailBtn').onclick = () => setRail(!document.body.classList.contains('ox-rc'))
+  // Narrow on every load; not remembered, so a reload is back to the default.
+  setRail(true)
 
   const tick = () => { $('#oxClk').textContent = new Date().toLocaleTimeString('en-GB') }
   tick()
@@ -160,14 +188,15 @@ function build() {
   syncTabs()
 
   /*
-   * In the publish view the header is shown only while somebody has asked for
-   * it ("Show header" in the bar), and goes away again at the next thing they
-   * do: a press anywhere outside the header — the loop, a bar button, a dialog
-   * — or a change of view (Design and back, the Administration page closing).
+   * In the publish view the side bar is shown only while somebody has asked
+   * for it (the side-bar button in the bar), and goes away again at the next
+   * thing they do: a press anywhere outside it — the loop, a bar button, a
+   * dialog — or a change of view (Design and back, the Administration page
+   * closing).
    */
   document.addEventListener('pointerdown', event => {
     if (!document.body.classList.contains('ox-hb-open')) return
-    if (event.target.closest?.('#oxHeader, #oxHd')) return
+    if (event.target.closest?.('#oxRail, #oxHd')) return
     hideHeader()
   }, true)
   let wasPresent = document.body.classList.contains('present')
@@ -178,21 +207,74 @@ function build() {
       hideHeader()
     }
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+
+  languages()
 }
 
-/** Put the header away (publish view) and let the bar's header button say so. */
+/**
+ * ORBIX's language switch (English / 中文 / 日本語 / Deutsch — sandman/orbix/i18n.js,
+ * ported by frontend/studio/port-i18n.mjs): in the side bar, above the LIVE
+ * clock. The language is the person's own, kept in their browser.
+ * Pages in frames (Component traceability, the KPI pages) follow it too.
+ */
+function languages() {
+  const load = src => new Promise((done, fail) => {
+    const script = document.createElement('script')
+    script.src = src
+    script.onload = done
+    script.onerror = fail
+    document.head.appendChild(script)
+  })
+  load('sandman/orbix/i18n-dict.js')
+    .then(() => load('sandman/orbix/i18n.js'))
+    .then(() => {
+      const I = window.ORBIX_I18N
+      if (!I) return
+      I.mount($('#oxLangSlot'))
+      // In English nothing is watched (the Digital Twin changes its text many times a second).
+      const watchFrame = frame => { try { if (I.lang() !== 'en' && frame.contentDocument?.body) I.watch(frame.contentDocument) } catch { /* another site's frame */ } }
+      document.querySelectorAll('iframe').forEach(watchFrame)
+      // A frame's load event does not bubble, but it does pass the document while capturing.
+      document.addEventListener('load', event => { if (event.target?.tagName === 'IFRAME') watchFrame(event.target) }, true)
+      // A language picked while a frame is open: that frame follows at once (the switch has set it by now).
+      document.addEventListener('click', event => {
+        if (event.target.closest?.('.oxl-m [data-l]')) document.querySelectorAll('iframe').forEach(watchFrame)
+      })
+    })
+    .catch(() => { /* no switch: the page stays in English */ })
+}
+
+/** Put the side bar away (publish view) and let the bar's side-bar button say so. */
 function hideHeader() {
   document.body.classList.remove('ox-hb-open')
   document.getElementById('oxHd')?.classList.remove('on')
 }
 
+/** The tab that is on follows the Administration page. The side bar's width is left as it is. */
 function syncTabs() {
   const on = document.body.classList.contains('dl-adm-on')
   document.querySelectorAll('.ox-mod').forEach(button =>
     button.classList.toggle('on', (button.dataset.ox === 'admin') === on))
 }
 
-/** The publish bar's header button: show or hide this header over the plant (ORBIX "▾ Show header"). */
+/** Narrow (icons only) or wide side bar. The plant drawing beside it is told its room changed. */
+function setRail(narrow) {
+  const was = document.body.classList.contains('ox-rc')
+  document.body.classList.toggle('ox-rc', narrow)
+  const button = document.getElementById('oxRailBtn')
+  if (button) {
+    button.title = narrow ? 'Expand the side bar' : 'Collapse the side bar'
+    button.setAttribute('aria-label', button.title)
+    button.setAttribute('aria-expanded', String(!narrow))
+  }
+  // The drawing beside it changed width — except in the publish view, where the side bar
+  // lies over the plant and nothing under it moved, so a refit there would be wasted work.
+  if (was !== narrow && !document.body.classList.contains('present')) {
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+  }
+}
+
+/** The publish bar's side-bar button: show or hide the side bar over the plant. */
 export function toggleHeader() {
   const open = document.body.classList.toggle('ox-hb-open')
   document.getElementById('oxHd')?.classList.toggle('on', open)
@@ -226,10 +308,10 @@ export function toggleFull() {
 }
 
 /**
- * Put the ORBIX header on the page. Called once the session is known and the
+ * Put the ORBIX side bar on the page. Called once the session is known and the
  * line strip exists, so the plant and the way back can be read from it.
  */
 export function installShell() {
-  if ($('#oxHeader')) return
+  if ($('#oxRail')) return
   build()
 }
