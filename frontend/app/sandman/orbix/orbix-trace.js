@@ -460,8 +460,11 @@
     const g = document.getElementById('bk_' + b.id);
     const t = (g && g.getAttribute('transform')) || '', mm = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(t);
     const x = mm ? +mm[1] : b.x || 0, y = mm ? +mm[2] : b.y || 0, o = POS[b.id] || defPos(b);
-    m.setAttribute('transform', `translate(${x + o.dx},${y + o.dy})`);
+    sa(m, 'transform', `translate(${x + o.dx},${y + o.dy})`);
   }
+  /* the markers are refreshed every second: write an attribute only when it changed, so a refresh with nothing new
+     does not make the browser lay out and redraw the whole canvas */
+  function sa(el, k, v) { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); }
   /* 10 Dec: visibility on the canvas (set in trace.html; kept with the loop on the server).
      Disconnected → no traceability at all. Hidden → markers and layers off; data and oxTraceComp keep working. */
   const VIS = () => ({ conn: ON, hide: HIDE });
@@ -489,10 +492,10 @@
       const m = lay.querySelector('[data-b="' + b.id + '"]') || makeDot(b, k, l, lay);
       place(m, b);
       const d = dc(b.id), c = d.color || (cur ? col(cur.c) : '#9aa19a');
-      m.children[1].setAttribute('r', d.r * 1.7); m.children[2].setAttribute('r', d.r);
+      sa(m.children[1], 'r', d.r * 1.7); sa(m.children[2], 'r', d.r);
       m.children[2].style.strokeWidth = Math.max(1, d.r / 4);
-      m.children[1].setAttribute('stroke', c);
-      m.children[2].setAttribute('fill', c);
+      sa(m.children[1], 'stroke', c);
+      sa(m.children[2], 'fill', c);
       m.classList.toggle('still', !d.blink);
       // component number beside the dot (mixer: the biggest share, "+n" for the other lines)
       const nm = m.querySelector('.nm');
@@ -502,9 +505,9 @@
       if (lab) {
         const t = nm.lastChild, fs = Math.max(9, Math.min(13, d.r * 1.6));
         if (t.textContent !== lab) t.textContent = lab;
-        t.setAttribute('x', d.r + 9); t.setAttribute('y', fs * 0.36); t.setAttribute('font-size', fs);
+        sa(t, 'x', d.r + 9); sa(t, 'y', fs * 0.36); sa(t, 'font-size', fs);
         const w = lab.length * fs * 0.62 + 10;
-        const rc = nm.firstChild; rc.setAttribute('x', d.r + 4); rc.setAttribute('y', -fs * 0.8); rc.setAttribute('width', w); rc.setAttribute('height', fs * 1.6); rc.setAttribute('stroke', c);
+        const rc = nm.firstChild; sa(rc, 'x', d.r + 4); sa(rc, 'y', -fs * 0.8); sa(rc, 'width', w); sa(rc, 'height', fs * 1.6); sa(rc, 'stroke', c);
       }
       const LY = (k === 'cool' || k === 'ret') && lc(b.id, k).show !== 'dot';
       m.style.display = LY ? 'none' : '';

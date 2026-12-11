@@ -461,12 +461,20 @@ const setHTML = (el, h) => {
     el.innerHTML = h;
     el._h = h;
     // a blinking status lamp drawn again blinks in step with the others (one shared 1 s clock)
-    if (h.includes('slamp blink'))
-      el.querySelectorAll('.slamp.blink .sl-lit, .slamp.blink .sl-glow').forEach(e =>
-        e.getAnimations().forEach(a => (a.startTime = 0)),
-      );
+    if (h.includes('slamp blink')) lampResync();
   }
 };
+/* Once per frame, however many lamps were drawn: getAnimations() brings the whole page's style and layout up to date,
+   and setting startTime invalidates it again, so doing it lamp by lamp cost one full layout per lamp (≈430 layouts,
+   1.3 s of frozen screen with 144 alarms). One read of every animation, then the writes. */
+let lampResyncQ = 0;
+function lampResync() {
+  if (lampResyncQ) return;
+  lampResyncQ = requestAnimationFrame(() => {
+    lampResyncQ = 0;
+    for (const a of document.getAnimations()) if (a.animationName === 'slBlink' && a.startTime !== 0) a.startTime = 0;
+  });
+}
 function renderCanvas() {
   if (typeof renderPageFrame === 'function') setTimeout(renderPageFrame, 0); // v8.9 publish page frame
   const svg = $('#cv');

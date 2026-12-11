@@ -130,7 +130,7 @@ smlibUrl = function (id, v, pal, paint, lv) {
 function smLvSync(b, g) {
   if (!g) return;
   const k = lvKey(b);
-  g.querySelectorAll('image.smi').forEach(el => {
+  g.querySelectorAll('.smi[data-smi]').forEach(el => {
     const p = el.getAttribute('data-smi').split('|');
     if ((p[4] || '') === k) return;
     p[4] = k;

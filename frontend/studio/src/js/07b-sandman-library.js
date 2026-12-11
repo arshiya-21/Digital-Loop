@@ -145,13 +145,18 @@ function smlibDraw(d, w, h, b) {
   // v3.2 — the picture is attached by smlibHydrate (no huge data: strings inside the markup = fast rendering)
   const lv = live && typeof lvKey === 'function' ? lvKey(b) : ''; // v9.47 — fill at the vessel's level
   const img = (v, c) => `<image class="smi ${c}" data-smi="${id}|${v}|${pal}|${paint}${lv ? '|' + lv : ''}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+  /* the moving pictures (running, fault) are drawn into the page itself, not as <image>: a picture with motion in it
+     is a separate document with its own 60 Hz clock outside the page's frames, and twenty of them kept the page busy
+     all the time — the publish view hung. Filled only while shown (27zs-inline-drawings.js). */
+  const mov = (v, c) => `<svg class="smi ${c}" data-smi="${id}|${v}|${pal}|${paint}${lv ? '|' + lv : ''}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"></svg>`;
   const run = live && d.anim2,
     flt = live && d.st;
-  return `<g class="smw${run ? ' has-run' : ''}${flt ? ' has-fault' : ''}">${img('still', 'smi-still')}${run ? img('run', 'smi-run') : ''}${flt ? img('fault', 'smi-fault') : ''}</g>`;
+  return `<g class="smw${run ? ' has-run' : ''}${flt ? ' has-fault' : ''}">${img('still', 'smi-still')}${run ? mov('run', 'smi-run') : ''}${flt ? mov('fault', 'smi-fault') : ''}</g>`;
 }
 const smlibSet = el => {
   const [id, v, pal, paint, lv, dk] = el.getAttribute('data-smi').split('|'),
     u = smlibUrl(id, v, pal, paint, lv, dk); // v9.47: lv = level key (19b-level-fill.js) · v9.83: dk = drive key (27e)
+  if (el.tagName === 'svg') return smiWant(el, u); // drawn into the page (27zs-inline-drawings.js)
   if (el.getAttribute('href') !== u) el.setAttribute('href', u);
 };
 // library tiles get their picture only when scrolled into view (the canvas is drawn at once)
@@ -165,13 +170,13 @@ const smlibIO = () =>
             es.forEach(e => {
               if (!e.isIntersecting) return;
               SMLIB_IO.unobserve(e.target);
-              e.target.querySelectorAll('image[data-smi]').forEach(smlibSet);
+              e.target.querySelectorAll('.smi[data-smi]').forEach(smlibSet);
             }),
           { root: document.getElementById('libMain'), rootMargin: '300px 0px' },
         )
       : null);
 function smlibHydrate(root) {
-  (root || document).querySelectorAll('image[data-smi]').forEach(el => {
+  (root || document).querySelectorAll('.smi[data-smi]').forEach(el => {
     const tile = el.closest('#lib .pal');
     if (tile && smlibIO()) {
       if (el.hasAttribute('href')) smlibSet(el); // already shown: keep it up to date (colour switch)
@@ -185,8 +190,8 @@ new MutationObserver(ms => {
   for (const m of ms)
     for (const n of m.addedNodes) {
       if (n.nodeType !== 1) continue;
-      if (n.matches && n.matches('image[data-smi]')) smlibHydrate(n.parentNode);
-      else if (n.querySelector && n.querySelector('image[data-smi]')) smlibHydrate(n);
+      if (n.matches && n.matches('.smi[data-smi]')) smlibHydrate(n.parentNode);
+      else if (n.querySelector && n.querySelector('.smi[data-smi]')) smlibHydrate(n);
     }
 }).observe(document.documentElement, { childList: true, subtree: true });
 /* connection points exactly where the drawing has them (picture is fitted with "meet") */

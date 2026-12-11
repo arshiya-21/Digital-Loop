@@ -61,7 +61,7 @@ smlibUrl = function (id, v, pal, paint, lv, dk) {
       if (k && k[0] === 's') g.style.setProperty('--drv', k.slice(1));
       else g.style.removeProperty('--drv');
     }
-    g.querySelectorAll('image.smi-run').forEach(el => {
+    g.querySelectorAll('.smi-run[data-smi]').forEach(el => {
       const p = el.getAttribute('data-smi').split('|');
       while (p.length < 6) p.push('');
       if (p[5] === k) return;

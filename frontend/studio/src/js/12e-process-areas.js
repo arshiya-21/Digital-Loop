@@ -267,11 +267,10 @@ const CP_BADGE_COL = { out: '#d93636', overdue: '#c2410c', due: '#a16207', ok: '
 function cpDrawBadges() {
   const L = $('#Lpbadge');
   if (!L) return;
-  if (PREF.pbadge === false || !DOC.cps || CPPICK) {
-    L.innerHTML = '';
-    return;
-  }
-  L.innerHTML = DOC.cps
+  /* written only when a badge changed: rewriting the layer every second made the browser lay out and redraw the
+     whole canvas (every moving drawing with it) on each live update */
+  if (PREF.pbadge === false || !DOC.cps || CPPICK) return setHTML(L, '');
+  const h = DOC.cps
     .filter(p => p.area && B(p.area))
     .map(p => {
       const z = B(p.area),
@@ -291,6 +290,7 @@ function cpDrawBadges() {
       return `<g class="pbadge" data-pid="${p.id}" transform="translate(${x},${y})"><title>${esc(p.name)} · ${esc(lab)} — open Process &amp; SOP</title><rect width="${tw}" height="20" rx="10" fill="#fff" stroke="${col}" stroke-width="1.4"/><circle cx="12" cy="10" r="4" fill="${col}"/><text x="21" y="14" style="font:600 11px var(--sans);fill:${col}">${esc(txt)}</text></g>`;
     })
     .join('');
+  setHTML(L, h);
 }
 $('#Lpbadge').addEventListener(
   'pointerdown',
