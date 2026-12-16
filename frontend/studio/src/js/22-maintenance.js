@@ -98,7 +98,9 @@ function mntState(p) {
     due = null;
   if (p.days && p.last) {
     due = new Date(mntDate(p.last).getTime() + p.days * 864e5);
-    dl = (due - now) / 864e5;
+    /* "last done" is kept as a date, so the task is due by the end of its due day — counting from midnight made a
+       daily check done at 5 pm overdue at midnight, 7 hours later (same rule on the phone: machine-card.js) */
+    dl = (due.getTime() + (String(p.last).length <= 10 ? 864e5 : 0) - now) / 864e5;
   }
   if (p.hours && p.lastH != null && p.lastH !== '') {
     const ch = mntHours(p.blk);
@@ -117,6 +119,11 @@ function mntState(p) {
   const text = st === 'paused' ? 'Paused' : st === 'new' ? 'No record yet — log when it was last done' : parts.join(' · ');
   const score = st === 'paused' ? 1e9 : st === 'new' ? -0.5 : Math.min(dl != null ? dl : 1e6, hl != null ? hl / 16 : 1e6);
   return { st, dl, hl, due, text, score };
+}
+/* how late an overdue task is, in days: by date, or by running hours at 16 h a day when only the hours are over */
+function mntLateDays(s) {
+  const d = Math.max(s.dl != null && s.dl < 0 ? -s.dl : 0, s.hl != null && s.hl < 0 ? -s.hl / 16 : 0);
+  return Math.max(1, Math.ceil(d));
 }
 const MNT_STN = { over: 'Overdue', soon: 'Due soon', ok: 'OK', new: 'No record', paused: 'Paused' };
 /* work-order standards (CMMS practice): priority, status workflow, failure codes (ISO 14224 style) */
@@ -265,7 +272,7 @@ function mntBadge() {
       if (st === 'over') n++;
       else if (st === 'soon') soon++;
     });
-    n += mntOpenWO().length;
+    n += mntOpenWO().filter(e => B(e.blk)).length; // machines still in the loop, as the overdue tasks
     low = (M.parts || []).filter(pt => pt.min != null && pt.min !== '' && +pt.stock <= +pt.min).length;
   }
   ['#vMnt', '#pMnt'].forEach(id => {
@@ -328,9 +335,9 @@ function mntKpi(blk) {
   const L = M.log.filter(e => e.status !== 'cancelled' && (!blk || e.blk === blk) && mntDate(e.date) >= t0);
   const pm = L.filter(e => e.plan && e.kind !== 'repair' && e.kind !== 'breakdown');
   const onTime = pm.filter(e => !(e.late > 0)).length;
-  const missed = M.plans.filter(p => (!blk || p.blk === blk) && mntState(p).st === 'over').length;
+  const missed = M.plans.filter(p => (blk ? p.blk === blk : B(p.blk)) && mntState(p).st === 'over').length;
   const bd = L.filter(e => e.kind === 'breakdown');
-  const rep = L.filter(e => e.kind === 'repair' && e.wo);
+  const rep = L.filter(e => e.kind === 'repair'); // every repair, as MTTR on the Reliability tab
   const down = L.reduce((s, e) => s + (+e.down || 0), 0);
   const cost = L.reduce((s, e) => s + mntCostOf(e).tot, 0);
   return { cost, jobs: L.length, pmOn: pm.length + missed ? Math.round((onTime / (pm.length + missed)) * 100) : null, bd: bd.length, down, mttr: rep.length ? Math.round(rep.reduce((s, e) => s + (+e.down || 0), 0) / rep.length) : null };
@@ -830,7 +837,7 @@ function mntRelStats(per) {
     .filter(r => r.f || r.down)
     .sort((a, c) => c.f - a.f || c.down - a.down);
   const pm = L.filter(e => e.plan && e.kind !== 'repair' && e.kind !== 'breakdown');
-  const overNow = M.plans.filter(p => mntState(p).st === 'over').length;
+  const overNow = M.plans.filter(p => B(p.blk) && mntState(p).st === 'over').length; // machines still in the loop, as the badge
   const lab = k => L.filter(k).reduce((a, e) => a + (+e.labHrs || 0), 0);
   const plannedLab = lab(e => e.kind === 'pm' || e.kind === 'insp' || e.kind === 'ovh'),
     allLab = lab(e => e.kind !== 'breakdown');
@@ -849,7 +856,7 @@ function mntRelStats(per) {
     rows,
     pmComp: pm.length + overNow ? Math.round((pm.filter(e => !(e.late > 0)).length / (pm.length + overNow)) * 100) : null,
     plannedPct: allLab ? Math.round((plannedLab / allLab) * 100) : null,
-    backlog: mntOpenWO().length + M.plans.filter(p => mntState(p).st === 'over').length,
+    backlog: mntOpenWO().filter(e => B(e.blk)).length + overNow,
     resp,
     fails,
     mtbf: fails ? Math.max(0, opH - L.filter(e => e.kind === 'repair').reduce((a, e) => a + (+e.down || 0), 0) / 60) / fails : null,
@@ -1206,12 +1213,16 @@ function mntForm(opts, host) {
     if (p) {
       const s = mntState(p);
       e.plan = p.id;
-      if (s.st === 'over') e.late = Math.max(1, Math.ceil(-(s.dl != null ? s.dl : s.hl / 16)));
-      p.last = d.slice(0, 10);
-      if (e.hours != null) p.lastH = e.hours;
-      else {
-        const hh = mntHours(b2);
-        if (p.hours && hh) p.lastH = Math.round(hh.v);
+      if (s.st === 'over') e.late = mntLateDays(s);
+      /* a job logged with an earlier date is kept in the log but does not wind "last done" back (the server keeps
+         the later one too, so the studio, the server and the phone agree) */
+      if (!p.last || d.slice(0, 10) >= String(p.last).slice(0, 10)) {
+        p.last = d.slice(0, 10);
+        if (e.hours != null) p.lastH = e.hours;
+        else {
+          const hh = mntHours(b2);
+          if (p.hours && hh) p.lastH = Math.round(hh.v);
+        }
       }
     }
     if (wo) {

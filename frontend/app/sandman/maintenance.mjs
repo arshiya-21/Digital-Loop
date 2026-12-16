@@ -183,16 +183,27 @@ async function pull() {
       m.log[at] = e; sent.set(`w:${e.id}`, sig(e)); changed = true
     }
   }
+  /*
+   * A plan or part added elsewhere (another studio) is taken in. It used to be skipped, and this studio's next save
+   * — which removes from the server whatever it does not have — deleted it again. One this studio has removed and
+   * not yet sent (it is in `sent`) stays removed.
+   */
   for (const p of answer.plans) {
     const at = m.plans.findIndex(x => x.id === p.id)
-    if (at < 0) continue
+    if (at < 0) {
+      if (!sent.has(`p:${p.id}`)) { m.plans.push(p); sent.set(`p:${p.id}`, sig(p)); changed = true }
+      continue
+    }
     if (clean(`p:${p.id}`, m.plans[at]) && sig(m.plans[at]) !== sig(p)) {
       m.plans[at] = p; sent.set(`p:${p.id}`, sig(p)); changed = true
     }
   }
   for (const q of answer.parts) {
     const at = m.parts.findIndex(x => x.id === q.id)
-    if (at < 0) continue
+    if (at < 0) {
+      if (!sent.has(`s:${q.id}`)) { m.parts.push(q); sent.set(`s:${q.id}`, sig(q)); changed = true }
+      continue
+    }
     if (clean(`s:${q.id}`, m.parts[at]) && sig(m.parts[at]) !== sig(q)) {
       m.parts[at] = q; sent.set(`s:${q.id}`, sig(q)); changed = true
     }

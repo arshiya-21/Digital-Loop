@@ -55,8 +55,9 @@ function mntLife(b) {
   const L12 = L.filter(e => mntDate(e.date) >= t12);
   const last = k => L.filter(e => e.kind === k).reduce((x, e) => (!x || mntDate(e.date) > mntDate(x.date) ? e : x), null);
   const lastPM = L.filter(e => e.kind === 'pm' || e.kind === 'insp').reduce((x, e) => (!x || mntDate(e.date) > mntDate(x.date) ? e : x), null);
-  const bd = L.filter(e => e.kind === 'breakdown' && e.stop !== false),
-    bd12 = L12.filter(e => e.kind === 'breakdown' && e.stop !== false);
+  // a failure = a service request where the machine stopped (the same rule as the Reliability tab)
+  const bd = L.filter(e => e.kind === 'breakdown' && !!e.stop),
+    bd12 = L12.filter(e => e.kind === 'breakdown' && !!e.stop);
   const rep12 = L12.filter(e => e.kind === 'repair'),
     repAll = L.filter(e => e.kind === 'repair');
   const cost = list => list.reduce((s, e) => s + mntCostOf(e).tot, 0);

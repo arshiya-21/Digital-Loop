@@ -36,13 +36,14 @@ const MAX_ROWS = 50000
 const FRESH_MS = 60_000
 
 /** Table and column names go into the statement, so only plain names pass (as ORBIX: letters, digits, _, space). */
-const NAME = /^[A-Za-z_][A-Za-z0-9_ ]{0,63}$/
-const COLS = ['line', 'componentId', 'componentName', 'date', 'startTime', 'endTime', 'totalMouldMade', 'foundryLine', 'deleted']
+export const NAME = /^[A-Za-z_][A-Za-z0-9_ ]{0,63}$/
+const COLS = ['line', 'componentId', 'componentName', 'date', 'startTime', 'endTime', 'totalMouldMade', 'foundryLine', 'deleted', 'shift']
 const NEED = ['componentId', 'startTime', 'endTime', 'totalMouldMade']
 /** SandMan's production booking table, as ORBIX fills it in. */
 export const DEFAULT_COLUMNS = {
   line: 'temp_line', componentId: 'component_id', componentName: '', date: 'date', startTime: 'start_time',
   endTime: 'end_time', totalMouldMade: 'total_mould', foundryLine: 'foundry_line_id', deleted: 'deleted',
+  shift: '', // optional: chosen on the page when the table has one
 }
 
 const DIALECTS = {
@@ -77,10 +78,10 @@ const DIALECTS = {
 DIALECTS.mariadb = DIALECTS.mysql
 DIALECTS.azuresql = DIALECTS.sqlserver
 
-const dialectOf = row => DIALECTS[row?.engine] || null
+export const dialectOf = row => DIALECTS[row?.engine] || null
 
 /** `schema.table` or `db.schema.table`, every part a plain name. */
-function tableRef(D, table, database) {
+export function tableRef(D, table, database) {
   const parts = String(table || '').split('.').map(x => x.trim()).filter(Boolean)
   if (!parts.length || parts.length > 3 || !parts.every(x => NAME.test(x))) return null
   if (database && parts.length === 1 && NAME.test(database)) parts.unshift(database)
@@ -130,7 +131,7 @@ export function buildStatement(row, source, { since, top, order = true } = {}) {
     `${c.date ? D.day(col(c.date)) : 'NULL'} AS d, ` +
     `${c.date ? D.time(col(c.startTime)) : D.stamp(col(c.startTime))} AS s, ` +
     `${c.date ? D.time(col(c.endTime)) : D.stamp(col(c.endTime))} AS e, ` +
-    `${col(c.totalMouldMade)} AS moulds ` +
+    `${col(c.totalMouldMade)} AS moulds, ${c.shift ? col(c.shift) : 'NULL'} AS sh ` +
     `FROM ${t} b WHERE ${where.join(' AND ')}` +
     // Test connection reads a few rows unsorted, so the database can stop at the first ones it finds
     (order ? ` ORDER BY ${c.date ? `${col(c.date)}, ${col(c.startTime)}` : col(c.startTime)}` : '')
@@ -142,16 +143,44 @@ export function buildStatement(row, source, { since, top, order = true } = {}) {
 const hm = v => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? +m[1] * 60 + +m[2] : null }
 const pad = n => String(n).padStart(2, '0')
 
-/** "2026-11-10" and "04:18:37" (or a whole "2026-11-10 04:18:37") → ms, on the plant's (this server's) clock. */
-function wall(day, time) {
+/** An IANA zone this server knows, like Asia/Kolkata. */
+export function validZone(tz) {
+  if (!tz || typeof tz !== 'string' || tz.length > 64) return false
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true } catch { return false }
+}
+
+/*
+ * Booking times are the plant's wall clock with no zone on them. They used to be
+ * read on this server's clock, and a server on UTC put every run 5½ hours late
+ * for an IST plant: at 14:23 the canvas showed the run booked 08:19–09:09.
+ * The zone is the plant's: saved with the source from the browser that saved it,
+ * else DL_PLANT_TZ, else this server's own.
+ */
+const zoneOf = source => (validZone(source?.tz) && source.tz) || (validZone(process.env.DL_PLANT_TZ) && process.env.DL_PLANT_TZ) || ''
+const FMT = new Map()
+function offsetIn(tz, ms) {
+  if (!FMT.has(tz)) {
+    FMT.set(tz, new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }))
+  }
+  const p = Object.fromEntries(FMT.get(tz).formatToParts(ms).map(x => [x.type, x.value]))
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000
+}
+
+/** "2026-11-10" and "04:18:37" (or a whole "2026-11-10 04:18:37") → ms, on the plant's clock. */
+function wall(day, time, tz = '') {
   const text = day ? `${day} ${time}` : String(time || '')
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(text)
   if (!m) return NaN
-  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime()
+  if (!tz) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime()
+  const naive = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))
+  const first = naive - offsetIn(tz, naive)
+  return naive - offsetIn(tz, first) // a second pass settles a wall time next to a DST change
 }
 
 /** The first day the read covers, in the form the statement compares with. */
-function sinceOf(days, at = Date.now()) {
+export function sinceOf(days, at = Date.now()) {
   const d = new Date(at - days * 864e5)
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   return { day, stamp: `${day} 00:00:00` }
@@ -180,29 +209,59 @@ function lineOf(raw, map, lines) {
 export function toRuns(rows, source, lines, at = Date.now()) {
   const map = source?.lineNames && typeof source.lineNames === 'object' ? source.lineNames : {}
   const dayStart = hm(source?.dayStart)
+  const tz = zoneOf(source)
   const out = []
   for (const r of rows) {
     let a, b
     if (r.d) {
       const sa = hm(r.s), sb = hm(r.e)
-      a = wall(r.d, r.s)
-      b = r.e ? wall(r.d, r.e) : at
+      a = wall(r.d, r.s, tz)
+      b = r.e ? wall(r.d, r.e, tz) : at
       // the production day starts at the first shift: earlier clock times are the next morning
       if (dayStart != null && sa != null && sa < dayStart) a += 864e5
       if (r.e && dayStart != null && sb != null && sb < dayStart) b += 864e5
     } else {
-      a = wall('', r.s)
-      b = r.e ? wall('', r.e) : at
+      a = wall('', r.s, tz)
+      b = r.e ? wall('', r.e, tz) : at
     }
     if (r.e && b < a) b += 864e5 // a run that crosses midnight
     const moulds = Number(r.moulds)
     const run = {
       line: lineOf(r.line, map, lines), componentId: String(r.componentId ?? '').trim(),
       componentName: String(r.componentName ?? '').trim(), start: a, end: b, moulds,
+      // what continuous rows must share to be joined (as consumptionTimestamp.py: Date + Shift)
+      day: r.d ? String(r.d) : '', shift: r.sh == null ? '' : String(r.sh).trim().toUpperCase(),
     }
     if (run.line && run.componentId && Number.isFinite(a) && Number.isFinite(b) && b > a && moulds > 0) out.push(run)
   }
-  return out
+  return joinContinuous(out)
+}
+
+/*
+ * Continuous booking rows are one run, as the plant's consumption matching does
+ * (consumptionTimestamp.py): on the same line, the same component booked again
+ * from the very minute its previous row ended is the same run carrying on, so
+ * it becomes one window, first start to last end, its moulds added together.
+ * Only rows of the same booking date and shift are joined (the shift when the
+ * table has a Shift column chosen). A gap, or another component in between,
+ * starts a new run. The moulds are then
+ * spread over the whole window rather than row by row.
+ */
+export function joinContinuous(runs) {
+  const sorted = runs.slice().sort((x, y) => (x.line < y.line ? -1 : x.line > y.line ? 1 : x.start - y.start))
+  const out = []
+  for (const r of sorted) {
+    const prev = out[out.length - 1]
+    if (prev && prev.line === r.line && prev.componentId === r.componentId && prev.day === r.day && prev.shift === r.shift && prev.end === r.start) {
+      prev.end = r.end
+      prev.moulds += r.moulds
+      if (!prev.componentName) prev.componentName = r.componentName
+    } else {
+      out.push({ ...r })
+    }
+  }
+  for (const r of out) { delete r.day; delete r.shift }
+  return out.sort((x, y) => x.start - y.start)
 }
 
 /* --------------------------------------------------------- the drawing ---*/
@@ -260,13 +319,14 @@ export async function configOf(loopId) {
     source: parse(row?.source, null),
     settings: parse(row?.settings, null),
     look: parse(row?.look, null),
+    consumption: parse(row?.consumption, null),
     updatedAt: row?.updated_at || null,
   }
 }
 
 /** Write one part of a loop's configuration (source, settings or look). */
 export async function saveConfig(loopId, part, value, actor) {
-  if (!['source', 'settings', 'look'].includes(part)) throw new Error('unknown part')
+  if (!['source', 'settings', 'look', 'consumption'].includes(part)) throw new Error('unknown part')
   await db.prepare(
     `INSERT INTO trace_config (design_id, ${part}, updated_by, updated_at) VALUES (?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE ${part} = VALUES(${part}), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)`
@@ -288,7 +348,56 @@ export async function connectionOf(foundryId, sourceId) {
 
 /** loopId → { at, readAt, runs, prepared, error, reading } — every screen and the alert checker share it. */
 const cache = new Map()
-export const forget = loopId => cache.delete(loopId)
+/** Loops whose next read must be a new one: Refresh, or the source or settings just saved. */
+const fresh = new Set()
+export const forget = loopId => { cache.delete(loopId); fresh.add(loopId); zoned.delete(loopId) }
+
+/*
+ * The plant's timezone, learnt from the screens that show the loop.
+ *
+ * Booking times are plant wall clock with no zone on them, and this server's
+ * own clock is not the plant's (UTC on the live server: every run 5½ hours
+ * late). The rest of Digital Loop lets the operator's browser read such times
+ * as its local time; here the server needs the zone itself (alerts, the
+ * mixer's answer), so the live screen sends its zone with each booking request
+ * and the first one is kept with the loop's booking source. Only a missing
+ * zone is filled in: one saved on the traceability page, or DL_PLANT_TZ,
+ * still wins, and nothing else of the source changes.
+ */
+const zoned = new Set()
+export async function learnZone(loopId, tz) {
+  if (zoned.has(loopId) || !validZone(tz) || validZone(process.env.DL_PLANT_TZ)) return false
+  const { source } = await configOf(loopId)
+  if (!source || validZone(source.tz)) { if (source) zoned.add(loopId); return false }
+  await saveConfig(loopId, 'source', { ...source, tz: String(tz) }, null)
+  zoned.add(loopId)
+  return true
+}
+
+/*
+ * The last good read is also kept in the database (trace_booking_cache), so a
+ * restart or a screen opened for the first time shows it at once. A loop's
+ * entry that is older than a minute is still answered straight away while the
+ * new read runs behind it; only a forgotten loop waits for its read.
+ */
+async function stored(loopId) {
+  try {
+    const row = await db.prepare('SELECT runs, read_at FROM trace_booking_cache WHERE design_id = ?').get(loopId)
+    const runs = row ? JSON.parse(row.runs) : null
+    return Array.isArray(runs) ? { runs, readAt: Number(row.read_at) || null } : null
+  } catch { return null }
+}
+async function store(loopId, runs, readAt) {
+  try {
+    if (!runs) { await db.prepare('DELETE FROM trace_booking_cache WHERE design_id = ?').run(loopId); return }
+    await db.prepare(
+      `INSERT INTO trace_booking_cache (design_id, runs, read_at) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE runs = VALUES(runs), read_at = VALUES(read_at)`
+    ).run(loopId, JSON.stringify(runs), readAt)
+  } catch (error) {
+    console.warn('trace booking cache:', String(error?.message || error).slice(0, 200))
+  }
+}
 
 /** Read a source's booking now (not cached): for Test connection and for the cache below. */
 export async function readBooking(row, source, lines, { days = DAYS, top = 0, order = true } = {}) {
@@ -303,14 +412,19 @@ export async function readBooking(row, source, lines, { days = DAYS, top = 0, or
  * the last good one and says why (as ORBIX's server does).
  */
 export async function bookingOf(loop, foundryId, DOC) {
+  const mustRead = fresh.delete(loop.id)
   let entry = cache.get(loop.id)
   if (!entry) {
     entry = { at: 0, readAt: null, runs: [], prepared: {}, error: null, reading: null }
     cache.set(loop.id, entry)
+    const kept = mustRead ? null : await stored(loop.id)
+    if (kept && cache.get(loop.id) === entry && !entry.runs.length) {
+      Object.assign(entry, { runs: kept.runs, prepared: T.prepare(kept.runs), readAt: kept.readAt })
+    }
   }
-  // Somebody is reading it already: wait for that read rather than starting another.
+  // Somebody is reading it already: answer with what there is, or wait if there is nothing yet.
   if (entry.reading) {
-    await entry.reading
+    if (!entry.runs.length || mustRead) await entry.reading
     return entry
   }
   if (Date.now() - entry.at < FRESH_MS) return entry
@@ -318,19 +432,24 @@ export async function bookingOf(loop, foundryId, DOC) {
     const { source } = await configOf(loop.id)
     if (!source || !source.sourceId || !source.table) {
       Object.assign(entry, { at: Date.now(), error: 'Production Booking is not connected yet.', runs: [], prepared: {} })
+      await store(loop.id, null)
       return
     }
     // Disconnected (ORBIX 10 Dec): the source is kept for Save and connect, but nothing is read.
     if (source.off) {
       Object.assign(entry, { at: Date.now(), readAt: null, error: 'Production Booking is disconnected.', runs: [], prepared: {} })
+      await store(loop.id, null)
       return
     }
     try {
       const row = await connectionOf(foundryId, source.sourceId)
       if (!row) throw new Error('That database is no longer registered in Data sources.')
       const lines = loopEquipment(DOC).mould.map(b => b.name).filter(Boolean)
-      const { runs } = await readBooking(row, source, lines)
-      Object.assign(entry, { runs, prepared: T.prepare(runs), readAt: Date.now(), error: null })
+      const { raw, runs } = await readBooking(row, source, lines)
+      const readAt = Date.now()
+      // raw: the booking rows as read, for matching consumption rows to them (trace-consumption.js)
+      Object.assign(entry, { runs, raw, prepared: T.prepare(runs), readAt, error: null })
+      await store(loop.id, runs, readAt)
     } catch (error) {
       entry.error = String(error?.message || error).slice(0, 300)
     } finally {
@@ -338,11 +457,11 @@ export async function bookingOf(loop, foundryId, DOC) {
     }
   })()
   entry.reading = work
-  try {
-    await work
-  } finally {
-    entry.reading = null
-  }
+    .catch(error => { entry.error = String(error?.message || error).slice(0, 300); entry.at = Date.now() })
+    .finally(() => { entry.reading = null })
+  // Stale but something to show: answer now, the new read lands for the next ask.
+  if (entry.runs.length && !mustRead) return entry
+  await entry.reading
   return entry
 }
 

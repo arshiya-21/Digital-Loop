@@ -109,6 +109,7 @@
   function timeAtCount(l, n) { let c0 = 0; for (const r of runs(l)) { const tot = (r.b - r.a) * r.rate; if (n <= c0 + tot) return r.a + (n - c0) / r.rate; c0 += tot; } return null; }
   // plant time: replays the booking day in step with the clock (booking starts 08:00)
   const API = () => { try { return window.__dlTrace ? window.__dlTrace.api() : ''; } catch (e) { return ''; } };
+  const ZONE = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }; // this screen's timezone: the plant clock
   const get = u => fetch(u, { credentials: 'same-origin', headers: { 'x-requested-with': 'digital-loop' } }).then(r => (r.ok ? r.json() : null));
   // LOOPKEY: which loop the data is for · ON: the booking is connected · CAN: may move and style them
   // HIDE: the loop's markers are hidden (Hide traceability on canvas, in Component traceability)
@@ -119,13 +120,26 @@
       LOOPKEY = key; LIVE = false; st = S(); ON = !D || D.demo(); CAN = ON; HIDE = false;
       closePop(); POS = {}; DCFG = dcfg0(); LCFG = {};
       const lay = document.getElementById('Ltrc'); if (lay) lay.innerHTML = '';
+      const kept = cacheGet(key); if (kept) use(kept);
       if (D) D.look().then(x => { if (LOOPKEY !== key || !x) return; HIDE = !!x.hidden; POS = x.pos || {}; LCFG = x.layers || {}; if (x.dots) DCFG = Object.assign(dcfg0(), x.dots); CAN = !!x.canChange; }).catch(() => {});
     }
     const a = API(); if (!a) return;
     try {
-      const [bk, se, so, lk] = await Promise.all([get(a + '/booking'), get(a + '/settings'), get(a + '/source'), get(a + '/look')]);
+      const [bk, se, so, lk] = await Promise.all([get(a + '/booking?tz=' + encodeURIComponent(ZONE())), get(a + '/settings'), get(a + '/source'), get(a + '/look')]);
       if (LOOPKEY !== key) return;
-      ON = !!(so && so.connected); if (lk) HIDE = !!lk.hidden;
+      if (so) ON = !!so.connected; if (lk) HIDE = !!lk.hidden;
+      // a failed read keeps what is shown: the cached booking, or the last good one
+      if (!bk || !se || (bk.error && !(bk.rows || []).length)) return;
+      const got = { bk: { rows: bk.rows || [] }, se, on: ON, hide: HIDE };
+      use(got); cachePut(key, got);
+    } catch (e) {}
+  }
+  const cacheKey = key => 'dlTraceCache:' + key;
+  function cacheGet(key) { if (key === 'demo') return null; try { return JSON.parse(localStorage.getItem(cacheKey(key))); } catch (e) { return null; } }
+  function cachePut(key, x) { if (key === 'demo') return; try { localStorage.setItem(cacheKey(key), JSON.stringify(x)); } catch (e) {} }
+  // booking rows and settings → what the markers count from
+  function use(x) {
+    try { const bk = x.bk, se = x.se; if (x.on != null) ON = !!x.on; if (x.hide != null) HIDE = !!x.hide;
       const rows = (bk && bk.rows) || [];
       const d = new Date(rows.length ? Math.min(...rows.map(r => r.start)) : Date.now()); d.setHours(0, 0, 0, 0); D0 = +d;
       const sl = ((se && se.loops) || [])[0] || {};

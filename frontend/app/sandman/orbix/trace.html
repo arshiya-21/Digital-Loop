@@ -155,6 +155,21 @@ td{padding:7px 8px;border-bottom:1px solid var(--line)}
     <div id="dbOffAsk" class="card" hidden style="margin-top:10px;background:#FEF3F2;border-color:#F3C1BC"><b>Disconnect from Production Booking?</b><p class="note" style="margin:4px 0 10px">ORBIX stops reading the booking and Component traceability is hidden on the canvas. Settings and column mapping are kept, so Save and connect brings it back.</p><button class="btn" id="dbOffNo" type="button">Cancel</button> <button class="btn p" id="dbOffYes" type="button" style="background:#B42318;border-color:#B42318">Disconnect</button></div>
     <div id="dbPrev"></div>
   </div>
+  <div class="card" id="ccCard" style="margin-bottom:14px">
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Consumption table</h2><span class="pill w" id="ccState">Not connected yet</span></div>
+    <p class="note" style="margin:6px 0 12px">The sand consumption table, connected the same way as Production Booking. Each row gets the start and end time of its component from the booking: same date, shift and component, matched by No of Boxes against Total Mould Made.</p>
+    <div class="dbg">
+      <label>Data source<select class="in" id="ccSrc"></select></label>
+      <label>Database<select class="in" id="ccDb"></select></label>
+      <label>Table<select class="in" id="ccTable"></select></label>
+    </div>
+    <div class="dbm"><b>Columns</b><span class="note" style="margin:0">picked automatically from the table · * needed</span></div>
+    <div class="dbg" id="ccCols"></div>
+    <div class="dbm"><b>Values to show</b><span class="note" style="margin:0">sand, bentonite, water … from the same row</span></div>
+    <div class="lm" id="ccVals"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="btn" id="ccTest" type="button">Test connection</button><button class="btn p" id="ccSave" type="button" style="background:#0B1320;border-color:#0B1320">Save and connect</button><button class="btn" id="ccOff" type="button" style="color:#B42318;border-color:#F3C1BC">Disconnect</button><button class="btn" id="ccReload" type="button">Refresh</button><span class="note" id="ccMsg" style="margin:0"></span></div>
+    <div id="ccPrev"></div>
+  </div>
   <div class="card" hidden>
     <h2>Production booking</h2><p class="note" id="pbSrc" style="margin:-6px 0 8px">Customer file · Consumption booking SAVELLI (line 1) · 8 Dec 08:13 to 9 Dec 10:25</p>
     <p class="note" style="margin-top:0">Only <b>Total Mould Made</b> is counted. If the file has no line column, rows are split into lines where the start times go back (a new block = the next moulding line on the drawing).</p>
@@ -194,7 +209,7 @@ const save=()=>{
     coolCap:l.coolCap,coolCapU:l.coolCapU,retCap:l.retCap,retCapU:l.retCapU,retCaps:l.retCaps||{},retMode:l.retMode||'pool',sandSrc:l.sandSrc||'master',sandKg:l.sandKg}]})}).then(told).catch(()=>{})},800)}};
 /* live Production Booking from the ORBIX server: times become minutes from the first day's midnight, and the clock is real */
 async function loadLive(){if(!API)return;try{
-  const [bk,st]=await Promise.all([fetch(API+'/booking').then(r=>r.json()),fetch(API+'/settings').then(r=>r.json())]);
+  const [bk,st]=await Promise.all([fetch(API+'/booking?tz='+encodeURIComponent((()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})())).then(r=>r.json()),fetch(API+'/settings').then(r=>r.json())]);
   const rows=bk.rows||[];
   const d0=new Date(rows.length?Math.min(...rows.map(r=>r.start)):Date.now());d0.setHours(0,0,0,0);DAY0=d0;
   S.pb=rows.map(r=>[r.line,r.componentId,(r.start-d0)/60000,(r.end-d0)/60000,r.moulds,r.componentName]);
@@ -370,7 +385,7 @@ function lmUI(vals){if(vals)LEMPTY=vals.some(v=>v===''||/^null$/i.test(v));const
 let SRCS=[],CAT=[];
 const COLDEF=[['line','Moulding line',/^(temp_line|line|line_?no|line_?name|moulding_?line)$/i,1],['componentId','Component number',/^component(_?id|_?no)$/i],['componentName','Component name (optional)',/^component_?name$/i,1],
   ['date','Date',/^(date|prod(uction)?_?date)$/i,1],['startTime','Start time',/^start(_?time|_?date_?time)?$/i],['endTime','End time',/^end(_?time|_?date_?time)?$/i],['totalMouldMade','Total Mould Made',/^total_?mould(_?made)?$/i],
-  ['foundryLine','Foundry line (loop) column',/^foundry_?line(_?id)?$/i,1],['deleted','Deleted flag',/^(deleted|is_?deleted)$/i,1]];
+  ['foundryLine','Foundry line (loop) column',/^foundry_?line(_?id)?$/i,1],['deleted','Deleted flag',/^(deleted|is_?deleted)$/i,1],['shift','Shift (optional)',/^shift(_?(no|id|name))?$/i,1]];
 let PICK={};
 const ONE=()=>typeof EQ!=='undefined'&&EQ.mould&&EQ.mould.length===1;
 const studioW=()=>{try{return parent}catch(e){return null}};
@@ -401,7 +416,7 @@ function colsUI(){const c=CAT.find(y=>y.name===$('dbDb').value)||{tables:[]},tb=
   colSum();
   document.querySelectorAll('[data-col]').forEach(x=>x.onchange=()=>{PICK.cols=PICK.cols||{};PICK.cols[x.dataset.col]=x.value;if(x.dataset.col==='line')lmUI()});lmUI()}
 const dbF=()=>{const x=SRCS.find(y=>y.id===$('dbSrc').value)||{};return{sourceId:x.id,sourceName:x.name,type:x.type,host:x.host,port:x.port,database:$('dbDb').value,user:x.user,cred:x.cred,table:$('dbTable').value,
-  columns:Object.fromEntries([...document.querySelectorAll('[data-col]')].map(i=>[i.dataset.col,i.value])),foundryLineValue:(($('dbFl')||{}).value||'').trim(),dayStart:$('dbDay').value,lineNames:LMAP}};
+  columns:Object.fromEntries([...document.querySelectorAll('[data-col]')].map(i=>[i.dataset.col,i.value])),foundryLineValue:(($('dbFl')||{}).value||'').trim(),dayStart:$('dbDay').value,tz:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})(),lineNames:LMAP}};
 function dbState(t,ok){$('dbState').textContent=t;$('dbState').className='pill'+(ok?'':' w')}
 async function dbLoad(){srcList();lmUI();dayFromShifts();if(!API){dbState('Demo loop · example data');$('dbMsg').textContent='Open a saved loop to connect its Production Booking.';return}
   try{const src=await fetch(API+'/source').then(r=>r.json());PICK={src:src.sourceId,db:src.database,table:src.table,cols:src.columns,flv:src.foundryLineValue};LMAP=src.lineNames||{};srcList();
@@ -458,4 +473,5 @@ setInterval(()=>{const a=JSON.stringify(EQ);syncLines();if(JSON.stringify(EQ)!==
 requestAnimationFrame(tick);
 })();
 </script>
+<script src="trace-consumption.js"></script>
 </body></html>

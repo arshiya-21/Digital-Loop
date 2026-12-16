@@ -215,12 +215,13 @@ machine.post('/:token/work', async ({ req, params, body }) => {
       // Was it late? Days first, then hours, as the studio reckons it.
       let dl = null
       if (planRow.every_days && planRow.last_done) {
-        const dueAt = new Date(planRow.last_done.length <= 10 ? `${planRow.last_done}T00:00` : planRow.last_done).getTime() + planRow.every_days * 864e5
+        // due by the end of the due day when "last done" is a date (as the studio)
+        const dueAt = new Date(planRow.last_done.length <= 10 ? `${planRow.last_done}T00:00` : planRow.last_done).getTime() + planRow.every_days * 864e5 + (planRow.last_done.length <= 10 ? 864e5 : 0)
         dl = (dueAt - new Date(date).getTime()) / 864e5
       }
       const meter = hoursNow ?? (await hoursFor(design.id, card.equip_key, tx))?.v ?? null
       const hl = planRow.every_hours && planRow.last_hours != null && meter != null ? planRow.last_hours + planRow.every_hours - meter : null
-      if ((dl != null && dl < 0) || (hl != null && hl < 0)) entry.late = Math.max(1, Math.ceil(-(dl != null ? dl : hl / 16)))
+      if ((dl != null && dl < 0) || (hl != null && hl < 0)) entry.late = Math.max(1, Math.ceil(Math.max(dl != null && dl < 0 ? -dl : 0, hl != null && hl < 0 ? -hl / 16 : 0)))
       await tx.prepare(
         `UPDATE mnt_plan SET
            last_hours = IF(? >= IFNULL(last_done, ''), ?, last_hours),

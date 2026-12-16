@@ -854,11 +854,24 @@ CREATE TABLE IF NOT EXISTS kpi_doc (
  * The booking itself is not copied here: it is read from the plant database
  * every minute (routes/trace.js), the way live readings are.
  */
+-- The last good read of a loop's Production Booking (the runs, as JSON), so a
+-- restart or a screen opened for the first time shows it at once while a new
+-- read comes in behind it. Dropped when the source is changed or disconnected.
+CREATE TABLE IF NOT EXISTS trace_booking_cache (
+  design_id   VARCHAR(40)   NOT NULL,
+  runs        MEDIUMTEXT    NOT NULL,
+  read_at     BIGINT        NOT NULL,
+  PRIMARY KEY (design_id),
+  CONSTRAINT trace_cache_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS trace_config (
   design_id   VARCHAR(40)   NOT NULL,
   source      TEXT          NULL,
   settings    TEXT          NULL,
   look        TEXT          NULL,
+  consumption TEXT          NULL,
   updated_by  VARCHAR(160)  NULL,
   updated_at  VARCHAR(40)   NOT NULL,
   PRIMARY KEY (design_id),

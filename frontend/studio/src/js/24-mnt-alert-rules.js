@@ -107,7 +107,9 @@ function mntCheck() {
     const s = mntState(p);
     const ovh = p.kind === 'ovh';
     if (s.st === 'over') {
-      const late = s.dl != null ? -s.dl : 0;
+      // late by date or by running hours: a task over its hours but not its days was counted overdue on the badge and
+      // the Due list but never reached the alarm list
+      const late = Math.max(s.dl != null && s.dl < 0 ? -s.dl : 0, s.hl != null && s.hl < 0 ? -s.hl / 16 : 0);
       const ev = p.crit ? 'oversafe' : 'over';
       if (R[ev].on && late >= (+R[ev].v || 0)) (over[b.id] = over[b.id] || []).push({ p, s, ev });
       if (R[ev].on && R[ev].esc != null && late * 24 >= (+R[ev].v || 0) * 24 + +R[ev].esc) mntSend(`esc:${p.id}:${p.last}`, ev, b.name, `ESCALATED — still overdue: ${p.task} (${s.text})`, null);

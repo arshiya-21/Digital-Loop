@@ -5,9 +5,13 @@ import { visibleLayout } from '../services/live-tags.js'
 import { audit, db } from '../config/db.js'
 import { badRequest, forbidden } from '../utils/errors.js'
 import {
+  validZone, learnZone,
   engine as T, configOf, saveConfig, connectionOf, bookingOf, settingsOf, readBooking,
   buildStatement, defaultSettings, validSettings, loopEquipment, catalogOf, DEFAULT_COLUMNS, forget,
 } from '../services/trace-booking.js'
+import {
+  CONSUMPTION_COLUMNS, consumptionFrom, buildConsumptionStatement, readConsumption, consumptionOf, forgetConsumption,
+} from '../services/trace-consumption.js'
 
 /**
  * COMPONENT TRACEABILITY — the API ORBIX's trace.html and orbix-trace.js talk to.
@@ -58,6 +62,8 @@ function sourceFrom(body) {
     columns,
     foundryLineValue: String(body?.foundryLineValue ?? '').trim().slice(0, 40),
     dayStart: /^\d{1,2}:\d{2}$/.test(String(body?.dayStart || '')) ? String(body.dayStart) : '',
+    // The plant's timezone, from the browser of whoever saves it: booking times are its wall clock
+    tz: validZone(body?.tz) ? String(body.tz) : '',
     lineNames,
   }
 }
@@ -79,6 +85,8 @@ trace.get('/:loopId/health', async ({ user, params }) => {
 
 trace.get('/:loopId/booking', async ({ user, params, query }) => {
   const { loop, DOC } = await scope(user, params.loopId)
+  // the screen's own timezone: kept with the loop the first time, when none is saved yet
+  if (query.tz && await learnZone(loop.id, String(query.tz))) await audit(user.id, 'trace.source.tz', 'design', loop.id, { tz: String(query.tz) })
   const b = await bookingOf(loop, user.foundry.id, DOC)
   // Everything read (DL_TRACE_DAYS back): the muller's answer needs a whole cycle of moulds behind it.
   if (!query.hours) return { readAt: b.readAt, error: b.error, rows: b.runs }
@@ -231,6 +239,67 @@ trace.post('/:loopId/source/catalog', async ({ user, params, body }) => {
   } catch (error) {
     return { dbs: [], error: String(error?.message || error).slice(0, 300) }
   }
+})
+
+/* ------------------------------------------------ the consumption table ---
+ * A second table beside Production Booking, connected the same way. Each of
+ * its rows gets the time its component ran, from the booking (see
+ * services/trace-consumption.js).
+ */
+trace.get('/:loopId/consumption/source', async ({ user, params }) => {
+  const { loop } = await scope(user, params.loopId)
+  const { consumption } = await configOf(loop.id)
+  const x = consumption || {}
+  const row = x.sourceId ? await connectionOf(user.foundry.id, x.sourceId) : null
+  return {
+    sourceId: x.sourceId || '', sourceName: x.sourceName || row?.label || '',
+    database: x.database || row?.database_name || '', table: x.table || '',
+    columns: { ...CONSUMPTION_COLUMNS, ...(x.columns || {}) }, values: x.values || [],
+    connected: !!(x.sourceId && x.table && !x.off),
+  }
+})
+
+trace.put('/:loopId/consumption/source', async ({ user, params, body }) => {
+  mayChange(user)
+  const { loop } = await scope(user, params.loopId)
+  const source = consumptionFrom(body)
+  const row = await registered(user, source)
+  const built = buildConsumptionStatement(row, source, { since: { day: '2000-01-01' } })
+  if (built.error) throw badRequest('invalid_source', built.error)
+  await saveConfig(loop.id, 'consumption', source, user.id)
+  forgetConsumption(loop.id)
+  await audit(user.id, 'trace.consumption', 'design', loop.id, { connection: row.id, table: source.table })
+  return { ok: true }
+})
+
+trace.post('/:loopId/consumption/source/disconnect', async ({ user, params }) => {
+  mayChange(user)
+  const { loop } = await scope(user, params.loopId)
+  const { consumption } = await configOf(loop.id)
+  if (consumption && !consumption.off) await saveConfig(loop.id, 'consumption', { ...consumption, off: true }, user.id)
+  forgetConsumption(loop.id)
+  await audit(user.id, 'trace.consumption.disconnect', 'design', loop.id, {})
+  return { ok: true }
+})
+
+trace.post('/:loopId/consumption/source/test', async ({ user, params, body }) => {
+  mayChange(user)
+  await scope(user, params.loopId)
+  const source = consumptionFrom(body)
+  try {
+    const row = await registered(user, source)
+    const { rows } = await readConsumption(row, source, { days: 2, top: 200, order: false })
+    return { rows: rows.length, more: rows.length >= 200, components: new Set(rows.map(r => r.componentId)).size }
+  } catch (error) {
+    return { error: String(error?.message || error).slice(0, 300) }
+  }
+})
+
+/** GET …/consumption — the consumption rows with the booking start and end of each. */
+trace.get('/:loopId/consumption', async ({ user, params }) => {
+  const { loop, DOC } = await scope(user, params.loopId)
+  const c = await consumptionOf(loop, user.foundry.id, DOC)
+  return { readAt: c.readAt, error: c.error, bookingError: c.bookingError || null, shifts: !!c.shifts, rows: c.rows }
 })
 
 trace.get('/:loopId/look', async ({ user, params }) => {

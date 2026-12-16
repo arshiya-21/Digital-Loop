@@ -72,8 +72,9 @@ export function planState(p, cfg, hoursNow) {
   const t = Date.now()
   let dl = null
   let hl = null
-  if (p.days && p.last) dl = (asDate(p.last).getTime() + p.days * DAY - t) / DAY
-  if (p.hours && p.lastH != null && hoursNow) hl = +p.lastH + p.hours - hoursNow.v
+  // due by the end of the due day when "last done" is a date (as the studio's mntState)
+  if (p.days && p.last) dl = (asDate(p.last).getTime() + p.days * DAY + (String(p.last).length <= 10 ? DAY : 0) - t) / DAY
+  if (p.hours && p.lastH != null && p.lastH !== '' && hoursNow) hl = +p.lastH + p.hours - hoursNow.v
 
   let st
   if (p.paused) st = 'paused'

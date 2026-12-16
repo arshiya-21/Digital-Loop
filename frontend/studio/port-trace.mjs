@@ -39,7 +39,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { dlTraceJs, dlTraceHtml } from './port-trace-dl.mjs'
+import { dlTraceJs, dlTraceHtml, dlTraceCache, dlTraceShift, dlTraceConsumption } from './port-trace-dl.mjs'
 
 const source = process.argv[2]
 if (!source) {
@@ -97,6 +97,7 @@ swap('const c = cfgOf(l), cy = +c.cycle || Infinity, pr = Math.min(+c.pour, cy),
 
 // The open loop's booking, settings and marker look, from Digital Loop's server.
 cut('  // live Production Booking from server/trace-api.js', '  function now() {', `  const API = () => { try { return window.__dlTrace ? window.__dlTrace.api() : ''; } catch (e) { return ''; } };
+  const ZONE = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }; // this screen's timezone: the plant clock
   const get = u => fetch(u, { credentials: 'same-origin', headers: { 'x-requested-with': 'digital-loop' } }).then(r => (r.ok ? r.json() : null));
   // LOOPKEY: which loop the data is for · ON: markers shown (the booking is connected) · CAN: may move and style them
   let LIVE = false, D0 = 0, LOOPKEY = null, ON = false, CAN = false;
@@ -189,6 +190,7 @@ swap('  setTimeout(paint, 800);', '  window.oxTraceReload = () => { LOOPKEY = nu
 
 // Digital Loop's own: Hide markers (port-trace-dl.mjs).
 dlTraceJs(swap)
+dlTraceCache(swap)
 
 for (const gone of ['oxTrace8', 'oxTraceVis', 'oxTraceDots', 'oxTraceDotCfg', 'oxTraceLayers', 'ORBIX_CONFIG', 'SQL_SCHEMA', 'PRESENT', 'customerSource']) {
   if (text.includes(gone)) throw new Error(`orbix-trace.js still mentions ${gone}`)
@@ -294,6 +296,8 @@ swap("$('dbMsg').textContent='Saved · reading the booking now';setTimeout(()=>{
 
 // Digital Loop's own: Hide markers, Disconnect, Test without sample rows (port-trace-dl.mjs).
 dlTraceHtml(swap, cut)
+dlTraceShift(swap)
+dlTraceConsumption(swap)
 
 for (const gone of ['oxTrace8', 'oxTraceVis', 'ORBIX_CONFIG', 'orbix-config', 'SandMan_Prod', "getElementById('app')", 'fonts.googleapis']) {
   if (text.includes(gone)) throw new Error(`trace.html still mentions ${gone}`)

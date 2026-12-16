@@ -226,6 +226,20 @@ async function migrate() {
     console.log('   ·  db_connection: names are unique within a plant, not across all of them')
   }
 
+  /*
+   * Component traceability reads a second table beside Production Booking:
+   * the plant's consumption table, kept with the loop like the booking source.
+   */
+  const [consumption] = await pool.query(
+    `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trace_config'
+       AND COLUMN_NAME = 'consumption'`
+  )
+  if (!consumption.length) {
+    await pool.query('ALTER TABLE trace_config ADD COLUMN consumption TEXT NULL AFTER look')
+    console.log('   ·  trace_config.consumption: added')
+  }
+
   await adoptProceduresFromLayouts()
 }
 
