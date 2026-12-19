@@ -16,9 +16,11 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
  * rebuild changes both, which invalidates the entry without anyone having to
  * remember to clear anything.
  *
- * Only `.js` and `.css` are handled. `index.html` is deliberately excluded: it
- * is rewritten per request to carry the session's foundry and database, so a
- * cached copy of it would hand one plant's context to another.
+ * Only `.js` and `.css` are handled, and the ORBIX pages in `sandman/orbix/`
+ * (the Maintenance page alone is 440 KB, opened at every first visit): they
+ * are plain files, the same for everyone. `index.html` is deliberately
+ * excluded: it is rewritten per request to carry the session's foundry and
+ * database, so a cached copy of it would hand one plant's context to another.
  */
 
 const COMPRESSIBLE = new Set(['.js', '.mjs', '.css'])
@@ -27,7 +29,11 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
 }
+
+/** Pages that are plain files and may be compressed and revalidated like the scripts. */
+const STATIC_PAGES = /^\/sandman\/orbix\/[\w.-]+\.html$/
 
 /** path → { key, body }. One entry per built file; a rebuild replaces it. */
 const cache = new Map()
@@ -40,7 +46,7 @@ export function compressedStatic(root) {
 
     const name = req.path
     const extension = extname(name).toLowerCase()
-    if (!COMPRESSIBLE.has(extension)) return next()
+    if (!COMPRESSIBLE.has(extension) && !(extension === '.html' && STATIC_PAGES.test(name))) return next()
 
     /*
      * Resolve inside the studio directory and nowhere else.

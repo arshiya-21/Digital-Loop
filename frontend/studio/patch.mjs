@@ -478,24 +478,6 @@ function parseSvg(src, uid) {
 }`,
   },
   {
-    name: 'a Maintenance tab on every machine',
-    file: join('js', '05-panels.js'),
-    anchor: `  if (b.tags.some(t => REG[t.id]?.role === 'bent')) tabs.push(['presc', 'Prescription']);`,
-    replacement: `  if (b.tags.some(t => REG[t.id]?.role === 'bent')) tabs.push(['presc', 'Prescription']);
-  // Maintenance, where the module is loaded — see 22-maintenance.js.
-  if (!E.widget && typeof mntTab === 'function') tabs.push(['mnt', 'Maintenance']);`,
-  },
-  {
-    name: 'the Maintenance tab renders the machine',
-    file: join('js', '05-panels.js'),
-    anchor: `  } else if (PTAB === 'presc') {`,
-    replacement: `  } else if (PTAB === 'mnt') {
-    // The machine's plans, work history and health — see 22-maintenance.js.
-    T.innerHTML = mntTab(b);
-    bindMntTab(b, T);
-  } else if (PTAB === 'presc') {`,
-  },
-  {
     name: 'the alarm wakes the sound card first and plays a high-priority pattern',
     file: join('js', '05-panels.js'),
     anchor: `let ACX = null;
@@ -788,9 +770,10 @@ const OURS = [
   { file: join('js', '20-live-monitor.js'), must: 'Scaled to the readings, not to the limits' },
   { file: join('css', 'zz-live-monitor.css'), must: '.mpanel' },
   /*
-   * The maintenance module, taken from v9.53 and maintained here: the
-   * machine's plans and work history, asset health, the alert rules that
-   * raise a due job, the QR cards, and the generator they are drawn with.
+   * The QR cards, taken from v9.53 and maintained here, and the generator
+   * they are drawn with. (The maintenance module that came with them was
+   * removed; a drop must not bring 22-maintenance.js, 23-asset-health.js,
+   * 24-mnt-alert-rules.js or css/zz-maintenance.css back.)
    *
    * The QR library lives in `src/vendor/` upstream and is built into a
    * separate `vendor.js`. It sits in `src/js/` here instead, where the name
@@ -800,10 +783,6 @@ const OURS = [
    */
   { file: join('js', '20-qrcode-generator.js'), must: 'qrcode' },
   { file: join('js', '21-machine-cards.js'), must: 'mcQrSheet' },
-  { file: join('js', '22-maintenance.js'), must: 'mntWindow' },
-  { file: join('js', '23-asset-health.js'), must: 'mntHealth' },
-  { file: join('js', '24-mnt-alert-rules.js'), must: 'mntCheck' },
-  { file: join('css', 'zz-maintenance.css'), must: '.mnt-hd' },
   { file: join('css', 'zz-machine-cards.css'), must: '.mc-h' },
 ]
 

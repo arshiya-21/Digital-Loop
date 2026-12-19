@@ -1,6 +1,6 @@
 /*! SandMan Digital Loop Studio — 01c-machine-parts.js (v9.55)
  *  Machine parts: a muller's main motor, gearbox, rotor motor and rotor become their own items, sitting on top of
- *  the muller drawing at the right spot. Each part has its own readings, alarms, maintenance record and QR card,
+ *  the muller drawing at the right spot. Each part has its own readings, alarms and QR card,
  *  and follows its machine: it moves, resizes, flips, stops and is deleted together with it.
  *  A part is an ordinary block with props.partOf = <machine id> and props.part = <part key>. */
 const PRT_DEF = {
@@ -149,7 +149,7 @@ function prtInspHTML(b, ed) {
     const m = B(b.props.partOf);
     return `<section class="ix-sec prt-sec"><h4>Part of machine</h4>
  <p class="prt-of">${esc(prtLabel(b))} of <b>${esc(m ? m.name : '—')}</b> (${esc(m ? EQ[m.type].n : '')})</p>
- <p class="ix-hint">This part sits on its machine’s drawing and moves, stops and is deleted together with it. Its readings, alarms and maintenance record are its own.</p>
+ <p class="ix-hint">This part sits on its machine’s drawing and moves, stops and is deleted together with it. Its readings and alarms are its own.</p>
  <div class="ix-acts"><button class="ib" data-mp-open="${m ? m.id : ''}">Open ${esc(m ? m.name : 'machine')}</button></div></section>`;
   }
   const D = prtDefOf(b);

@@ -1,5 +1,5 @@
 /*! SandMan Digital Loop Studio — 27j-process-loop.js
- *  v9.95 — Parameters monitoring (design H). Opened from the Publish bar button next to Maintenance, the top-bar
+ *  v9.95 — Parameters monitoring (design H). Opened from the Publish bar button next to QR cards, the top-bar
  *  Parameters chip and the area badges on the drawing.
  *  · Top: what needs attention (alarm / warning / near limit) with the value and how far it is from its limit.
  *  · The six areas of the loop in sand-loop order (1 → 2 → 3, then 4 → 5 → 6, back to 1). Each shows 12 value tiles at a
@@ -463,8 +463,8 @@ pmOpen = plOpen;
     if (!on && PL.on) plClose();
     return _sp.apply(this, arguments);
   };
-  /* v9.94 — the Publish bar button sits right after Maintenance */
-  const anchor = $('#pMnt') || $('#pMain');
+  /* v9.94 — the Publish bar button sits after QR cards (Tickets goes between them) */
+  const anchor = $('#pQR') || $('#pMain');
   if (anchor && !$('#pLoop')) {
     anchor.insertAdjacentHTML('afterend', '<button class="p10 p-loop" id="pLoop" title="Parameters monitoring — every process with its parameters and status" aria-label="Parameters monitoring">◎<span class="p10t"> Parameters monitoring</span></button>');
     $('#pLoop').onclick = plToggle;

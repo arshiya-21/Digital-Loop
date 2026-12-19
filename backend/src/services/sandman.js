@@ -145,3 +145,13 @@ export const readChart = body => ask('/chart', body)
  */
 export const sendMail = ({ foundry, line, to, subject, text }) =>
   ask('/notify', { foundry, line, to, subject, text })
+
+/**
+ * Every user of a foundry (SandMan › Administration › User Management), for
+ * Maintenance › Role & Access, where Digital Loop gives each of them a role of
+ * its own (routes/maint.js). SandMan checks the line belongs to the foundry,
+ * as for /values, and answers `{ users: [{ id, name, email, designation,
+ * department, contact, enabled, admin }] }`; `id` is the SandMan username, the
+ * same one it sends as `user` when it opens Digital Loop.
+ */
+export const foundryUsers = ({ foundry, line }) => ask('/users', { foundry, line })

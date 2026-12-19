@@ -440,29 +440,17 @@ CREATE TABLE IF NOT EXISTS db_connection (
 
 /*
  * ============================================================================
- * EQUIPMENT CARDS AND MAINTENANCE
+ * EQUIPMENT CARDS
  * ============================================================================
- *
- * Until now maintenance lived inside the drawing, in `design_version.layout`
- * as `DOC.maint`. That stored it, and made it unusable for the one thing it is
- * for: a technician standing at a machine with a phone. A design version is
- * immutable and only an administrator can save one, so a job logged on the shop
- * floor had nowhere to go, and two people logging work at once were two copies
- * of a document racing for one version number.
- *
- * These tables are the maintenance record. The studio reads them when a loop is
- * opened and writes them as work is logged, the phone page writes them
- * directly, and the drawing keeps no copy that anybody has to keep in step.
  *
  * Every table is keyed by the loop (`design_id`) and the equipment's id inside
  * it (`equip_key`, the studio's block id), never by the machine's name: a
- * machine may be renamed, and its history must stay with it.
+ * machine may be renamed, and its record must stay with it.
  *
- * Each record keeps its full studio form in `doc` as JSON beside the columns
- * somebody will want to filter and total on. The columns answer the questions
- * (what is overdue, what did this machine cost this quarter) and `doc` makes
- * the round trip lossless, so a field the studio gains later is stored without
- * a migration rather than being silently dropped.
+ * The old maintenance tables (`mnt_*`) that used to follow here were removed with
+ * the old maintenance module. Databases that already have them keep them and
+ * their data; nothing reads or writes them any more. The new module's tables
+ * are `maint_*`, at the end of this file.
  */
 
 /*
@@ -515,168 +503,6 @@ CREATE TABLE IF NOT EXISTS tag_reading (
     REFERENCES design(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/* The asset register: what the machine is. One row per machine. */
-CREATE TABLE IF NOT EXISTS mnt_asset (
-  design_id     VARCHAR(40)   NOT NULL,
-  equip_key     VARCHAR(80)   NOT NULL,
-  make          VARCHAR(160)  NULL,
-  model         VARCHAR(160)  NULL,
-  serial_no     VARCHAR(160)  NULL,
-  installed_on  VARCHAR(40)   NULL,
-  power_kw      DOUBLE        NULL,
-  criticality   VARCHAR(4)    NULL,
-  supplier      VARCHAR(200)  NULL,
-  phone         VARCHAR(60)   NULL,
-  location      VARCHAR(200)  NULL,
-  warranty_to   VARCHAR(40)   NULL,
-  doc           TEXT          NOT NULL,
-  updated_by    VARCHAR(160)  NULL,
-  updated_at    VARCHAR(40)   NOT NULL,
-  PRIMARY KEY (design_id, equip_key),
-  CONSTRAINT asset_of_design FOREIGN KEY (design_id)
-    REFERENCES design(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-/*
- * A planned task: preventive maintenance, an inspection or an overhaul, due
- * every N days and/or N running hours, whichever comes first.
- *
- * `last_done` and `last_hours` only ever move forward. A studio that has been
- * open since the morning must not wind back a task somebody logged from the
- * shop floor in the afternoon, and "the later date wins" is the whole rule.
- */
-CREATE TABLE IF NOT EXISTS mnt_plan (
-  id              VARCHAR(40)   NOT NULL,
-  design_id       VARCHAR(40)   NOT NULL,
-  equip_key       VARCHAR(80)   NOT NULL,
-  task            VARCHAR(300)  NOT NULL,
-  kind            VARCHAR(12)   NOT NULL,
-  every_days      INT           NULL,
-  every_hours     INT           NULL,
-  safety_critical TINYINT(1)    NOT NULL DEFAULT 0,
-  paused          TINYINT(1)    NOT NULL DEFAULT 0,
-  responsible     VARCHAR(160)  NULL,
-  last_done       VARCHAR(40)   NULL,
-  last_hours      DOUBLE        NULL,
-  doc             TEXT          NOT NULL,
-  updated_at      VARCHAR(40)   NOT NULL,
-  PRIMARY KEY (design_id, id),
-  KEY plan_by_equipment (design_id, equip_key),
-  KEY plan_by_due (design_id, last_done),
-  CONSTRAINT plan_of_design FOREIGN KEY (design_id)
-    REFERENCES design(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-/*
- * The work log: every job done and every service request raised.
- *
- * Entries are never deleted. A wrong entry is cancelled with a reason and stays
- * in the record, because an audit asks what was written and who corrected it.
- * `wo_no` is the work-order number, unique within a loop and issued by the
- * server (`mnt_counter`) so a phone and a desktop can never hand out the same
- * one.
- *
- * `origin` says where it was written: the studio, or a phone that scanned the
- * machine's QR. `rev` counts changes, so a stale copy cannot overwrite a newer
- * one.
- */
-CREATE TABLE IF NOT EXISTS mnt_work (
-  id            VARCHAR(40)   NOT NULL,
-  design_id     VARCHAR(40)   NOT NULL,
-  equip_key     VARCHAR(80)   NOT NULL,
-  wo_no         VARCHAR(40)   NULL,
-  kind          VARCHAR(12)   NOT NULL,
-  task          VARCHAR(500)  NOT NULL,
-  done_at       VARCHAR(40)   NOT NULL,
-  done_by       VARCHAR(160)  NULL,
-  status        VARCHAR(12)   NOT NULL,
-  priority      VARCHAR(4)    NULL,
-  assigned_to   VARCHAR(160)  NULL,
-  stops_line    TINYINT(1)    NOT NULL DEFAULT 0,
-  running_hours DOUBLE        NULL,
-  downtime_min  DOUBLE        NULL,
-  labour_hours  DOUBLE        NULL,
-  total_cost    DOUBLE        NULL,
-  plan_id       VARCHAR(40)   NULL,
-  closes_id     VARCHAR(40)   NULL,
-  cancelled_at  VARCHAR(40)   NULL,
-  cancelled_by  VARCHAR(160)  NULL,
-  cancel_reason VARCHAR(500)  NULL,
-  origin        VARCHAR(10)   NOT NULL DEFAULT 'studio',
-  doc           LONGTEXT      NOT NULL,
-  rev           INT           NOT NULL DEFAULT 1,
-  created_at    VARCHAR(40)   NOT NULL,
-  updated_at    VARCHAR(40)   NOT NULL,
-  PRIMARY KEY (design_id, id),
-  UNIQUE KEY work_number (design_id, wo_no),
-  KEY work_by_equipment (design_id, equip_key, done_at),
-  KEY work_open (design_id, kind, status),
-  CONSTRAINT work_of_design FOREIGN KEY (design_id)
-    REFERENCES design(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-/* The spare-parts store. `rev` moves whenever the server changes the stock. */
-CREATE TABLE IF NOT EXISTS mnt_part (
-  id          VARCHAR(40)   NOT NULL,
-  design_id   VARCHAR(40)   NOT NULL,
-  part_no     VARCHAR(80)   NULL,
-  name        VARCHAR(200)  NOT NULL,
-  unit        VARCHAR(20)   NULL,
-  unit_cost   DOUBLE        NULL,
-  stock       DOUBLE        NOT NULL DEFAULT 0,
-  min_stock   DOUBLE        NULL,
-  for_machines VARCHAR(300) NULL,
-  doc         TEXT          NOT NULL,
-  rev         INT           NOT NULL DEFAULT 1,
-  updated_at  VARCHAR(40)   NOT NULL,
-  PRIMARY KEY (design_id, id),
-  CONSTRAINT part_of_design FOREIGN KEY (design_id)
-    REFERENCES design(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-/*
- * The maintenance team, and the PIN that lets one of them log work.
- *
- * `pin_hash` is the studio's own lock, carried over unchanged so existing teams
- * keep working. It is a convenience lock, NOT a login: SandMan accounts are the
- * real identity. Failed attempts are counted here so the phone page cannot be
- * used to try every four-digit PIN.
- */
-CREATE TABLE IF NOT EXISTS mnt_member (
-  id           VARCHAR(40)   NOT NULL,
-  design_id    VARCHAR(40)   NOT NULL,
-  name         VARCHAR(160)  NOT NULL,
-  role         VARCHAR(160)  NULL,
-  rank_key     VARCHAR(20)   NULL,
-  phone        VARCHAR(60)   NULL,
-  email        VARCHAR(200)  NULL,
-  pin_hash     VARCHAR(64)   NULL,
-  failed_pins  INT           NOT NULL DEFAULT 0,
-  locked_until VARCHAR(40)   NULL,
-  doc          TEXT          NOT NULL,
-  updated_at   VARCHAR(40)   NOT NULL,
-  PRIMARY KEY (design_id, id),
-  CONSTRAINT member_of_design FOREIGN KEY (design_id)
-    REFERENCES design(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-/*
- * Settings and counters for one loop's maintenance: the hour-meter tag chosen
- * for each machine, warning leads, labour rate, and the work-order sequence.
- * `wo_seq` is advanced inside the transaction that inserts the work order, so
- * two writers never receive the same number.
- */
-CREATE TABLE IF NOT EXISTS mnt_setting (
-  design_id   VARCHAR(40)   NOT NULL,
-  cfg         TEXT          NOT NULL,
-  meters      TEXT          NOT NULL,
-  wo_seq      INT           NOT NULL DEFAULT 0,
-  updated_at  VARCHAR(40)   NOT NULL,
-  PRIMARY KEY (design_id),
-  CONSTRAINT setting_of_design FOREIGN KEY (design_id)
-    REFERENCES design(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 /*
  * ALERT RECORDS — tickets, alert history and the email log, per loop.
  *
@@ -685,7 +511,7 @@ CREATE TABLE IF NOT EXISTS mnt_setting (
  * while the loop runs is not: it changes all day from the Publish view, where
  * operators cannot save the drawing, and it must be the same on every screen.
  * So it lives here, written by anybody who may view the loop
- * (routes/alert-records.js), exactly as maintenance does.
+ * (routes/alert-records.js).
  *
  * Each row keeps the studio's full record in `doc` next to the columns that
  * are filtered on, so a field the studio gains tomorrow round-trips today.
@@ -876,5 +702,203 @@ CREATE TABLE IF NOT EXISTS trace_config (
   updated_at  VARCHAR(40)   NOT NULL,
   PRIMARY KEY (design_id),
   CONSTRAINT trace_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/*
+ * ============================================================================
+ * MAINTENANCE — ORBIX's Maintenance module (sandman/orbix/mnt.html)
+ * ============================================================================
+ *
+ * The module keeps its data as documents in collections (equipment, PM plans,
+ * work orders, store stock, roles, members, settings) and works on whole
+ * documents, so each table holds the document as written (`data`, JSON) and,
+ * beside it, the fields worth querying, filled from the document on every
+ * save. The JSON is the record: the columns are an index of it and are never
+ * written on their own.
+ *
+ * Everything is per loop (`design_id`). The tables are `maint_*`, not the
+ * `mnt_*` of the old module: databases that still have those keep them as they
+ * were, and the two never mix.
+ *
+ * `rev` orders every change of one loop: `maint_head.rev` is raised in the same
+ * transaction as the write, so a page that asks "what changed after rev N"
+ * never misses one. A delete keeps the row with `deleted = 1` so the other
+ * open pages hear about it too.
+ */
+CREATE TABLE IF NOT EXISTS maint_head (
+  design_id   VARCHAR(40)   NOT NULL,
+  rev         BIGINT        NOT NULL DEFAULT 0,
+  PRIMARY KEY (design_id),
+  CONSTRAINT maint_head_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Equipment register: tag, name, area, criticality (A / B / C), specification, running hours.
+CREATE TABLE IF NOT EXISTS maint_equipment (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(80)   NOT NULL,
+  tag         VARCHAR(160)  NULL,
+  name        VARCHAR(200)  NULL,
+  area        VARCHAR(160)  NULL,
+  crit        VARCHAR(4)    NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_equipment_rev (design_id, rev),
+  CONSTRAINT maint_equipment_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- PM plans: the task, its equipment, trigger (calendar / running hours), and
+-- priority (Critical / High / Medium / Low, empty = from equipment criticality).
+CREATE TABLE IF NOT EXISTS maint_plan (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(80)   NOT NULL,
+  eq_id       VARCHAR(80)   NULL,
+  task        VARCHAR(300)  NULL,
+  priority    VARCHAR(12)   NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_plan_rev (design_id, rev),
+  KEY maint_plan_eq (design_id, eq_id),
+  CONSTRAINT maint_plan_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Work orders. stage: 0 Planned, 1 Material check, 2 Approval, 3 Assigned,
+-- 4 In progress, 5 Closure review, 6 Closed, below 0 Cancelled. The part
+-- lines (spares: SAP code, quantity, Reserved / Short) are in `data`.
+CREATE TABLE IF NOT EXISTS maint_work_order (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(80)   NOT NULL,
+  num         VARCHAR(40)   NULL,
+  kind        VARCHAR(40)   NULL,
+  plan_id     VARCHAR(80)   NULL,
+  eq_id       VARCHAR(80)   NULL,
+  stage       SMALLINT      NULL,
+  priority    VARCHAR(12)   NULL,
+  due         VARCHAR(10)   NULL,
+  planned     VARCHAR(10)   NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_work_order_rev (design_id, rev),
+  KEY maint_work_order_stage (design_id, stage),
+  KEY maint_work_order_eq (design_id, eq_id),
+  CONSTRAINT maint_work_order_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Store stock per SAP code, when the loop has no shared inventory (maint_store
+-- 'orbix-mnt-v2'). With one, stock lives there and these rows are not used.
+CREATE TABLE IF NOT EXISTS maint_stock (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(80)   NOT NULL,
+  name        VARCHAR(200)  NULL,
+  on_hand     DOUBLE        NULL,
+  reserved    DOUBLE        NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_stock_rev (design_id, rev),
+  CONSTRAINT maint_stock_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A person's role in the module (planner, store, manager, tech or a role of
+-- the role master), keyed by their SandMan username.
+CREATE TABLE IF NOT EXISTS maint_role (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(160)  NOT NULL,
+  role        VARCHAR(80)   NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_role_rev (design_id, rev),
+  CONSTRAINT maint_role_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Everyone who has opened the module, by SandMan username, with the name
+-- SandMan gave them: the people a role or a job can be given to.
+CREATE TABLE IF NOT EXISTS maint_member (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(160)  NOT NULL,
+  name        VARCHAR(200)  NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_member_rev (design_id, rev),
+  CONSTRAINT maint_member_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Settings documents: main (areas, skills, types), matcheck (stock check
+-- every N minutes), roles (role master), npd.
+CREATE TABLE IF NOT EXISTS maint_setting (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(80)   NOT NULL,
+  data        MEDIUMTEXT    NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_setting_rev (design_id, rev),
+  CONSTRAINT maint_setting_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What ORBIX keeps in the browser, kept here per loop instead:
+--   orbix-mnt-v2   the shared inventory and master data: materials (mats),
+--                  users, event alerts, email log, purchase requests (prq),
+--                  teams, types, role master
+--   orbix-matcheck the last stock check and which emails were already sent
+CREATE TABLE IF NOT EXISTS maint_store (
+  design_id   VARCHAR(40)   NOT NULL,
+  id          VARCHAR(80)   NOT NULL,
+  data        LONGTEXT      NOT NULL,
+  rev         BIGINT        NOT NULL,
+  deleted     TINYINT(1)    NOT NULL DEFAULT 0,
+  updated_by  VARCHAR(160)  NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  KEY maint_store_rev (design_id, rev),
+  CONSTRAINT maint_store_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pictures and documents uploaded in the module (equipment photos, SOP files).
+CREATE TABLE IF NOT EXISTS maint_file (
+  design_id     VARCHAR(40)   NOT NULL,
+  id            VARCHAR(40)   NOT NULL,
+  name          VARCHAR(255)  NULL,
+  content_type  VARCHAR(120)  NOT NULL,
+  size_bytes    INT           NOT NULL,
+  body          LONGBLOB      NOT NULL,
+  uploaded_by   VARCHAR(160)  NULL,
+  uploaded_at   VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, id),
+  CONSTRAINT maint_file_of_design FOREIGN KEY (design_id)
     REFERENCES design(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

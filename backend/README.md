@@ -350,7 +350,7 @@ absolute counts, so it can run repeatedly against the same database.
 
 ---
 
-## Machine QR codes and maintenance
+## Machine QR codes
 
 Every piece of equipment gets a QR code **when it is drawn**. The studio mints
 the token (so the sticker can be printed at once), the server confirms it when
@@ -361,19 +361,95 @@ session.
 | Endpoint | Auth | Purpose |
 |---|---|---|
 | `GET /m/:token` | none | the responsive machine page |
-| `GET /api/v1/m/:token` | token | the machine's card: readings, alarms, maintenance, SOP |
-| `POST /api/v1/m/:token/request` | token | report a fault (name required) |
-| `POST /api/v1/m/:token/work` | token + team PIN | log work, close a service request |
+| `GET /api/v1/m/:token` | token | the machine's card: readings, alarms, SOP, and its maintenance (open work orders, next PM, last job) when Maintenance has a record of it |
 | `PUT /api/v1/equipment/:loopId` | admin | register equipment, confirm QR tokens |
 | `GET /api/v1/equipment?loopId=` | viewer | the register and tokens |
-| `GET/PUT /api/v1/maintenance` | viewer | plans, work log, assets, spares, team |
-
-Maintenance is stored in `mnt_*` tables, not inside the drawing. Rules that keep
-a phone and a desktop from overwriting each other: the work log is never
-deleted (cancel with a reason), a plan's "last done" only moves forward, stock
-is settled by revision, and work-order numbers are issued by the server.
 
 Settings: `DL_PUBLIC_URL` (address phones open, if different from the one
 engineers use) and `DL_CARD_REQUIRE_LOGIN=1` (also require a SandMan session).
-The machine endpoints are rate-limited and PINs lock for 10 minutes after 5
-misses. The PIN is the studio's own convenience lock, **not** a login.
+The machine endpoint is rate-limited.
+
+## Maintenance
+
+ORBIX's Maintenance module (equipment, PM plans, work orders, material check,
+store stock, roles) runs as its own page, `frontend/app/sandman/orbix/mnt.html`,
+opened from the ORBIX side bar. It is ported from ORBIX's `mnt/index.html` by
+`frontend/studio/port-mnt.mjs`; its data store is
+`frontend/app/sandman/orbix/mnt-store.js`, which talks to this API.
+
+Loading fast: `mnt.html` is sent gzipped (about 440 KB → under 200 KB) and
+revalidated by ETag, like the studio scripts, so a reload only asks whether
+it changed. The loop's data is kept in the browser (IndexedDB `dl-maintenance`,
+one copy per loop and SandMan user): Maintenance shows that copy at once and
+then fetches only `docs?since=<the copy's rev>`. The copy is dropped when the
+server refuses (signed out, access removed, loop deleted), is replaced in full
+when the server's `rev` is behind it (data reset or restored), is never written
+while a save is still on its way, and goes after 30 days unopened.
+
+Everything is per loop, in the `maint_*` tables (`database/schema.sql`). The
+module works on whole documents; each table keeps the document (`data`, JSON)
+plus columns copied from it for queries and reports. Every write raises the
+loop's `maint_head.rev`, so open pages fetch only what changed.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/maint/:loop/me` | who is asking; joins them to the module's people |
+| `GET /api/v1/maint/:loop/docs?since=<rev>` | documents changed after a rev (all on 0) |
+| `PUT /api/v1/maint/:loop/docs/:c/:id` | write a document `{ data }` |
+| `DELETE /api/v1/maint/:loop/docs/:c/:id` | delete a document |
+| `POST /api/v1/maint/:loop/files` | upload a file as its bytes (`Content-Type`, name in `X-File-Name`): pictures, PDF, text, CSV, Word, Excel; 25 MB |
+| `GET /api/v1/maint/:loop/files/:id` | read it back |
+| `POST /api/v1/maint/:loop/mail` | send one of the module's emails through SandMan (the same email for the same work order is sent once in 30 minutes) |
+| `POST /api/v1/maint/:loop/stock-check` | run the stock check now `{ src }`; returns the run record `{ mat }` |
+
+Collections: `equipment`, `plans`, `wos`, `stock`, `roles`, `members`,
+`settings`, and `kv` for what ORBIX kept in the browser (`orbix-mnt-v2`, the
+shared inventory and master data; `orbix-matcheck`, the stock-check record).
+
+Access: whoever may view the loop and has "Maintenance" in SandMan user access
+(an administrator always). Inside the module its own roles decide who may do
+what, and the server holds every write to the same rules
+(`src/services/maint-roles.js`), so nobody can skip a step by calling the API.
+A person's role comes from Master Data users (matched by name), else their
+role record, else a Digital Loop administrator acts as Maintenance Manager.
+Work orders start at Planned and move only as the page's buttons move them
+(ORBIX 17 Dec): release (stage0), straight to Approval only without parts;
+Material check → Approval only by the stock check, once every part is reserved
+or marked by the store as issued outside the store / not needed; approve and
+reject at Approval; start and submit (only the technician it is assigned to);
+close or send back at Closure review (close); skip or cancel before work starts
+(approve); closed and cancelled ones stay so. Equipment cannot be deleted while
+it has PM plans or open work orders. Store stock needs stock or stage1;
+equipment eq / meter / close; plans eq / approve / close; roles, the role
+master and Master Data people and email alerts need "Manage users and roles".
+Someone with no role can look but not change anything, except that any open
+page may raise a PM work order that has fallen due (at Material check when it
+has parts) and send a PM still at Planned with parts to the store. Two
+work orders saved with the same number: the second is given the next free
+one, and the page shows it. The demo
+loop shows ORBIX's sample plant in the browser and saves nothing.
+
+Stock check (`src/services/maint-stock.js`): reserves store stock for work
+orders by priority, then planned / due date, then number, and moves them
+between Material check and Approval as parts come and go — ORBIX's
+`autoMaterial()`, line for line (same history lines, emails and run record).
+It runs on the server every `settings/matcheck.every` minutes (15 when unset,
+never when 0) for every loop with work orders in progress, 1.5 s after any
+save to work orders, plans, stock or the shared inventory, and when the page
+asks (a work order sent to the store, stock received, Check now). Each run
+holds the loop's head row, so it never interleaves with a save. Its emails go
+to the active Master Data people whose role the alert names, plus the alert's
+extra addresses, and are added to the email log. Every 10 minutes the server
+also sends "Work order overdue" for each open work order past its due date,
+once per due date (recorded in `orbix-matcheck.over`); in Digital Loop the
+page leaves that to the server.
+
+The old maintenance tables (`mnt_*`) are not used; databases that have them
+keep them untouched.
+
+Tests (part of `npm test`): `tests/maint.mjs` — access, documents and revs,
+the columns filled from documents, the role rules step by step, the stock
+check after a save, on request and on its timer, files, and clean-up with the
+loop; `tests/maint-stock.mjs` — the stock check against the nine cases of
+ORBIX's reference (`server/stock-allocation.test.js`), its history lines,
+emails and run record.

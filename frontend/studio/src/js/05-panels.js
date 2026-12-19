@@ -410,10 +410,10 @@ function renderProps() {
   const tabs = E.widget ? [['gen', 'General']] : [['eq', 'Equipment'], ...(!E.inst && b.type !== 'statusLamp' && b.tags && b.tags.length && typeof lblSection === 'function' ? [['cards', 'Cards']] : []), ['gen', 'Connections']];
   if (E.widget && (b.type === 'tagCard' || (b.type === 'kpiTile' && b.props.src === 'tag'))) tabs.push(['tags', 'Tags']);
   if (!E.widget) tabs.push(['alerts', 'Alerts']);
+  // Digital Loop: the machine's work orders and PM plans from ORBIX's Maintenance module (sandman/maint.mjs).
+  if (!E.widget && typeof mntTab === 'function' && mntTab(b) !== null) tabs.push(['mnt', 'Maintenance']);
   /* v9.88 — Traceability is not a tab any more (it opens from the ribbon: Simulate › Traceability) */
   if (b.tags.some(t => REG[t.id]?.role === 'bent')) tabs.push(['presc', 'Prescription']);
-  // Maintenance, where the module is loaded — see 22-maintenance.js.
-  if (!E.widget && typeof mntTab === 'function') tabs.push(['mnt', 'Maintenance']);
   if (!tabs.some(t => t[0] === PTAB)) PTAB = tabs[0][0];
   P.innerHTML = `<div class="ph"><div class="ttl">${palIcon(b.type, 'ic')}<div style="flex:1;min-width:0"><input class="nm" value="${esc(b.name)}" aria-label="Name"><small>${esc(E.n)} · ${CATS[E.cat]}</small></div></div>
   ${st ? `<div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="st-pill" data-stp="${b.id}" style="background:${STC[st]}">${st}</span><span class="note">Health <b data-bsevt="${b.id}">${SEVN[blkSev(b)]}</b></span><button class="sb" id="pRun" style="margin-left:auto">${b.props.oos ? 'Start' : 'Stop'} (simulated)</button></div>` : ''}</div>
@@ -702,6 +702,9 @@ function renderProps() {
         changed();
         toast('Rule added');
       };
+  } else if (PTAB === 'mnt') {
+    T.innerHTML = mntTab(b);
+    bindMntTab(b, T);
   } else if (PTAB === 'trace') {
     T.innerHTML = traceTab(b);
     bindTraceTab(b);
@@ -720,10 +723,6 @@ function renderProps() {
           changed();
         }),
     );
-  } else if (PTAB === 'mnt') {
-    // The machine's plans, work history and health — see 22-maintenance.js.
-    T.innerHTML = mntTab(b);
-    bindMntTab(b, T);
   } else if (PTAB === 'presc') {
     const p = PRESC[b.props.group] || PRESC['Brake Disc'];
     const rows = [

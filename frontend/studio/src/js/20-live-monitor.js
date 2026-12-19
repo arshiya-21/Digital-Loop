@@ -164,14 +164,14 @@ function mpEnsure() {
 <section class="mp-sec mp-als"><div class="mp-sh"><b>Alarms</b><span class="mp-cnt" id="mpCnt"></span><button class="mp-i" id="mpInfo" title="What the colours mean" aria-label="What the colours mean" aria-expanded="false" aria-controls="mpLeg">i</button><button class="mp-b" id="mpAckAll" title="Acknowledge every alarm in the list">Ack all</button></div>
 <div class="mp-key" aria-label="Alarm colours">
   <span title="Reading beyond its LL / HH limit. Act now."><i class="mpk3"></i><b>Critical</b></span>
-  <span title="Reading beyond its L / H limit, or a check or maintenance job overdue."><i class="mpk2"></i><b>Warning</b></span>
-  <span title="Reading 75% of the way to a limit, or maintenance due soon."><i class="mpk1"></i><b>Cautionary</b></span>
+  <span title="Reading beyond its L / H limit, or a check overdue."><i class="mpk2"></i><b>Warning</b></span>
+  <span title="Reading 75% of the way to a limit."><i class="mpk1"></i><b>Cautionary</b></span>
 </div>
 <div class="mp-leg" id="mpLeg" hidden>
   <div class="mp-leg-h"><b>Alarm colours</b><button class="mp-leg-x" id="mpLegX" title="Close" aria-label="Close">✕</button></div>
   <div class="mp-leg-r"><span class="mp-chip mplg3">CRITICAL</span><span>Reading is beyond its <b>LL / HH</b> limit. Act now.</span></div>
-  <div class="mp-leg-r"><span class="mp-chip mplg2">WARNING</span><span>Reading is beyond its <b>L / H</b> limit, or a check or maintenance job is <b>overdue</b>.</span></div>
-  <div class="mp-leg-r"><span class="mp-chip mplg1">CAUTIONARY</span><span>Reading is <b>75%</b> of the way to a limit, or maintenance is <b>due soon</b>.</span></div>
+  <div class="mp-leg-r"><span class="mp-chip mplg2">WARNING</span><span>Reading is beyond its <b>L / H</b> limit, or a check is <b>overdue</b>.</span></div>
+  <div class="mp-leg-r"><span class="mp-chip mplg1">CAUTIONARY</span><span>Reading is <b>75%</b> of the way to a limit.</span></div>
   <div class="mp-leg-s">Cards</div>
   <div class="mp-leg-r"><span class="mp-leg-c fl"></span><span><b>Flashing</b>: active and not acknowledged yet. Press <b>Ack</b>.</span></div>
   <div class="mp-leg-r"><span class="mp-leg-c"></span><span><b>Steady</b>: active and acknowledged. Someone is handling it.</span></div>
@@ -394,7 +394,7 @@ function mpLocate(id, key) {
   if (z && typeof areaFocus === 'function') areaFocus(z.id);
   else if (typeof afClear === 'function') afClear(true);
   // the alarm's rectangle and message (mpCalloutPaint / mpHlPaint) — no separate ring. Without an alarm
-  // (Locate from Maintenance or a ticket), or in Design, the machine is outlined for a few seconds instead.
+  // (Locate from a ticket), or in Design, the machine is outlined for a few seconds instead.
   if (key && ALERTS[key]) mpCallout(b, key, z ? z.id : null);
   else {
     Object.assign(MPC, { blk: b.id, blkUntil: Date.now() + MPC_HOLD_MS });

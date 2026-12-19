@@ -66,11 +66,9 @@ function mcUrl(b, base) {
   return (base || mcBase()) + '#card=' + encodeURIComponent(b.name) + mcInfoParam(b);
 }
 /* v9.52 — the machine's identity travels inside the QR (&i=…), so any phone shows it even before it can reach the
- * plant data: description, make / model, serial, installed, power, criticality, supplier contact. Live readings and
- * maintenance status come from the loop data when the phone can open it. */
+ * plant data. Live readings come from the loop data when the phone can open it. */
 function mcInfoOf(b) {
-  const a = (DOC.maint && DOC.maint.assets && DOC.maint.assets[b.id]) || {};
-  const o = { d: b.props.desc || (EQ[b.type] || {}).n || '', m: [a.make, a.model].filter(Boolean).join(' '), s: a.serial, y: a.inst ? mntFmtD(a.inst) : a.year, p: a.power, c: a.crit, v: a.supplier, t: a.phone, l: a.loc };
+  const o = { d: b.props.desc || (EQ[b.type] || {}).n || '' };
   Object.keys(o).forEach(k => !o[k] && delete o[k]);
   return o;
 }
@@ -134,13 +132,12 @@ function mcBody(b, compact) {
  ${al.length ? `<div class="mc-al">${al.map(a => `<div><b>${a.sev >= 3 ? 'ALARM' : 'WARNING'}</b> ${esc(a.msg || a.text || '')}</div>`).join('')}</div>` : ''}
  ${compact ? '' : mcInfoHtml(Object.assign({}, MC_INFO || {}, mcInfoOf(b)))}
  <div class="mc-sec">Live readings</div>${rows || '<div class="mc-none">No readings on this machine yet.</div>'}
- ${!compact && typeof mntCardHtml === 'function' ? mntCardHtml(b) : ''}
  ${sop.length ? `<div class="mc-sec">SOP · ${esc(area.sop.no || '')} ${esc(area.name || '')}</div><ol class="mc-sop">${sop.map(s => `<li>${esc(s.t)}${s.key ? ` <span>${esc(s.key)}</span>` : ''}</li>`).join('')}</ol>` : ''}`;
 }
 /* phone page: <loop address>#card=<equipment tag> */
 let MC_INFO = null,
   MC = null,
-  MC_PAUSE = false; // v9.52 — paused while a maintenance form is open on the phone
+  MC_PAUSE = false;
 function mcOpen(name, info) {
   MC_INFO = info || null;
   const b = DOC.blocks.find(x => x.name === name);
@@ -158,14 +155,10 @@ function mcOpen(name, info) {
     ov.innerHTML = bb
       ? `<div class="mc-wrap">${mcBody(bb, false)}<div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div><div class="mc-foot">ORBIX Digital Loop · ${esc(DOC.name || '')} · updated ${new Date().toLocaleTimeString()}</div></div>`
       : MC_INFO
-        ? `<div class="mc-wrap"><div class="mc-h"><span class="mc-dot"></span><div><div class="mc-n">${esc(name)}</div><div class="mc-t">${esc(MC_INFO.d || '')}</div></div></div>${mcInfoHtml(MC_INFO)}<p class="mc-none">Live readings and maintenance appear when this phone can open the plant's ORBIX loop.</p><div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div></div>`
+        ? `<div class="mc-wrap"><div class="mc-h"><span class="mc-dot"></span><div><div class="mc-n">${esc(name)}</div><div class="mc-t">${esc(MC_INFO.d || '')}</div></div></div>${mcInfoHtml(MC_INFO)}<p class="mc-none">Live readings appear when this phone can open the plant's ORBIX loop.</p><div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div></div>`
         : `<div class="mc-wrap"><div class="mc-n">Machine “${esc(name)}” not found</div><p class="mc-none">This loop has no equipment with that tag. Check the QR sticker or open the whole loop.</p><div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div></div>`;
     const lp = $('#mcLoop');
     if (lp) lp.onclick = mcClose;
-    const lw = $('#mcLogW'),
-      rp = $('#mcRep');
-    if (lw) lw.onclick = () => mntCardSheet(bb, 'pm');
-    if (rp) rp.onclick = () => mntCardSheet(bb, 'breakdown');
   };
   draw();
   clearInterval(MC);
@@ -211,7 +204,7 @@ function mcQrSheet() {
     $('#mcGrid').innerHTML = eq
       .map(b => {
         const u = mcUrl(b, b0);
-        return `<div class="mc-q"><div class="mc-qr">${mcQr(u, 4)}</div><div class="mc-qn">${esc(b.name)}</div><div class="mc-qd">${esc(b.props.desc || EQ[b.type].n)}</div><div class="mc-qs">Scan: live readings · alarms · maintenance · SOP</div></div>`;
+        return `<div class="mc-q"><div class="mc-qr">${mcQr(u, 4)}</div><div class="mc-qn">${esc(b.name)}</div><div class="mc-qd">${esc(b.props.desc || EQ[b.type].n)}</div><div class="mc-qs">Scan: live readings · alarms · SOP</div></div>`;
       })
       .join('');
   };
@@ -231,8 +224,21 @@ function mcQrSheet() {
     save();
     toast('Address saved with the loop');
   };
-  // v9.52 — stickers carry the tag, description, make / model / serial and criticality (maintenance asset register)
-  $('#mcPrint').onclick = () => mntPrintStickers(eq, $('#mcBase').value.trim() || base);
+  $('#mcPrint').onclick = () => mcPrintStickers(eq, $('#mcBase').value.trim() || base);
+}
+/* printable stickers (one or many): QR + tag + description */
+function mcPrintStickers(list, base) {
+  const b0 = base || mcBase();
+  const st = list
+    .filter(Boolean)
+    .map(b => `<div class="s"><div class="h"><span class="n">${esc(b.name)}</span></div><div class="q">${mcQr(mcUrl(b, b0), 4)}</div><div class="d">${esc(b.props.desc || EQ[b.type].n)}</div><div class="k">Scan: live readings · alarms · SOP</div><div class="f">Fountrix · ${esc(DOC.name || '')}</div></div>`)
+    .join('');
+  const w = window.open('', '_blank');
+  if (!w) return toast('Allow pop-ups to print the stickers');
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Machine QR stickers — ${esc(DOC.name || '')}</title><style>@page{size:A4;margin:10mm}body{font-family:Inter,Segoe UI,Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}
+  .s{border:2px solid #0e2d5c;border-radius:4mm;padding:4mm;text-align:center;break-inside:avoid}.h{display:flex;justify-content:center;align-items:center;gap:6px}.n{font-weight:800;font-size:18pt;color:#0e2d5c}
+  .q svg{width:44mm;height:44mm}.d{font-size:9.5pt;color:#334155}.k{font-size:8pt;color:#1f6feb;margin-top:1.5mm;font-weight:600}.f{font-size:7pt;color:#94a3b8;margin-top:1mm}</style><div class="g">${st}</div><script>setTimeout(()=>print(),300)<\/script>`);
+  w.document.close();
 }
 
 /* ---------- wiring ---------- */

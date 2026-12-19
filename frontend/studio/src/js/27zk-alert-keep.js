@@ -5,7 +5,7 @@
  *  flickered: raised by their own check, wiped by the next live-data tick, so they came and went on screen, in the
  *  Fault alarm panel and in ticket day counting.
  *  Now evalAlerts() clears only its own kinds; every other kind is cleared by the module that raises it (each already
- *  does: engTick, the statistical checks, maintenance). */
+ *  does: engTick, the statistical checks). */
 {
   const OWN = /^(lim|bad|rule):/;
   const prev = evalAlerts;

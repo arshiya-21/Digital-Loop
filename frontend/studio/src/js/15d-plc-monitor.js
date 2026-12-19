@@ -316,7 +316,8 @@ function openPlcMonitor(scope) {
     <div class="pm-scroll" id="pmScroll"><table class="pm-t"><thead><tr><th>Equipment</th><th>Tag name</th><th>Parameter</th><th class="num">Value</th><th>Unit</th><th>Quality</th><th>Last updated</th></tr></thead><tbody id="pmBody"></tbody></table></div>
   </div>`;
   ov.classList.add('on');
-  if (typeof pmMntMount === 'function') pmMntMount(ov, scope); // v9.52 — Live data | Maintenance tabs
+  // Digital Loop: "Live data | Maintenance" tabs for one machine (sandman/maint.mjs, ORBIX's Maintenance module).
+  if (typeof pmMntMount === 'function' && scope.equipment_id) pmMntMount(ov, scope, dmBlock(scope.equipment_id));
   $('#pmClose').onclick = closePlcMonitor;
   $('#pmRefresh').onclick = () => SandmanData.refresh();
   $('#pmPlc').onchange = e => {

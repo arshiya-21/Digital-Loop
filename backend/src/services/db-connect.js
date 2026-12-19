@@ -873,6 +873,45 @@ function firstRowOnly(sql) {
     .replace(/^(\s*select\s+(?:distinct\s+)?)top\s+\d+\s/i, '$1TOP 1 ')
 }
 
+/** The most readings one combined "newest row" statement carries (two columns each). */
+const NEWEST_MAX = 200
+const NAME = '`?([A-Za-z_][\\w$]*)`?'
+const NEWEST_RE = new RegExp(
+  '^\\s*SELECT\\s+([\\s\\S]+?)\\s+AS\\s+`?value`?\\s*,\\s*([\\s\\S]+?)\\s+AS\\s+`?recorded_at`?' +
+  '\\s+FROM\\s+(' + '`?[A-Za-z_][\\w$]*`?(?:\\.`?[A-Za-z_][\\w$]*`?)?' + ')' +
+  '\\s+WHERE\\s+' + NAME + "\\s*=\\s*'((?:[^'\\\\]|'')*)'" +
+  '\\s+ORDER\\s+BY\\s+' + NAME + '\\s+DESC\\s+LIMIT\\s+1\\s*;?\\s*$', 'i')
+/**
+ * A written statement that reads "the newest row of one key" on MySQL, taken
+ * apart — or null. Only the plainest shape is taken: one table, one equality
+ * on a key, ordered by one column, newest first, one row; and value / time
+ * expressions that read only that row (no subquery, no aggregate, no
+ * comment, nothing that could change which row is meant).
+ */
+export function newestShape(sql) {
+  const m = NEWEST_RE.exec(String(sql || ''))
+  if (!m) return null
+  const [, valueExpr, timeExpr, table, keyColumn, keyLiteral, orderColumn] = m
+  const risky = /\b(select|from|union|limit|group|over|into|sleep|benchmark)\b|\b(count|sum|avg|min|max|group_concat)\s*\(|--|#|\/\*|;|@|\?/i
+  if (risky.test(valueExpr) || risky.test(timeExpr)) return null
+  if (/[\\]/.test(keyLiteral)) return null
+  const bare = table.replace(/`/g, '')
+  return { valueExpr, timeExpr, table: bare, keyColumn, keyValue: keyLiteral.replace(/''/g, "'"), keyLiteral, orderColumn }
+}
+/** One statement: the newest row of every key named, and each reading's value and time over it. */
+export function newestOfKeys(shapes) {
+  const q = n => '`' + n.replace(/`/g, '') + '`'
+  const { table, keyColumn, orderColumn } = shapes[0]
+  const t = table.split('.').map(q).join('.')
+  const keys = [...new Set(shapes.map(s => s.keyLiteral))].map(l => `'${l}'`).join(', ')
+  const cols = shapes.map((s, i) => `(${s.valueExpr}) AS dl_v${i}, (${s.timeExpr}) AS dl_t${i}`).join(', ')
+  return `SELECT dl_s.${q(keyColumn)} AS dl_a, ${cols} FROM ${t} AS dl_s` +
+    ` JOIN (SELECT ${q(keyColumn)} AS dl_key, MAX(${q(orderColumn)}) AS dl_m FROM ${t} WHERE ${q(keyColumn)} IN (${keys}) GROUP BY ${q(keyColumn)}) AS dl_x` +
+    ` ON dl_s.${q(keyColumn)} = dl_x.dl_key AND dl_s.${q(orderColumn)} = dl_x.dl_m`
+}
+/** A key as MySQL's default collation compares it: case and trailing spaces aside. */
+const sameKey = v => String(v ?? '').replace(/\s+$/, '').toLowerCase()
+
 /** connection + table → ms one written statement on it took, smoothed (latestValues' batch sizing). */
 const STATEMENT_MS = new Map()
 
@@ -1282,8 +1321,59 @@ export async function latestValues(row, wanted) {
     const mysqlLike = row.engine === 'mysql' || row.engine === 'mariadb'
     const batchable = tag => mysqlLike && /^\s*select\b/i.test(tag.sql) && !/\bunion\b|\binto\b/i.test(tag.sql)
     const alone = written.filter(tag => !batchable(tag))
-    const together = written.filter(batchable)
     for (const tag of alone) jobs.push(query => readOne(tag, query))
+    /*
+     * "The newest row of one key", answered for every key at once.
+     *
+     * Most written readings on a historian are the same statement with a
+     * different key: `SELECT <expr> AS value, <expr> AS recorded_at FROM t
+     * WHERE address = 'I14.3' ORDER BY mmid DESC LIMIT 1`. Even as one UNION
+     * each of them is its own sorted lookup, and on a plant across an SSH
+     * tunnel 112 of them cost ~0.9 s a poll. One statement finds the newest
+     * row of every key (`MAX(order) … GROUP BY key`, on the index the
+     * statements already use) and computes each reading's own value and time
+     * as columns over those rows: same rows, same expressions, ~0.2 s.
+     * Anything it cannot be sure of keeps its own statement: see `newestShape`.
+     * If the combined statement fails, its readings go the union way below.
+     */
+    const shaped = mysqlLike ? written.filter(batchable).map(tag => ({ tag, s: newestShape(tag.sql) })) : []
+    const combined = new Map()
+    for (const { tag, s } of shaped) {
+      if (!s) continue
+      const k = `${s.table}\u0000${s.keyColumn}\u0000${s.orderColumn}`
+      if (!combined.has(k)) combined.set(k, [])
+      combined.get(k).push({ tag, s })
+    }
+    const inCombined = new Set()
+    for (const [k, list] of combined) {
+      if (list.length < 3) { combined.delete(k); continue }
+      list.forEach(x => inCombined.add(x.tag))
+    }
+    const together = written.filter(tag => batchable(tag) && !inCombined.has(tag))
+    for (const list of combined.values()) {
+      for (let at = 0; at < list.length; at += NEWEST_MAX) {
+        const slice = list.slice(at, at + NEWEST_MAX)
+        jobs.push(async query => {
+          let rows
+          try { rows = await query(newestOfKeys(slice.map(x => x.s)), []) } catch {
+            // Read the way they were read before: a union of their own statements.
+            for (let i = 0; i < slice.length; i += WRITTEN_BATCH) await unionJob(tableOf(slice[i].tag), slice.slice(i, i + WRITTEN_BATCH).map(x => x.tag))(query)
+            return
+          }
+          const byKey = new Map()
+          for (const r of Array.isArray(rows) ? rows : []) {
+            const key = sameKey(r.dl_a)
+            if (!byKey.has(key)) byKey.set(key, r)
+          }
+          slice.forEach(({ tag, s }, i) => {
+            out.statements[tag.id] = String(tag.sql)
+            const r = byKey.get(sameKey(s.keyValue))
+            out.values[tag.id] = r ? { value: readable(r[`dl_v${i}`]), recordedAt: moment(r[`dl_t${i}`]) } : null
+            if (!r) out.errors[tag.id] = 'That query returned no rows.'
+          })
+        })
+      }
+    }
     /*
      * Batched per table, sized by what that table cost on earlier polls.
      *
@@ -1315,7 +1405,10 @@ export async function latestValues(row, wanted) {
     batches.sort((a, b) => b.cost - a.cost)
     for (const { table, slice } of batches) {
       if (slice.length === 1) { jobs.push(query => readOne(slice[0], query)); continue }
-      jobs.push(async query => {
+      jobs.push(unionJob(table, slice))
+    }
+    function unionJob(table, slice) {
+      return async query => {
         let rows
         try {
           const body = tag => firstRowOnly(tag.sql).trim().replace(/;+\s*$/, '')
@@ -1341,7 +1434,7 @@ export async function latestValues(row, wanted) {
           out.values[tag.id] = first ? { value: readable(first.value), recordedAt: moment(first.at) } : null
           if (!first) out.errors[tag.id] = 'That query returned no rows.'
         })
-      })
+      }
     }
 
   /*

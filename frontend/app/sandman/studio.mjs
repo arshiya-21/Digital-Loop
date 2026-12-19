@@ -113,19 +113,6 @@ export function write(document) {
   }
   restore(JSON.stringify(document))
   /*
-   * The loop's own maintenance, not the one before it.
-   *
-   * The studio's `restore` keeps the maintenance already in memory (so Undo
-   * never takes a logged job away). Opening another loop is not an undo: kept,
-   * it handed every loop the maintenance of whatever was open before — first of
-   * all the 533 plans of the sample loop the studio loads as it starts.
-   */
-  const DOC = peek('DOC')
-  if (DOC) {
-    if (document?.DOC?.maint) DOC.maint = JSON.parse(JSON.stringify(document.DOC.maint))
-    else delete DOC.maint
-  }
-  /*
    * The page before the redraw, so the frame is part of the first paint rather
    * than appearing a moment later — and so the publish fit, which runs
    * immediately after this, already has a page to fit to.

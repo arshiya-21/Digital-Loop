@@ -189,10 +189,11 @@ check('the studio took it, rather than its demo customer',
 /*
  * The ORBIX side bar (#oxRail): the line strip lives in it in every view,
  * with the foundry named above it (#oxFoundry). It is narrow (icons only) on
- * the Digital Twin, so the plant and the lines show once it is widened (›).
- * "‹ Back to SandMan" (#oxBack), the language and the publish pill are in it
- * too, above the LIVE clock: there is no top bar. The publish view hides it
- * until the bar's side-bar button, and its own bar carries "Back" (#oxBarBack).
+ * the Digital Twin only if somebody folded it (☰), so then the plant and the
+ * lines show once it is widened. "‹ Back to SandMan" (#oxBack), the language
+ * and the publish pill are in it too, above the LIVE clock: there is no top
+ * bar. In the publish view it stays beside the plant, as in ORBIX; the bar's
+ * side-panel button puts it away, and the bar carries "Back" (#oxBarBack).
  */
 console.log('\nCHROME — the foundry and line stay ours')
 const strip = await evaluate(`(() => {
@@ -271,18 +272,17 @@ check('the published view shows no status, clock or version',
 check('but keeps the controls (when the line has a loop), the line and the way back',
   bar?.controls === !bar?.emptyLine && bar.line === true && bar.back === true, bar)
 
-check('and the side bar, with the line, is in reach (side-bar button, then widen it)',
+check('the plant opens with the side panel put away (every load)',
+  (await evaluate(`document.body.classList.contains('ox-hb-hide') && document.getElementById('oxRail').getBoundingClientRect().right <= 0`)) === true)
+check('the bar\'s side-panel button brings it out with the line, and puts it away again',
   (await evaluate(`(() => {
     const button = document.getElementById('oxHd')
     if (!button || getComputedStyle(button).display === 'none') return false
     button.click()
-    const narrow = document.body.classList.contains('ox-rc')
-    if (narrow) document.getElementById('oxRailBtn').click()
-    const r = document.getElementById('dlLine').getBoundingClientRect()
-    const shown = r.height > 0 && r.bottom > 0 && r.left >= 0
-    if (narrow) document.getElementById('oxRailBtn').click()
+    const r = document.getElementById('oxLinePick').getBoundingClientRect()
+    const out = !document.body.classList.contains('ox-hb-hide') && r.height > 0 && r.left >= 0
     button.click()
-    return shown
+    return out && document.body.classList.contains('ox-hb-hide')
   })()`)) === true)
 
 /*
@@ -412,7 +412,7 @@ const railFit = await evaluate(`(() => {
   const out = {
     topBar: !!document.getElementById('oxHeader'),
     backFits: fits(document.getElementById('oxBack')),
-    lineFits: fits(document.getElementById('dlLine')),
+    lineFits: fits(document.getElementById('oxLinePick')),
     languageFits: fits(document.querySelector('#oxLangSlot .oxl-b')),
     pillFits: document.getElementById('dlPublish')?.hidden ? true : fits(document.querySelector('#oxPubSlot .dl-publish')),
     plantTitled: !!document.getElementById('oxPlace')?.getAttribute('title'),

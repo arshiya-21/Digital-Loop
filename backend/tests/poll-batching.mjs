@@ -21,7 +21,7 @@
  */
 import mysql from 'mysql2/promise'
 import { seal, sealingAvailable } from '../src/services/secrets.js'
-import { latestValues } from '../src/services/db-connect.js'
+import { latestValues, newestShape } from '../src/services/db-connect.js'
 
 let passed = 0
 let failed = 0
@@ -64,7 +64,9 @@ const WIDE = 'aaa_poll_wide'
 const NARROW = 'aaa_poll_narrow'
 const COLUMNS = 20
 
+const HIST = 'aaa_poll_hist'
 const drop = async () => {
+  await db.query(`DROP TABLE IF EXISTS ${HIST}`)
   await db.query(`DROP TABLE IF EXISTS ${WIDE}`)
   await db.query(`DROP TABLE IF EXISTS ${NARROW}`)
 }
@@ -268,6 +270,58 @@ const reused = await latestValues(connection, readings)
 const stillWrong = Object.entries(expected).filter(([id, want]) =>
   Math.abs(Number(reused.values[id]?.value) - want) > 1e-9)
 check('and a reused connection still answers correctly', stillWrong.length === 0, stillWrong)
+
+/*
+ * A historian's "newest row of one address" statements, many of them: answered
+ * by one combined statement (newestShape / newestOfKeys), each with its own
+ * value and time, exactly as its own statement would answer.
+ */
+console.log('\nNEWEST ROW OF EACH KEY, COMBINED')
+await db.query(`CREATE TABLE ${HIST} (mmid INT AUTO_INCREMENT PRIMARY KEY, entered DATETIME, address VARCHAR(45), string2 VARCHAR(45), KEY idx_address_mmid (address, mmid))`)
+const ADDR = ['I1.0', 'I1.1', 'IW700', 'Q2.3', "O'Brien"]
+for (let r = 0; r < 4; r += 1) {
+  for (const [k, a] of ADDR.entries()) {
+    await db.query(`INSERT INTO ${HIST} (entered, address, string2) VALUES (DATE_ADD('2026-12-18 10:00:00', INTERVAL ? MINUTE), ?, ?)`,
+      [r * 10 + k, a, a === 'IW700' ? String(1000 * (r + 1)) : (r % 2 ? 'TRUE' : 'FALSE') + k])
+  }
+}
+// One address that only ever had an older reading than the others' newest: still its own newest.
+await db.query(`INSERT INTO ${HIST} (entered, address, string2) VALUES ('2026-12-18 09:00:00', 'LATE', 'solo')`)
+const lit = a => a.replace(/'/g, "''")
+const hist = [
+  ...ADDR.filter(a => a !== 'IW700').map((a, i) => ({ id: `H${i}`, sql: `SELECT string2 AS value, entered AS recorded_at FROM ${HIST} WHERE address = '${lit(a)}' ORDER BY mmid DESC LIMIT 1;` })),
+  { id: 'HX', sql: `SELECT ROUND(CAST(string2 AS DECIMAL(10,2)) / 27648 * 100, 1) AS value, entered AS recorded_at FROM ${HIST} WHERE address = 'IW700' ORDER BY mmid DESC LIMIT 1` },
+  { id: 'HL', sql: `SELECT string2 AS value, entered AS recorded_at FROM ${HIST} WHERE address = 'LATE' ORDER BY mmid DESC LIMIT 1` },
+  { id: 'HN', sql: `SELECT string2 AS value, entered AS recorded_at FROM ${HIST} WHERE address = 'NOPE' ORDER BY mmid DESC LIMIT 1` },
+  // Not the plain shape: left to its own statement.
+  { id: 'HC', sql: `SELECT COUNT(*) AS value, MAX(entered) AS recorded_at FROM ${HIST} WHERE address = 'I1.0' ORDER BY mmid DESC LIMIT 1` },
+]
+const want = {}
+for (const h of hist) {
+  const [rows] = await db.query(h.sql)
+  want[h.id] = rows[0] ? { value: rows[0].value, at: rows[0].recorded_at } : null
+}
+const got = await latestValues(connection, hist)
+const wrongH = hist.filter(h => {
+  const w = want[h.id], g = got.values[h.id]
+  if (!w) return g !== null || !got.errors[h.id]
+  const wv = Number.isFinite(Number(w.value)) && String(w.value).trim() !== '' ? Number(w.value) : String(w.value)
+  return !g || String(g.value) !== String(wv) || new Date(g.recordedAt).getTime() !== new Date(w.at).getTime()
+}).map(h => [h.id, want[h.id], got.values[h.id], got.errors[h.id]])
+check('every reading answers as its own statement would (value and time)', wrongH.length === 0, wrongH)
+check('an address with no rows says so', got.values.HN === null && /no rows/.test(got.errors.HN || ''), [got.values.HN, got.errors.HN])
+check('the combined ones go in one statement (2 here: combined + the COUNT)', got.timing.queries === 2, got.timing)
+check('the plain shape is recognised, with its expression and key', !!newestShape(hist[0].sql) && newestShape(hist[4].sql)?.keyValue === 'IW700' && newestShape(hist[3].sql)?.keyValue === "O'Brien")
+check('anything else keeps its own statement', [
+  `SELECT COUNT(*) AS value, entered AS recorded_at FROM t WHERE a = 'x' ORDER BY id DESC LIMIT 1`,
+  `SELECT (SELECT 1) AS value, entered AS recorded_at FROM t WHERE a = 'x' ORDER BY id DESC LIMIT 1`,
+  `SELECT v AS value, entered AS recorded_at FROM t WHERE a = 'x' ORDER BY id ASC LIMIT 1`,
+  `SELECT v AS value, entered AS recorded_at FROM t WHERE a = 'x' AND b = 1 ORDER BY id DESC LIMIT 1`,
+  `SELECT v AS value, entered AS recorded_at FROM t WHERE a = 'x' ORDER BY id DESC LIMIT 2`,
+  `SELECT v AS value, entered AS recorded_at FROM t WHERE a = 'x\\' ORDER BY id DESC LIMIT 1`,
+  `SELECT v AS value, entered AS recorded_at FROM t JOIN u ON 1 WHERE a = 'x' ORDER BY id DESC LIMIT 1`,
+  `SELECT v AS value, entered AS recorded_at FROM t WHERE a = 'x' ORDER BY id DESC LIMIT 1; DROP TABLE t`,
+].every(s => newestShape(s) === null))
 
 await drop()
 await db.end()

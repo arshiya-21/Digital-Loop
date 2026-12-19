@@ -130,6 +130,6 @@ function qrBaseOk(u) {
       return fn.apply(this, arguments);
     };
   qcPrint = guard(qcPrint, () => ($('#mcBase') && $('#mcBase').value.trim()) || mcBase());
-  mntPrintStickers = guard(mntPrintStickers, () => ($('#mcBase') && $('#mcBase').value.trim()) || mcBase());
+  mcPrintStickers = guard(mcPrintStickers, () => ($('#mcBase') && $('#mcBase').value.trim()) || mcBase());
 }
 document.head.insertAdjacentHTML('beforeend', '<style>.ad-badin{border-color:#dc2626!important;background:#fef2f2!important}</style>');

@@ -122,7 +122,7 @@ function build(bar) {
     bar.append(left, right)
     right.insertAdjacentHTML('beforeend',
       `<button type="button" class="ox-ib" id="oxFs" title="Full screen">${P + ICON.fs + E}</button>` +
-      `<button type="button" class="ox-ib" id="oxHd" title="Show side bar" aria-label="Show side bar">${P + ICON.hd + E}</button>`)
+      `<button type="button" class="ox-ib" id="oxHd" title="Hide the side panel" aria-label="Hide the side panel">${P + ICON.hd + E}</button>`)
     /*
      * Back to SandMan, just before Exit — where ORBIX has its own way out.
      * The same address as the studio's Back (set up from the session in
@@ -140,10 +140,7 @@ function build(bar) {
     back.innerHTML = `${P}<path d="M15 18l-6-6 6-6"/>${E}<span class="ox-l">Back</span>`
     right.append(back)
     right.querySelector('#oxFs').onclick = toggleFull
-    right.querySelector('#oxHd').onclick = () => {
-      toggleHeader()
-      right.querySelector('#oxHd').classList.toggle('on', document.body.classList.contains('ox-hb-open'))
-    }
+    right.querySelector('#oxHd').onclick = toggleHeader
   }
   const seg = left.querySelector('.ox-seg')
   const right = bar.querySelector(':scope > .ox-right')

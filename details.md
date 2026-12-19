@@ -309,6 +309,59 @@ holes where equipment should be.
 
 ---
 
+## The foundry's users, for Role & Access
+
+Maintenance › Role & Access lists **everyone of the foundry in SandMan**, not
+only those who have opened Digital Loop. Digital Loop asks SandMan for them,
+saves each one in its own database (the loop's `members` in `maint_doc`, with
+SandMan's name), and the roles are given in Digital Loop: SandMan never sets
+or sees them.
+
+```
+Digital Loop  →  POST {SANDMAN_URL}/api/su/digital-loop/users
+                 header  x-sandman-secret: <the shared secret>
+                 body    { "foundry": "<foundry id>", "line": "<the loop's line id>" }
+              ←  200 { "users": [ { "id": "<username, as sent as `user` in the launch>",
+                                    "name", "email", "designation", "department",
+                                    "contact", "enabled", "admin" } ] }
+```
+
+- They are also put in **ORBIX's users list** (Master Data › People and email
+  alerts: `users` in the loop's `orbix-mnt-v2`), which Maintenance roles,
+  Tickets and the stock-check emails read, matched by name. New ones come in
+  active with no role; someone already listed under the same name is linked
+  (`sm` = SandMan username) and keeps their role; name, email, designation and
+  department follow SandMan; a user disabled in SandMan becomes inactive (never
+  removed) and active again when re-enabled.
+- Taken **once** per loop, the first time someone who may hand out roles opens
+  Maintenance; when is saved (`settings/sandman-users`). After that SandMan is
+  asked again only when they press **Refresh from SandMan** on Role & Access
+  (`POST {api}/maint/:loop/sandman-users`), for users added or renamed in
+  SandMan. A first fetch that fails is retried at most every 5 minutes.
+
+**PM work orders and stock run on the server.** Equipment is the Maintenance
+module's main page: every machine on the loop drawing is listed there, and PM
+plans are registered from it. Once a plan is approved, the server raises its
+work order when the plan falls within its lead time ("Raise WO before due"),
+or for a running-hour plan when the hours reach the service less the lead
+(`services/maint-pm.js`). This runs every 10 minutes, a moment after a plan or
+a machine is saved, and when the page asks (`POST {api}/maint/:loop/pm-check`).
+A plan has one open work order at a time. One with parts goes to Material
+check, where the stock check (`services/maint-stock.js`) reserves the parts by
+priority, then due date, then work-order number. Plans falling due together
+are raised oldest-registered first, so the first registered plan gets the
+stock. A work order still short waits on hold and moves to Approval by itself
+when the stock comes in. Its plan's status shows the hold on Maintenance Plan.
+- `enabled: false` users are left out. A user SandMan no longer lists keeps
+  their row and role, so nothing is lost by a short outage.
+- When SandMan does not answer, Role & Access says so and lists the people who
+  have opened Maintenance, as before.
+
+SandMan serves it from `SuperUserController.digitalLoopUsers`
+(`/api/su/digital-loop/users`), with the same secret, address and
+subscription checks as `/values` and `/notify`. The users are SandMan's
+Administration › User Management list; no password or token is sent.
+
 ## How a person gets in
 
 The studio is not somewhere you can browse to. Typing its address gets a

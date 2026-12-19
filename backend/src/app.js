@@ -27,7 +27,6 @@ import { sopFiles } from './routes/sopFiles.js'
 import { sops } from './routes/sops.js'
 import { alarms } from './routes/alarms.js'
 import { equipment } from './routes/equipment.js'
-import { maintenance } from './routes/maintenance.js'
 import { machine } from './routes/machine.js'
 import { category } from './routes/category.js'
 import { qrCategories } from './routes/qr-categories.js'
@@ -35,6 +34,7 @@ import { overview } from './routes/overview.js'
 import { auditLog } from './routes/audit.js'
 import { kpiDocs } from './routes/kpi-docs.js'
 import { trace } from './routes/trace.js'
+import { maint } from './routes/maint.js'
 
 /**
  * The Express application.
@@ -88,7 +88,7 @@ export function createApp() {
    * digitalloop.jsp), so it may be framed by this service itself and by
    * SandMan — and by nobody else, which is what stops another site from
    * putting the studio in a frame and tricking a click (clickjacking). The QR
-   * pages are framed by nobody: one of them takes a maintenance PIN.
+   * pages are framed by nobody.
    * `config.frameAncestors` comes from SANDMAN_URL, or DL_FRAME_ANCESTORS when
    * people reach SandMan at a different address than this server does.
    */
@@ -147,6 +147,10 @@ export function createApp() {
     '/api/v1/sop-files',
     express.raw({ type: () => true, limit: config.limits.sopFileBytes })
   )
+  // The same for a file uploaded in Maintenance (POST /api/v1/maint/<loop>/files) — routes/maint.js.
+  const maintFile = express.raw({ type: () => true, limit: config.limits.sopFileBytes })
+  site.use('/api/v1/maint', (req, res, next) =>
+    (req.method === 'POST' && /^\/[^/]+\/files$/.test(req.path) ? maintFile(req, res, next) : next()))
 
   site.use(express.json({ limit: config.limits.bodyBytes }))
 
@@ -222,15 +226,15 @@ export function createApp() {
   site.use('/api/v1/kpi-docs', authenticate, kpiDocs.router)
   // Component traceability (ORBIX Engine): Production Booking → component per machine — routes/trace.js.
   site.use('/api/v1/trace', authenticate, trace.router)
+  // ORBIX's Maintenance module: its documents, files and emails, per loop — routes/maint.js.
+  site.use('/api/v1/maint', authenticate, maint.router)
   /*
-   * Equipment and the QR code each machine carries, and the maintenance record
-   * (plans, work log, asset register, spares, team). Both belong to a loop and
-   * borrow its access rules — see routes/equipment.js and routes/maintenance.js.
+   * Equipment and the QR code each machine carries. It belongs to a loop and
+   * borrows its access rules — see routes/equipment.js.
    */
   site.use('/api/v1/equipment', authenticate, equipment.router)
   // Category QR stickers: the register, as /equipment is for machines — routes/qr-categories.js.
   site.use('/api/v1/qr-categories', authenticate, qrCategories.router)
-  site.use('/api/v1/maintenance', authenticate, maintenance.router)
   /*
    * Plant databases somebody registered — the only credentials this service
    * holds. Administrator-only at the mount AND inside every handler: a prefix

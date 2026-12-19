@@ -1,8 +1,10 @@
 import { createApp } from './app.js'
 import { config, assertSecret, assertDatabase } from './config/index.js'
-import { init, close } from './config/db.js'
+import { init, close, db } from './config/db.js'
 import { startTicketSweeper, purgeTicketsOnce } from './services/ticket-store.js'
 import { startAlertChecker, stopAlertChecker } from './services/alert-checker.js'
+import { startStockChecker } from './services/maint-stock.js'
+import { startPmChecker } from './services/maint-pm.js'
 
 /**
  * Say why, then stop — in that order.
@@ -82,6 +84,12 @@ const app = createApp()
 const server = app.listen(config.port, () => {
   // Alerts, emails and ticket days for every published loop, with or without a screen open.
   startAlertChecker()
+  // Maintenance: reserve store stock for work orders by priority, around the clock (services/maint-stock.js).
+  const stockChecker = startStockChecker()
+  process.once('exit', () => clearInterval(stockChecker))
+  // Maintenance: raise PM work orders from PM plans when they fall due, around the clock (services/maint-pm.js).
+  const pmChecker = startPmChecker(db)
+  process.once('exit', () => { clearTimeout(pmChecker.first); clearInterval(pmChecker.timer) })
   console.log(`\nDigital Loop  http://localhost:${config.port}${config.basePath}\n`)
 
   if (!process.env.DL_VERBOSE) return

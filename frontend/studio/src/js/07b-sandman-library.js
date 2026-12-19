@@ -309,12 +309,13 @@ setTimeout(() => smlibPreload(), 400);
 /* v9.23 — Full is the default: every machine moves in Simulate (demo / Publish view). The old Auto budget could fall
    to 2 moving drawings on an ordinary PC and never recover, so most of the plant stood still. A browser that kept the
    old Auto choice is moved to Full once; Auto (save power) is still offered and now keeps at least 16 moving. */
-let EQANIM = 'full';
+/* Digital Loop (18 Dec): Auto is the default again for anyone who has not chosen (Simulate › Equipment). On a 255-machine
+   loop Full drew 8 frames a second against Auto's 28, and the page offered "Page unresponsive"; Auto keeps at least
+   EQ_MIN drawings moving, so the plant never stands still. A choice made in the ribbon (setEqAnim) is kept as it was. */
+let EQANIM = 'auto';
 try {
   const v = localStorage.getItem('sandman-eqanim');
-  if (['auto', 'full', 'still'].includes(v)) EQANIM = v;
-  if (EQANIM === 'auto' && !localStorage.getItem('sandman-eqanim-v923')) EQANIM = 'full';
-  localStorage.setItem('sandman-eqanim-v923', '1');
+  if (['auto', 'full', 'still'].includes(v) && localStorage.getItem('sandman-eqanim-chosen')) EQANIM = v;
 } catch (e) {}
 /* Performance: every moving drawing is a picture that the browser redraws completely on every frame, so 50+ moving
    drawings (the Mueller loop at fit-to-screen) kept the page busy all the time and Simulate / Publish hung.
@@ -322,9 +323,15 @@ try {
    EQ_MINPX on screen); the rest show their still picture and start moving as soon as they are zoomed into view. The
    selected equipment always moves. Measured on the Mueller loop: 55 moving → 977 ms of every second busy; 19 visible
    ones moving → 385 ms. */
+/* Digital Loop (18 Dec): measured on the 255-machine loop at fit-to-screen (1920 px): flows, lamps and stream
+   particles together still drew 57 frames a second; each moving machine drawing (~30 moving parts) cost the rest —
+   33 moving: 19 fps, 16: 23 fps, 8: 31 fps. Half the machines were under 43 px there, too small to see their motion.
+   So Auto moves a machine only from EQ_AUTO_PX on screen (zoom in and it starts), begins with EQ_BUDGET of them and
+   aims at 30+ fps; Full keeps the old EQ_MINPX. The selected machine always moves. */
 const EQ_MINPX = 36;
-let EQ_BUDGET = 60; // how many drawings may move at once in Auto
-const EQ_MIN = 16; // Auto never animates fewer than this
+const EQ_AUTO_PX = 90;
+let EQ_BUDGET = 12; // how many drawings may move at once in Auto
+const EQ_MIN = 6; // Auto never animates fewer than this (when that many are big enough)
 const EQ_ON = new Set(); // block ids allowed to move
 function eqAnimApply() {
   document.querySelectorAll('#Lblocks .blk .smw.has-run').forEach(w => {
@@ -348,7 +355,7 @@ function eqAnimRank() {
       vw = Math.max(0, Math.min(r.right, R.right) - Math.max(r.left, R.left)),
       vh = Math.max(0, Math.min(r.bottom, R.bottom) - Math.max(r.top, R.top));
     if (g.dataset.b === sel) return list.push([1e12, g.dataset.b]);
-    if (vw * vh > 0 && Math.min(r.width, r.height) >= EQ_MINPX) list.push([vw * vh, g.dataset.b]);
+    if (vw * vh > 0 && Math.min(r.width, r.height) >= (EQANIM === 'auto' ? EQ_AUTO_PX : EQ_MINPX)) list.push([vw * vh, g.dataset.b]);
   });
   list.sort((a, b) => b[0] - a[0]);
   (EQANIM === 'auto' ? list.slice(0, EQ_BUDGET) : list).forEach(([, id]) => EQ_ON.add(id));
@@ -373,8 +380,8 @@ function eqAnimRank() {
     t0 = t;
     if (EQANIM !== 'auto') return;
     const moving = EQ_ON.size;
-    if (fps < 20 && EQ_BUDGET > EQ_MIN) EQ_BUDGET = Math.max(EQ_MIN, Math.min(EQ_BUDGET, moving) - Math.ceil(moving * 0.2));
-    else if (fps >= 36 && EQ_BUDGET < 200) EQ_BUDGET += 6;
+    if (fps < 30 && EQ_BUDGET > EQ_MIN) EQ_BUDGET = Math.max(EQ_MIN, Math.min(EQ_BUDGET, moving) - Math.ceil(moving * 0.25));
+    else if (fps >= 50 && EQ_BUDGET < 120 && moving >= EQ_BUDGET) EQ_BUDGET += 3;
     eqAnimRank();
   };
   setInterval(() => {
@@ -392,6 +399,7 @@ function setEqAnim(v) {
   EQANIM = ['auto', 'full', 'still'].includes(v) ? v : 'auto';
   try {
     localStorage.setItem('sandman-eqanim', EQANIM);
+    localStorage.setItem('sandman-eqanim-chosen', '1');
   } catch (e) {}
   const s = document.getElementById('eqAnim');
   if (s) s.value = EQANIM;

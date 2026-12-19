@@ -1,41 +1,35 @@
 import { session, canAdminister } from './session.mjs'
 import * as admin from './admin.mjs'
+import * as maint from './maint.mjs'
+import * as nav from './orbix-nav.mjs'
+import * as linePick from './orbix-line.mjs'
 
 /**
  * The ORBIX application frame, around the Digital Loop studio.
  *
- * ORBIX puts its modules in a dark side bar on the left: logo, the signed-in
- * user, the plant and line, the modules, then the publish pill, the language
- * and the way back, and a LIVE clock with Full screen at the foot. There is no
- * top bar. The side bar folds to icons and starts narrow, so the drawing has
- * the room; only its own button widens it, and it stays as it was left while
- * moving between modules (a reload starts it narrow again). In ORBIX the studio runs
- * in an iframe beside it; here the studio is this page, so the page is moved
- * right by the side bar's width (the studio's own .rail is its tool strip,
- * hence ox-rail here).
+ * ORBIX's side panel (its 17 Dec release) on the left: the logo and ☰, the
+ * plant and line, the modules in groups (orbix-nav.mjs), the publish pill,
+ * the language and the LIVE clock, and at the foot who is signed in with a ⋮
+ * menu (Full screen, a new tab, Back to SandMan). There is no top bar over
+ * the studio. The panel starts open with its names, as in ORBIX; ☰ folds it
+ * to icons and the choice is remembered (folded anyway at 1180px or less).
+ * It stays as it was left while moving between modules. In ORBIX the studio runs in an iframe beside
+ * it; here the studio is this page, so the page is moved right by the panel's
+ * width (the studio's own .rail is its tool strip, hence ox-rail here).
  *
  * Digital Loop's own version of it:
- *   - no Maintenance or Data Management (not part of this drop);
- *   - Administration only for whoever may use it (admin, or ticked in
- *     SandMan user access) and it opens the Administration page (admin.mjs);
+ *   - the Maintenance, Data Management and some Administration entries are
+ *     pages of ORBIX's Maintenance module (maint.mjs), whose own menu is hidden;
+ *   - Plant & Configuration is the Administration page (admin.mjs), for
+ *     whoever may use it (admin, or ticked in SandMan user access);
  *   - the plant is the foundry from the session, with the line picker under it;
  *   - "Back to SandMan" takes the place of ORBIX's Sign out.
  *
- * In the publish view the side bar slides away, as in ORBIX: an operator sees
- * the plant and the bar under it, whose side-bar button brings it back.
+ * In the publish view the panel stays beside the plant, as in ORBIX. The
+ * bar's side-panel button puts it away for the plant edge to edge, and back.
  */
 
 const $ = selector => document.querySelector(selector)
-
-const ICON = {
-  cockpit: '<circle cx="12" cy="12" r="9"/><path d="M12 12l5-3M12 3v2M21 12h-2M5 12H3"/>',
-  admin: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1A1.7 1.7 0 004.6 19.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 13a2 2 0 110-4h.1A1.7 1.7 0 004.6 4.6l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0011 3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 11h.1a2 2 0 110 4z"/>',
-}
-const svg = name =>
-  `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${ICON[name]}</svg>`
-/** A line icon from one path, as ORBIX's side bar draws them. */
-const line = (d, cls = '') =>
-  `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
 
 const initials = name =>
   String(name || '?').split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'
@@ -94,37 +88,31 @@ function build() {
   const rail = document.createElement('aside')
   rail.id = 'oxRail'
   rail.className = 'ox-rail'
-  rail.setAttribute('aria-label', 'Modules')
+  rail.setAttribute('aria-label', 'ORBIX modules')
   rail.innerHTML = `
     <div class="ox-rtop">
-      <span class="ox-rmk" aria-label="ORBIX by MPM Infosoft"><img src="sandman/orbix/ox-mark.png" alt=""><span><b>ORBIX</b><small>MPM INFOSOFT</small></span></span>
-      <button type="button" class="ox-rcol" id="oxRailBtn">${line('M15 6l-6 6 6 6')}</button>
+      <span class="ox-rmk" aria-label="ORBIX by MPM Infosoft"><img src="sandman/orbix/ox-mark.png" alt=""><span><b>ORBIX</b><small>BY MPM INFOSOFT</small></span></span>
+      <button type="button" class="ox-rcol" id="oxRailBtn">${nav.icon('menu')}</button>
     </div>
-    <div class="ox-rus">
-      <div class="ox-me" id="oxUser"><span class="ox-av" id="oxAv"></span><span class="ox-tx"><b id="oxName"></b><span id="oxRole"></span></span></div>
-      <div class="ox-place" id="oxPlace">
-        ${line('M3 21V10l6 4V10l6 4V4h6v17z M7 17h2M12 17h2M17 17h1', 'ox-fi')}
-        <span class="ox-v">
-          <small>Plant</small><span class="ox-pv" id="oxFoundry"></span>
-          <span class="ox-lines" id="oxLineSlot" aria-label="Production line"></span>
-          <b class="ox-oneline" id="oxOneLine" hidden></b>
-        </span>
-      </div>
+    <div class="ox-place" id="oxPlace" title="">
+      ${nav.icon('factory', 'ox-fi')}
+      <span class="ox-v">
+        <small>Plant</small><span class="ox-pv" id="oxFoundry"></span>
+        <span class="ox-lines" id="oxLineSlot" aria-label="Production line"></span>
+        <b class="ox-oneline" id="oxOneLine" hidden></b>
+      </span>
     </div>
-    <nav class="ox-tabs" aria-label="Modules">
-      <button type="button" class="ox-mod on" data-ox="cockpit" title="Digital Twin">${svg('cockpit')}<span class="ox-lb">Digital Twin</span></button>
-      <button type="button" class="ox-mod" data-ox="admin" title="Administration" hidden>${svg('admin')}<span class="ox-lb">Administration</span></button>
-    </nav>
+    <nav class="on-nav" id="oxNav" aria-label="ORBIX modules"></nav>
     <div class="ox-rx">
       <span class="ox-pub" id="oxPubSlot"></span>
       <span class="ox-lang" id="oxLangSlot"></span>
-      <a class="ox-rback" id="oxBack" href="/" title="Leave Digital Loop and go back to SandMan">${line('M15 18l-6-6 6-6')}<span class="ox-lb">Back to SandMan</span></a>
+      <a class="ox-rback" id="oxBack" href="/" title="Leave Digital Loop and go back to SandMan">${nav.icon('back')}<span class="ox-lb">Back to SandMan</span></a>
+      <span class="ox-live" title="Live"><span class="dot"></span>LIVE · <span id="oxClk"></span></span>
     </div>
-    <div class="ox-rbot">
-      <span class="ox-live"><span class="dot"></span>LIVE · <span id="oxClk"></span></span>
-      <span class="ox-ric">
-        <button type="button" id="oxFsBtn" title="Full screen" aria-label="Full screen">${line('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}</button>
-      </span>
+    <div class="ox-me" id="oxUser">
+      <span class="ox-av" id="oxAv"></span>
+      <span class="ox-tx"><b id="oxName"></b><small id="oxRole"></small></span>
+      <button type="button" class="ox-keb" id="oxKeb" aria-label="More" aria-haspopup="menu" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
     </div>`
 
   document.body.prepend(rail)
@@ -159,54 +147,56 @@ function build() {
   if (strip) {
     strip.classList.remove('dl-in-publish')
     $('#oxLineSlot').append(strip)
+    // The line itself is picked from rows drawn like the panel's (the select stays, hidden, as the source).
+    linePick.install($('#oxLineSlot'))
     // The publish pill (administrators) sits above the LIVE clock.
     const pill = $('#dlPublish')
     if (pill) $('#oxPubSlot').append(pill)
   }
 
-  const adminTab = rail.querySelector('[data-ox="admin"]')
-  adminTab.hidden = !canAdminister()
-  rail.querySelector('[data-ox="cockpit"]').onclick = () => admin.isOpen() && admin.close()
-  adminTab.onclick = () => (admin.isOpen() ? null : admin.open())
-
-  $('#oxFsBtn').onclick = toggleFull
-  document.addEventListener('fullscreenchange', () => {
-    const label = document.fullscreenElement ? 'Exit full screen' : 'Full screen'
-    $('#oxFsBtn').title = label
-    $('#oxFsBtn').setAttribute('aria-label', label)
+  nav.install({
+    toCockpit: () => { if (admin.isOpen()) admin.close(); maint.close() },
+    toAdmin: () => { maint.close(); if (!admin.isOpen()) admin.open() },
+    toMaint: page => maint.open(page),
+    mayAdmin: canAdminister(),
+    mayMaint: maint.mayOpen(),
+    loopKey: maint.loopKey,
+    screens: maint.screens,
+    name,
+    fullScreen: toggleFull,
   })
+
+  /*
+   * The plant opens with the whole screen: the side panel is put away on every
+   * load (nothing is remembered). The bar's side-panel button opens it, with
+   * the names (folded with ☰, or on a screen 1180px wide or less); the same
+   * button, or any other button of the bar, puts it away again, and so does
+   * going to a page from it. Maintenance and Administration keep it beside them.
+   */
   $('#oxRailBtn').onclick = () => setRail(!document.body.classList.contains('ox-rc'))
-  // Narrow on every load; not remembered, so a reload is back to the default.
-  setRail(true)
+  const tablet = matchMedia('(max-width: 1180px)')
+  const startRail = () => setRail(tablet.matches)
+  tablet.addEventListener?.('change', startRail)
+  startRail()
+  document.body.classList.add('ox-hb-hide')
+  try { localStorage.removeItem('oxRail'); localStorage.removeItem('oxRailHidden') } catch { /* private mode */ }
+  document.addEventListener('click', event => {
+    if (document.body.classList.contains('ox-hb-hide')) return
+    const hit = event.target.closest?.('#pbar button, #pbar a, #oxNav .oni')
+    if (hit && hit.id !== 'oxHd') hidePanel()
+  }, true)
 
   const tick = () => { $('#oxClk').textContent = new Date().toLocaleTimeString('en-GB') }
   tick()
   setInterval(tick, 1000)
 
-  // The tabs follow the Administration page, however it was opened or closed.
-  new MutationObserver(syncTabs).observe(document.body, { attributes: true, attributeFilter: ['class'] })
-  syncTabs()
+  // The panel follows the page that is open (Digital Twin, a Maintenance page, Administration), however it was opened.
+  new MutationObserver(nav.sync).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  setInterval(() => { nav.sync(); linePick.sync() }, 700)
+  nav.sync()
 
-  /*
-   * In the publish view the side bar is shown only while somebody has asked
-   * for it (the side-bar button in the bar), and goes away again at the next
-   * thing they do: a press anywhere outside it — the loop, a bar button, a
-   * dialog — or a change of view (Design and back, the Administration page
-   * closing).
-   */
-  document.addEventListener('pointerdown', event => {
-    if (!document.body.classList.contains('ox-hb-open')) return
-    if (event.target.closest?.('#oxRail, #oxHd')) return
-    hideHeader()
-  }, true)
-  let wasPresent = document.body.classList.contains('present')
-  new MutationObserver(() => {
-    const present = document.body.classList.contains('present')
-    if (present !== wasPresent) {
-      wasPresent = present
-      hideHeader()
-    }
-  }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  // In the publish view the panel stays beside the plant, as in ORBIX (where the twin is a frame beside it).
+  syncHeaderButton()
 
   languages()
 }
@@ -244,17 +234,15 @@ function languages() {
     .catch(() => { /* no switch: the page stays in English */ })
 }
 
-/** Put the side bar away (publish view) and let the bar's side-bar button say so. */
-function hideHeader() {
-  document.body.classList.remove('ox-hb-open')
-  document.getElementById('oxHd')?.classList.remove('on')
-}
-
-/** The tab that is on follows the Administration page. The side bar's width is left as it is. */
-function syncTabs() {
-  const on = document.body.classList.contains('dl-adm-on')
-  document.querySelectorAll('.ox-mod').forEach(button =>
-    button.classList.toggle('on', (button.dataset.ox === 'admin') === on))
+/** The publish bar's side-panel button says what it will do. */
+function syncHeaderButton() {
+  const hidden = document.body.classList.contains('ox-hb-hide')
+  const button = document.getElementById('oxHd')
+  if (!button) return
+  const label = hidden ? 'Show the side panel' : 'Hide the side panel'
+  button.title = label
+  button.setAttribute('aria-label', label)
+  button.classList.toggle('on', !hidden)
 }
 
 /** Narrow (icons only) or wide side bar. The plant drawing beside it is told its room changed. */
@@ -263,21 +251,31 @@ function setRail(narrow) {
   document.body.classList.toggle('ox-rc', narrow)
   const button = document.getElementById('oxRailBtn')
   if (button) {
-    button.title = narrow ? 'Expand the side bar' : 'Collapse the side bar'
+    button.title = narrow ? 'Expand the side panel' : 'Collapse the side panel'
     button.setAttribute('aria-label', button.title)
     button.setAttribute('aria-expanded', String(!narrow))
   }
-  // The drawing beside it changed width — except in the publish view, where the side bar
-  // lies over the plant and nothing under it moved, so a refit there would be wasted work.
-  if (was !== narrow && !document.body.classList.contains('present')) {
-    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
-  }
+  // The drawing beside it changed width: it is told, so it fits the room it has now.
+  nav.closePopups()
+  if (was !== narrow) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
 }
 
-/** The publish bar's side-bar button: show or hide the side bar over the plant. */
+/**
+ * The publish bar's side-panel button: bring the panel out, and put it away
+ * again for the plant edge to edge (it starts put away on every load).
+ */
 export function toggleHeader() {
-  const open = document.body.classList.toggle('ox-hb-open')
-  document.getElementById('oxHd')?.classList.toggle('on', open)
+  document.body.classList.toggle('ox-hb-hide')
+  syncHeaderButton()
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+}
+
+function hidePanel() {
+  if (document.body.classList.contains('ox-hb-hide')) return
+  document.body.classList.add('ox-hb-hide')
+  nav.closePopups()
+  syncHeaderButton()
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
 }
 
 /**

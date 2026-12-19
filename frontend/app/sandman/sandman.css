@@ -470,20 +470,12 @@ body.dl-no-loop #pbar .pfit {
 }
 
 /*
- * Maintenance is what was asked for; Machine QR came with it.
- *
- * The maintenance module reads a machine's card URL and QR out of
- * `21-machine-cards.js` — `mcUrl`, `mcQr`, `mcOpen`, `mcBase`, `mcEquip` —
- * so that module has to be loaded for Maintenance to work at all. Loading it
- * also hangs a "Machine QR" button on the Publish bar and the View ribbon,
- * which prints a sticker sheet nobody has asked for yet.
- *
- * The Publish bar's "QR cards" button is shown, beside Maintenance. The View
+ * Machine QR (`21-machine-cards.js`) hangs a button on the Publish bar and on
+ * the View ribbon. The Publish bar's "QR cards" button is shown; the View
  * ribbon's copy stays hidden until somebody wants it there.
  *
- * The button only, never the group it sits in: Maintenance is inserted
- * beside it, inside the same "Shop floor" group, so hiding the group would
- * take Maintenance with it.
+ * The button only, never the group it sits in: the Publish view button
+ * (publish-view.mjs) shares its "Shop floor" group.
  */
 .rpanel[data-rp="view"] #vQR {
   display: none !important;
@@ -1533,6 +1525,18 @@ body.ox-shell .dl-linebar:not(.dl-in-publish) .dl-adm-btn { display: none !impor
   font-family: "IBM Plex Sans", system-ui, sans-serif;
 }
 body.dl-adm-on .dl-adm { display: block; }
+
+/* Maintenance (maint.mjs): ORBIX's Maintenance module, a page of its own in a frame, like Administration. */
+.dl-mnt {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 58; /* as Administration: over the studio, under its dialogs */
+  background: #f3f6f9;
+}
+body.dl-mnt-on .dl-mnt { display: block; }
+.dl-mnt iframe { display: block; width: 100%; height: 100%; border: 0; }
+body.ox-shell .dl-mnt { left: var(--ox-rw); }
 .dl-adm-in { padding: 28px 40px 40px; }
 .dl-adm-h { display: flex; align-items: flex-start; gap: 16px; }
 .dl-adm-h h2 { font: 600 24px "IBM Plex Sans", system-ui, sans-serif; margin: 0 0 4px; }
@@ -1733,9 +1737,8 @@ body.dl-orbix-bar.present #pbar #pMain{background:#6C8A1D!important;color:#fff!i
 body.dl-orbix-bar.present #pbar #pMain:hover{background:#5F7B17!important}
 body.dl-orbix-bar.present #pbar #pAlarm,body.dl-orbix-bar.present #pbar #pMon{background:#B42318!important;color:#fff!important}
 body.dl-orbix-bar.present #pbar #pAlarm:hover,body.dl-orbix-bar.present #pbar #pMon:hover{background:#9A1D14!important}
-body.dl-orbix-bar.present #pbar .ox-c,body.dl-orbix-bar.present #pbar .mnt-badge,body.dl-orbix-bar.present #pbar .tkp-n{display:inline-grid!important;place-items:center;min-width:20px;height:18px;padding:0 6px!important;border-radius:9px!important;font:700 11px Inter,sans-serif!important;font-style:normal!important;margin:0 0 0 7px!important;position:static!important;vertical-align:1px;line-height:18px!important;box-shadow:none!important;border:0!important}
+body.dl-orbix-bar.present #pbar .ox-c,body.dl-orbix-bar.present #pbar .tkp-n{display:inline-grid!important;place-items:center;min-width:20px;height:18px;padding:0 6px!important;border-radius:9px!important;font:700 11px Inter,sans-serif!important;font-style:normal!important;margin:0 0 0 7px!important;position:static!important;vertical-align:1px;line-height:18px!important;box-shadow:none!important;border:0!important}
 body.dl-orbix-bar.present #pbar .ox-c{background:#fff;color:#B42318}
-body.dl-orbix-bar.present #pbar .mnt-badge{background:#E8892B!important;color:#fff!important}
 body.dl-orbix-bar.present #pbar .tkp-n{background:#E5484D!important;color:#fff!important}
 body.dl-orbix-bar.present #pbar #pExit{background:#282830!important;color:#fff!important}
 body.dl-orbix-bar.present #pbar #pExit:hover{background:#000!important}
@@ -1783,9 +1786,8 @@ body.dl-orbix-bar.present #pbar .dl-linebar.dl-in-publish .dl-back,body.dl-orbix
 /* Stage 2 (ORBIX's "Opening Digital Twin…"): white, beside the side bar, while the plant is opened. */
 #dlLocked.dl-stage2.dl-locked-screen, #dlLocked.dl-failed.dl-locked-screen { background: #f4f2f1 !important; }
 /* The side bar's place, dark and narrow as the Digital Twin opens with it, so the page does not jump when it arrives. */
-#dlLocked .ox-load-hb { position: absolute; top: 0; left: 0; bottom: 0; width: 72px; display: flex; justify-content: center; padding-top: 18px; background: #17191d; }
-#dlLocked .ox-load-hb img { width: 32px; height: 32px; display: block; }
-#dlLocked.dl-stage2, #dlLocked.dl-failed { padding-left: 72px; }
+/* no side panel while loading: the plant opens with the whole screen and the panel put away */
+#dlLocked .ox-load-hb { display: none !important; }
 #dlLocked .dl-locked-card { background: none !important; border: 0 !important; box-shadow: none !important; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; max-width: 520px; padding: 0 !important; }
 #dlLocked .dl-locked-eyebrow, #dlLocked .dl-locked-card h1 { display: none !important; }
 #dlLocked .ox-load-mark { width: 84px; height: 84px; display: block; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite; }
@@ -1841,142 +1843,204 @@ body.dl-adm-on:not(.dl-adm-card) > .app { content-visibility: hidden; }
 .rg input.cs-x::placeholder { color: #e8a5a0; }
 
 /* ======================================================================
- * ORBIX side bar (10 Dec, "SandMan pattern, dark") — orbix-shell.mjs
- * The logo, who is signed in and the plant, the modules, the publish pill,
- * the language and the way back, and at the foot the LIVE clock and Full
- * screen. Narrow (icons only, 72px) until its button widens it (252px). There
- * is no top bar: the studio and the Administration page start beside it.
+ * ORBIX side panel (17 Dec, "nav-17dec") — orbix-shell.mjs, orbix-nav.mjs
+ * Light, 264px: the logo and ☰, the plant and its line, the modules in
+ * groups (Asset Performance › Maintenance a dark nested header with a dotted
+ * tree), the publish pill, the language and the LIVE clock, and at the foot
+ * who is signed in with a ⋮ menu. Folded (☰) it is 72px of icons, a group's
+ * pages in a fly-out. There is no top bar over the studio: it starts beside it.
  * ==================================================================== */
-body.ox-shell { --ox-rw: 252px; }
+body.ox-shell { --ox-rw: 264px; }
 body.ox-shell.ox-rc { --ox-rw: 72px; }
 .ox-rail {
   position: fixed; left: 0; top: 0; bottom: 0; z-index: 59; width: var(--ox-rw);
-  display: flex; flex-direction: column; overflow: visible;
-  background: #17191d; color: #c9cdd3; font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; color: #344054; border-right: 1px solid #EAECF0;
+  font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
 }
-.ox-rail svg { width: 16px; height: 16px; flex: none; }
-.ox-rail .ox-rtop { display: flex; align-items: center; justify-content: space-between; padding: 18px 14px 14px 18px; }
+.ox-rail svg { width: 20px; height: 20px; flex: none; }
+.ox-rail button { font-family: inherit; }
+.ox-rail .ox-rtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 64px; padding: 0 14px 0 16px; border-bottom: 1px solid #EAECF0; }
 .ox-rail .ox-rmk { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ox-rail .ox-rmk img { width: 32px; height: 32px; display: block; }
-.ox-rail .ox-rmk b { display: block; font: 800 18px Inter, "Segoe UI", sans-serif; letter-spacing: .6px; color: #fff; line-height: 1.05; }
-.ox-rail .ox-rmk small { display: block; margin-top: 4px; font: 700 8.5px Inter, "Segoe UI", sans-serif; letter-spacing: .22em; color: #9cc22f; }
+.ox-rail .ox-rmk img { width: 34px; height: 34px; display: block; }
+.ox-rail .ox-rmk b { display: block; font: 800 20px/1 Inter, "Segoe UI", sans-serif; letter-spacing: .4px; color: #101828; }
+.ox-rail .ox-rmk small { display: block; margin-top: 5px; font: 700 8.5px Inter, sans-serif; letter-spacing: .2em; color: #475467; white-space: nowrap; }
 .ox-rail .ox-rcol {
-  width: 28px !important; height: 28px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important;
-  background: #1f2226 !important; color: #9aa0a8 !important; display: grid; place-items: center; cursor: pointer; box-shadow: none !important;
+  width: 36px !important; height: 36px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; flex: none;
+  background: none !important; color: #344054 !important; display: grid; place-items: center; cursor: pointer; box-shadow: none !important;
 }
-.ox-rail .ox-rcol:hover { color: #fff !important; background: #2a2d32 !important; }
-.ox-rail .ox-rcol svg { width: 15px; height: 15px; }
-/* who is signed in, and the plant and its line */
-.ox-rail .ox-rus { margin: 0 12px 14px; border-radius: 12px; overflow: hidden; background: #1f2226; border: 1px solid #2a2d32; }
-.ox-rail .ox-me { display: flex; align-items: center; gap: 11px; padding: 10px 12px; }
-.ox-rail .ox-av {
-  position: relative; width: 36px; height: 36px; border: 0; font: 700 12.5px Inter, sans-serif;
-  background: linear-gradient(135deg, #8db32a, #3f5410); box-shadow: none;
-}
-.ox-rail .ox-av::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; border: 2px solid #1f2226; }
-.ox-rail .ox-tx { line-height: 1.3; min-width: 0; }
-.ox-rail .ox-tx b { display: block; font: 600 14px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
-.ox-rail .ox-tx span { font: 500 12px Inter, sans-serif; color: #9aa0a8; }
-.ox-rail .ox-place { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #2a2d32; background: #1b1e22; }
-.ox-rail .ox-place .ox-fi { color: #9cc22f; }
+.ox-rail .ox-rcol:hover { background: #F2F4F7 !important; color: #101828 !important; }
+/* the plant and its line */
+.ox-rail .ox-place { display: flex; align-items: flex-start; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #EAECF0; }
+.ox-rail .ox-place .ox-fi { color: #3F7D1E; flex: none; margin-top: 9px; }
 .ox-rail .ox-v { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.ox-rail .ox-v small { font: 500 11px Inter, sans-serif; color: #6f757d; margin-bottom: 1px; }
-.ox-rail .ox-pv { font: 500 13px Inter, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ox-rail .ox-oneline { font: 500 12.5px Inter, sans-serif; color: #a3a8b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-v small { font: 500 11px Inter, sans-serif; color: #667085; }
+.ox-rail .ox-pv { font: 600 13.5px Inter, sans-serif; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-oneline { font: 500 12.5px Inter, sans-serif; color: #475467; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ox-rail .ox-place.single .ox-lines { display: none; }
-.ox-rail .ox-lines .dl-linebar { display: flex; margin: 0; padding: 0; gap: 0; }
+.ox-rail .ox-lines .dl-linebar { display: flex; margin: 0; padding: 0; gap: 0; background: none; border: 0; }
 .ox-rail .ox-lines #dlPlant, .ox-rail .ox-lines .dl-back, .ox-rail .ox-lines .dl-adm-btn { display: none !important; }
-.ox-rail .ox-lines #dlLine {
-  width: 100%; max-width: 100%; height: 22px; margin-top: 2px; padding: 0 20px 0 0; border: 0; border-radius: 0;
-  appearance: none; -webkit-appearance: none; cursor: pointer;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa0a8' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 2px center;
-  color: #a3a8b0; font: 500 12.5px Inter, sans-serif;
+/* the line: the cockpit's select stays, hidden; rows drawn like the panel's own pick from it (orbix-line.mjs) */
+.ox-rail .ox-lines #dlLine { display: none !important; }
+.ox-rail .ox-lines { display: block; }
+.ox-rail .ox-lp {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; margin: 1px 0 0; padding: 0 4px 0 0;
+  border: 0; border-radius: 6px; background: none; box-shadow: none; cursor: pointer; text-align: left;
+  color: #475467; font: 500 12.5px Inter, sans-serif;
 }
-.ox-rail .ox-lines #dlLine:hover { color: #fff; }
-.ox-rail .ox-lines #dlLine option { color: #1f2937; background: #fff; }
+.ox-rail .ox-lp:hover, .ox-rail .ox-lp[aria-expanded="true"] { color: #101828; }
+.ox-rail .ox-lp:focus-visible { outline: 2px solid #3F7D1E; outline-offset: 1px; }
+.ox-rail .ox-lp-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-lp .chev { width: 14px; height: 14px; flex: none; color: #475467; transform: rotate(90deg); transition: transform .15s; }
+.ox-rail .ox-lp[aria-expanded="true"] .chev { transform: rotate(-90deg); }
+.ox-rail .ox-lp-l { list-style: none; margin: 6px -16px -10px -48px; padding: 4px 0; border-top: 1px solid #EAECF0; max-height: 240px; overflow-y: auto; }
+.ox-rail .ox-lp-l[hidden] { display: none; }
+.ox-rail .ox-lp-l .oni { min-height: 34px; padding-left: 48px; font-size: 13.5px; }
+.ox-rail .ox-lp-l .oni:focus-visible { outline: 2px solid #3F7D1E; outline-offset: -2px; }
+.ox-rail .ox-lp-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-lp-e { flex: none; font: 500 11px Inter, sans-serif; color: #98A2B3; }
 /* the modules */
-.ox-rail .ox-tabs { display: flex; flex-direction: column; height: auto; gap: 0; padding: 8px 0; border-top: 1px solid #26292e; flex: 1; min-height: 0; overflow: auto; }
-.ox-rail .ox-mod {
-  position: relative; display: flex !important; align-items: center; gap: 12px; width: 100%;
-  height: 42px !important; padding: 0 16px 0 18px !important; border: 0 !important; border-radius: 0 !important;
-  background: none !important; box-shadow: none !important; text-align: left; white-space: nowrap; cursor: pointer;
-  color: #c9cdd3 !important; font: 500 14px Inter, "Segoe UI", sans-serif !important;
+.ox-rail .on-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 0 12px; }
+.ox-rail .ong { border-top: 1px solid #EAECF0; padding: 4px 0 6px; }
+.ox-rail .ong:first-child { border-top: 0; }
+.ox-rail .ong-h {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 16px; border: 0; border-radius: 0;
+  background: none; color: #101828; font: 600 15px Inter, sans-serif; cursor: pointer; text-align: left; box-shadow: none;
 }
-.ox-rail .ox-mod[hidden] { display: none !important; }
-.ox-rail .ox-mod svg { width: 19px; height: 19px; color: #8b9098; }
-.ox-rail .ox-mod:hover { background: #1f2226 !important; color: #fff !important; }
-.ox-rail .ox-mod.on { background: #22262b !important; color: #fff !important; font-weight: 600 !important; }
-.ox-rail .ox-mod.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #9cc22f; }
-.ox-rail .ox-mod.on svg { color: #9cc22f; }
-/* the foot: LIVE clock, Full screen */
-.ox-rail .ox-rbot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 12px 18px; border-top: 1px solid #26292e; }
-.ox-rail .ox-live {
-  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-  color: #86efac; font: 600 12px Inter, sans-serif; background: rgba(34, 197, 94, .1); border: 1px solid rgba(34, 197, 94, .25);
+.ox-rail .ong-h:hover { background: #F9FAFB; }
+.ox-rail .ong-h > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ong-h .chev { margin-left: auto; width: 16px; height: 16px; color: #475467; transform: rotate(90deg); transition: transform .15s; }
+.ox-rail .ong-h[aria-expanded="true"] .chev { transform: rotate(-90deg); }
+.ox-rail .ong.cur > .ong-h > svg:first-child { color: #3F7D1E; }
+.ox-rail .ong-l, .ox-rail .onsub-l { list-style: none; margin: 0; padding: 0; }
+.ox-rail .ong-h[aria-expanded="false"] + .ong-l { display: none; }
+.ox-rail .oni, .ox-fly .oni {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 0 16px 0 28px; border: 0; border-radius: 0;
+  background: none; color: #344054; font: 400 14px Inter, sans-serif; cursor: pointer; text-align: left; box-shadow: none;
 }
-.ox-rail .ox-live .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .2); }
-.ox-rail .ox-live #oxClk { color: #86efac; }
-.ox-rail .ox-ric { display: flex; gap: 2px; }
-.ox-rail .ox-ric button {
-  width: 30px !important; height: 30px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important;
-  background: none !important; color: #9aa0a8 !important; display: grid; place-items: center; cursor: pointer; box-shadow: none !important;
+.ox-rail .oni svg, .ox-fly .oni svg { width: 18px; height: 18px; }
+.ox-rail .oni:hover, .ox-fly .oni:hover { background: #F2F4F7; color: #101828; }
+.ox-rail .oni.on, .ox-fly .oni.on { background: #EEF4E6; color: #101828; font-weight: 600; box-shadow: inset 3px 0 0 #3F7D1E; }
+.ox-rail .onsub { margin: 2px 10px 4px 20px; }
+.ox-rail .onsub-h {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: #1F2937; color: #fff; font: 600 14px Inter, sans-serif; cursor: pointer; text-align: left; box-shadow: none;
 }
-.ox-rail .ox-ric button:hover { background: #1f2226 !important; color: #fff !important; }
-/* narrow: icons only */
-body.ox-rc .ox-rail .ox-rtop { flex-direction: column; gap: 12px; padding: 18px 0 14px; }
-body.ox-rc .ox-rail .ox-rmk > span, body.ox-rc .ox-rail .ox-tx, body.ox-rc .ox-rail .ox-place,
-body.ox-rc .ox-rail .ox-mod .ox-lb, body.ox-rc .ox-rail .ox-live { display: none !important; }
-body.ox-rc .ox-rail .ox-rcol svg { transform: rotate(180deg); }
-body.ox-rc .ox-rail .ox-rus { margin: 0 auto 12px; border: 0; background: none; }
-body.ox-rc .ox-rail .ox-me { padding: 4px; justify-content: center; }
-body.ox-rc .ox-rail .ox-mod { justify-content: center; padding: 0 !important; }
-body.ox-rc .ox-rail .ox-rbot { flex-direction: column; gap: 6px; padding: 10px 0; }
-body.ox-rc .ox-rail .ox-ric { flex-direction: column; }
-
-/* Above the LIVE clock: the publish pill, the language and the way back to SandMan (no top bar). */
-.ox-rail .ox-rx { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px 12px 18px; border-top: 1px solid #26292e; }
+.ox-rail .onsub-h:hover { background: #111827; }
+.ox-rail .onsub-h svg { width: 17px; height: 17px; }
+.ox-rail .onsub-h .chev { margin-left: auto; width: 14px; height: 14px; transform: rotate(90deg); transition: transform .15s; }
+.ox-rail .onsub-h[aria-expanded="false"] .chev { transform: none; }
+.ox-rail .onsub-h[aria-expanded="false"] + .onsub-l { display: none; }
+.ox-rail .onsub-l { position: relative; margin: 4px 0 2px 18px; }
+.ox-rail .onsub-l::before { content: ""; position: absolute; left: 5px; top: 6px; bottom: 12px; width: 1px; background: #D0D5DD; }
+.ox-rail .onsub-l .oni { position: relative; min-height: 30px; padding-left: 24px; font-size: 13.5px; }
+.ox-rail .onsub-l .oni::before { content: ""; position: absolute; left: 1px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-radius: 50%; background: #fff; border: 1.5px solid #98A2B3; box-sizing: border-box; }
+.ox-rail .onsub-l .oni.on { background: #F2F4F7; box-shadow: none; }
+.ox-rail .onsub-l .oni.on::before { background: #101828; border-color: #101828; }
+/* folded: a group's pages in a fly-out; the footer's ⋮ menu */
+.ox-fly, .ox-menu {
+  position: fixed; z-index: 1400; background: #fff; border: 1px solid #E4E7EC; border-radius: 10px;
+  box-shadow: 0 16px 40px -12px rgba(16, 24, 40, .35); font-family: Inter, system-ui, sans-serif;
+}
+.ox-fly { min-width: 240px; max-height: 80vh; overflow: auto; padding: 6px 0; }
+.ox-fly h4 { margin: 6px 14px; font-size: 13px; font-weight: 700; color: #101828; }
+.ox-fly h5 { margin: 8px 14px 2px; font-size: 12px; font-weight: 600; color: #667085; }
+.ox-fly .oni { padding-left: 14px; }
+.ox-menu { z-index: 1500; min-width: 240px; padding: 6px; font-size: 14px; }
+.ox-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left;
+  padding: 8px 10px; border-radius: 7px; cursor: pointer; font: inherit; color: #101828; box-shadow: none;
+}
+.ox-menu button svg { width: 18px; height: 18px; flex: none; color: #475467; }
+.ox-menu button:hover, .ox-menu button:focus-visible { background: #F2F4F7; }
+.ox-menu hr { border: 0; border-top: 1px solid #EAECF0; margin: 4px 0; }
+/* the publish pill, the language, the LIVE clock */
+.ox-rail .ox-rx { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 14px; border-top: 1px solid #EAECF0; }
 .ox-rail .ox-pub:empty { display: none; }
 .ox-rail .ox-pub .dl-publish { width: 100%; justify-content: center; height: 32px; border-radius: 999px; font-size: 12.5px; padding: 0 12px; white-space: nowrap; }
 .ox-rail .ox-lang { display: flex; }
 .ox-rail .ox-lang .oxl { display: flex; width: 100%; }
-.ox-rail .ox-lang .oxl-b, .ox-rail .ox-rback {
+.ox-rail .ox-lang .oxl-b {
   width: 100%; height: 34px !important; padding: 0 12px !important; display: flex !important; align-items: center; gap: 8px;
-  border: 1px solid #2f3338 !important; border-radius: 999px !important; background: #1f2226 !important; box-shadow: none !important;
-  color: #d4d7dc !important; font: 500 13px Inter, "Segoe UI", sans-serif !important; white-space: nowrap; text-decoration: none; cursor: pointer;
+  border: 1px solid #D0D5DD !important; border-radius: 999px !important; background: #fff !important; box-shadow: none !important;
+  color: #344054 !important; font: 500 13px Inter, sans-serif !important; white-space: nowrap; cursor: pointer;
 }
-.ox-rail .ox-lang .oxl-b svg { width: 15px; height: 15px; }
+.ox-rail .ox-rback {
+  width: 100%; height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 8px; box-sizing: border-box;
+  border: 1px solid #D0D5DD; border-radius: 999px; background: #fff; color: #344054;
+  font: 500 13px Inter, sans-serif; white-space: nowrap; text-decoration: none;
+}
+.ox-rail .ox-rback svg { width: 16px; height: 16px; }
+.ox-rail .ox-rback:hover { border-color: #3F7D1E; color: #101828; }
+.ox-rail .ox-lang .oxl-b svg { width: 16px; height: 16px; }
 .ox-rail .ox-lang .oxl-n { flex: 1; text-align: left; }
-.ox-rail .ox-lang .oxl-b:hover, .ox-rail .ox-rback:hover { border-color: #9cc22f !important; color: #fff !important; background: #24282d !important; }
-/* The language menu opens upwards, beside the side bar's edge rather than under the window's. */
+.ox-rail .ox-lang .oxl-b:hover { border-color: #3F7D1E !important; color: #101828 !important; }
 .ox-rail .ox-lang .oxl-m { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
-/* narrow: icons only — the pill keeps its coloured dot, the language its globe, the way back its arrow */
+.ox-rail .ox-live {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  color: #067647; font: 600 12px Inter, sans-serif; background: #ECFDF3; border: 1px solid #ABEFC6;
+}
+.ox-rail .ox-live .dot { width: 7px; height: 7px; border-radius: 50%; background: #17B26A; }
+.ox-rail .ox-live #oxClk { color: #067647; font-variant-numeric: tabular-nums; }
+/* the foot: avatar, name, role, ⋮ */
+.ox-rail .ox-me { display: flex; align-items: center; gap: 12px; padding: 14px 12px 14px 16px; border-top: 1px solid #EAECF0; }
+.ox-rail .ox-av {
+  width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: #101828; color: #fff; border: 0; box-shadow: none; font: 600 14px Inter, sans-serif;
+}
+.ox-rail .ox-tx { min-width: 0; flex: 1; line-height: 1.3; }
+.ox-rail .ox-tx b { display: block; font: 600 14px Inter, sans-serif; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ox-rail .ox-tx small { display: block; font: 500 13px Inter, sans-serif; color: #1F5FA8; }
+.ox-rail .ox-keb {
+  margin-left: auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; flex: none;
+  background: none; color: #344054; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: none;
+}
+.ox-rail .ox-keb:hover { background: #F2F4F7; }
+.ox-rail .ox-keb svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+/* folded: icons only */
+body.ox-rc .ox-rail .ox-rtop { flex-direction: column; justify-content: center; gap: 10px; padding: 12px 0; }
+body.ox-rc .ox-rail .ox-rmk > span, body.ox-rc .ox-rail .ox-place, body.ox-rc .ox-rail .ox-live,
+body.ox-rc .ox-rail .ong-h > span, body.ox-rc .ox-rail .ong-h .chev, body.ox-rc .ox-rail .ong-l, body.ox-rc .ox-rail .ox-tx { display: none !important; }
+body.ox-rc .ox-rail .ong-h { justify-content: center; padding: 0; }
+body.ox-rc .ox-rail .ong.cur > .ong-h { background: #EEF4E6; }
 body.ox-rc .ox-rail .ox-rx { align-items: center; padding: 10px 0; }
 body.ox-rc .ox-rail .ox-pub .dl-publish { width: 30px; height: 30px; padding: 0; gap: 0; font-size: 0; }
 body.ox-rc .ox-rail .ox-lang, body.ox-rc .ox-rail .ox-lang .oxl { width: 34px; }
-body.ox-rc .ox-rail .ox-lang .oxl-b, body.ox-rc .ox-rail .ox-rback { width: 34px; padding: 0 !important; justify-content: center; }
+body.ox-rc .ox-rail .ox-lang .oxl-b { width: 34px; padding: 0 !important; justify-content: center; }
 body.ox-rc .ox-rail .ox-lang .oxl-b > span, body.ox-rc .ox-rail .ox-rback .ox-lb { display: none; }
+body.ox-rc .ox-rail .ox-rback { width: 34px; padding: 0; justify-content: center; }
 body.ox-rc .ox-rail .ox-lang .oxl-m { bottom: 0; left: calc(100% + 10px); }
+body.ox-rc .ox-rail .ox-me { flex-direction: column; gap: 6px; padding: 12px 0; }
+body.ox-rc .ox-rail .ox-keb { margin: 0; }
 
-/* The thin top bar after it: the page title (and the studio's mode), then the publish pill, the language, the way back. */
+/* The Maintenance page: the module's name and the greeting over it, as ORBIX's top bar. */
+.dl-mnt { flex-direction: column; }
+body.dl-mnt-on .dl-mnt { display: flex; }
+.dl-mnt iframe { flex: 1; min-height: 0; height: auto; }
+.dl-mnt-hd {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; padding: 0 28px 0 20px;
+  background: #fff; border-bottom: 1px solid #EAECF0; font-family: Inter, system-ui, sans-serif;
+}
+.dl-mnt-hd h1 { margin: 0; font: 600 16px Inter, sans-serif; color: #101828; }
+.dl-mnt-hd .hb-greet { font: 500 14px Inter, sans-serif; color: #344054; white-space: nowrap; }
+@media (max-width: 760px) { .dl-mnt-hd .hb-greet { display: none; } }
 
-/* The studio and the Administration page start after the side bar. */
+/* The studio and the Administration page start after the side panel. */
 body.ox-shell .app { margin-left: var(--ox-rw); }
 body.ox-shell .dl-adm, body.ox-shell .dl-adm-bar { left: var(--ox-rw); }
 body.ox-shell.dl-adm-on.dl-adm-card #modal { left: var(--ox-rw); }
 
-/* Publish view: the plant has the whole screen. The bar's side-bar button brings the side bar back over it,
-   as in ORBIX; so does the Administration page opened from there. */
-body.ox-shell.present .app { margin-left: 0; }
-body.ox-shell.present .ox-rail { transform: translateX(-102%); }
-body.ox-shell.present.ox-hb-open .ox-rail, body.ox-shell.present.dl-adm-on .ox-rail { transform: none; }
-body.ox-shell.present:not(.dl-adm-on) .dl-adm, body.ox-shell.present:not(.dl-adm-on) .dl-adm-bar { left: 0; }
+/* Publish view: the panel stays beside the plant, as in ORBIX. The bar's side-panel button puts it away
+   (the plant edge to edge) and brings it back; Administration and Maintenance always have it. */
+body.ox-shell.present.ox-hb-hide:not(.dl-adm-on):not(.dl-mnt-on) .app { margin-left: 0; }
+body.ox-shell.present.ox-hb-hide:not(.dl-adm-on):not(.dl-mnt-on) .ox-rail { transform: translateX(-102%); }
 
 @media (max-width: 900px) {
   body.ox-shell { --ox-rw: 72px; }
-  .ox-rail .ox-rmk > span, .ox-rail .ox-tx, .ox-rail .ox-place, .ox-rail .ox-mod .ox-lb, .ox-rail .ox-live, .ox-rail .ox-rcol,
-  .ox-rail .ox-lang .oxl-b > span, .ox-rail .ox-rback .ox-lb { display: none !important; }
-  .ox-rail .ox-mod { justify-content: center; padding: 0 !important; }
-  .ox-rail .ox-rbot, .ox-rail .ox-ric { flex-direction: column; }
+  .ox-rail .ox-rmk > span, .ox-rail .ox-place, .ox-rail .ox-live, .ox-rail .ox-rcol, .ox-rail .ox-tx,
+  .ox-rail .ong-h > span, .ox-rail .ong-h .chev, .ox-rail .ong-l, .ox-rail .ox-lang .oxl-b > span, .ox-rail .ox-rback .ox-lb { display: none !important; }
+  .ox-rail .ong-h { justify-content: center; padding: 0; }
+  .ox-rail .ox-me { flex-direction: column; padding: 12px 0; }
 }
 
 /* Component spec limits — where a process's groups and running component come from (port-kpi.mjs csLinkBar). */
@@ -1984,3 +2048,140 @@ body.ox-shell.present:not(.dl-adm-on) .dl-adm, body.ox-shell.present:not(.dl-adm
 #csPage .cs2-lk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 #csPage .cs2-lkl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #5F7B17; }
 #csPage .cs2-lkv { font-weight: 600; }
+
+/* ---------------------------------------------------------------------------
+   Maintenance in the studio (maint.mjs): the PLC Tag Monitor's "Live data |
+   Maintenance" tabs and the machine panel's Maintenance tab (one machine, from
+   ORBIX's module), the overview over the plant, and the side panel's counts.
+   --------------------------------------------------------------------------- */
+.pm-tabs.dlm-tabs { display: flex; gap: 2px; padding: 0 18px; background: #fff; border-bottom: 1px solid #e6ebef; }
+.pm-tabs.dlm-tabs button { border: 0; background: none; box-shadow: none; padding: 10px 14px 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: 600 13.5px Inter, system-ui, sans-serif; color: #475467; cursor: pointer; }
+.pm-tabs.dlm-tabs button:hover { color: #101828; }
+.pm-tabs.dlm-tabs button.on { color: #101828; border-bottom-color: #3F7D1E; }
+.pm-box .dlm-hide { display: none !important; }
+.dlm-pane { font-family: Inter, system-ui, sans-serif; color: #101828; font-size: 13.5px; }
+.pm-box .dlm-pane { padding: 16px 18px 18px; overflow: auto; }
+.dlm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dlm-n { font-size: 16px; font-weight: 650; }
+.dlm-f { margin-top: 3px; color: #475467; font-size: 12.5px; }
+.dlm-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.dlm-b { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; color: #344054; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; box-shadow: none; white-space: nowrap; }
+.dlm-b:hover { background: #F9FAFB; color: #101828; }
+.dlm-b.pri { background: #3F7D1E; border-color: #3F7D1E; color: #fff; }
+.dlm-b.pri:hover { background: #356A19; }
+.dlm-b:focus-visible { outline: 2px solid #3F7D1E; outline-offset: 2px; }
+.dlm-k { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.dlm-k > div { border: 1px solid #EAECF0; border-radius: 10px; background: #fff; padding: 10px 12px; }
+.dlm-k b { display: block; font-size: 18px; font-weight: 700; }
+.dlm-k span { font-size: 12px; color: #667085; }
+.dlm-k > .bad { border-color: #FECDCA; background: #FEF3F2; }
+.dlm-k > .bad b { color: #B42318; }
+.dlm-g { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+.dlm-g h4 { margin: 0 0 6px; font-size: 13px; font-weight: 650; color: #344054; }
+.dlm-g section + section h4 + * + h4, .dlm-g h4 + .dlm-l + h4 { margin-top: 14px; }
+.dlm-l { list-style: none; margin: 0; padding: 0; border: 1px solid #EAECF0; border-radius: 10px; background: #fff; overflow: hidden; }
+.dlm-l li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid #F2F4F7; }
+.dlm-l li:first-child { border-top: 0; }
+.dlm-l li.go { cursor: pointer; }
+.dlm-l li.go:hover { background: #F9FAFB; }
+.dlm-l li.go:focus-visible { outline: 2px solid #3F7D1E; outline-offset: -2px; }
+.dlm-wn { font: 600 12px ui-monospace, SFMono-Regular, Consolas, monospace; color: #344054; }
+.dlm-wt { flex: 1 1 140px; min-width: 0; }
+.dlm-c { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #F2F4F7; color: #344054; white-space: nowrap; }
+.dlm-c.warn { background: #FEF0C7; color: #93370D; }
+.dlm-p { font-size: 11.5px; font-weight: 600; white-space: nowrap; color: #475467; }
+.dlm-p.crit { color: #B42318; } .dlm-p.high { color: #B54708; }
+.dlm-d { margin-left: auto; font-size: 12px; color: #475467; white-space: nowrap; }
+.dlm-d.late { color: #B42318; font-weight: 600; }
+.dlm-e { margin: 0; color: #667085; font-size: 13px; }
+.dlm-e.err { color: #B42318; }
+.dlm-last { margin: 0; font-size: 13px; color: #344054; }
+.dlm-none { padding: 6px 0; }
+.dlm-none p { margin: 6px 0 12px; color: #475467; }
+/* the machine panel is narrow: one column, with the panel's own margins */
+.dlm-side { padding: 12px 14px 16px; }
+.dlm-side .dlm-k { grid-template-columns: 1fr 1fr; }
+.dlm-side .dlm-g { grid-template-columns: 1fr; }
+.dlm-side .dlm-acts { width: 100%; }
+@media (max-width: 760px) { .pm-box .dlm-k { grid-template-columns: 1fr 1fr; } .pm-box .dlm-g { grid-template-columns: 1fr; } }
+
+/* One machine's maintenance (maint.mjs machineHtml): two columns as ORBIX's studio had them. */
+.pm-box.dlm-big { width: min(1560px, 96vw); max-height: 94vh; height: 94vh; }
+.pm-box.dlm-big .dlm-pane { flex: 1 1 auto; min-height: 0; }
+.dlm-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; margin-top: 14px; }
+.dlm-card { border: 1px solid #EAECF0; border-radius: 12px; background: #fff; padding: 14px 16px; margin-bottom: 14px; }
+.dlm-sub { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #344054; margin: 0 0 8px; }
+.dlm-sub.dlm-gap, .dlm-e.dlm-gap { margin-top: 16px; }
+.dlm-b.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.dlm-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.dlm-qr { display: flex; gap: 16px; align-items: flex-start; }
+.dlm-qr-c svg { width: 132px; height: 132px; display: block; }
+.dlm-qr-t { min-width: 0; }
+.dlm-qr-t p { margin: 4px 0 6px; color: #475467; font-size: 12.5px; }
+.dlm-mono { font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; color: #344054; word-break: break-all; }
+.dlm-ol { margin: 0 0 10px; padding-left: 22px; }
+.dlm-ol li { margin: 5px 0; line-height: 1.45; }
+.dlm-ol li > span { display: block; color: #067647; font-weight: 600; }
+.dlm-pms .dlm-ol li { padding: 4px 6px; margin: 2px 0 2px -6px; border-radius: 8px; }
+.dlm-pms .dlm-ol li.go { cursor: pointer; }
+.dlm-pms .dlm-ol li.go:hover { background: #F9FAFB; }
+.dlm-pm-m { color: #475467; font-size: 12.5px; }
+.dlm-pm-m span { font-weight: 600; color: #067647; margin-left: 4px; }
+.dlm-pm-m span.late { color: #B42318; }
+.dlm-pm-m span.mute { color: #667085; }
+.dlm-pm-s { color: #667085; font-size: 12px; }
+.dlm-docs { margin: 4px 0 10px; }
+.dlm-doc { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #F2F4F7; }
+.dlm-doc > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dlm-doc small { color: #667085; }
+.dlm-life-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.dlm-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.dlm-tag.ok { background: #DCFAE6; color: #067647; } .dlm-tag.warn { background: #FEF0C7; color: #93370D; } .dlm-tag.bad { background: #FEE4E2; color: #B42318; }
+.dlm-score { display: flex; align-items: center; gap: 10px; }
+.dlm-score i { width: 120px; height: 8px; border-radius: 99px; background: #EAECF0; overflow: hidden; display: block; }
+.dlm-score s { display: block; height: 100%; text-decoration: none; }
+.dlm-score s.ok { background: #17B26A; } .dlm-score s.warn { background: #F79009; } .dlm-score s.bad { background: #F04438; }
+.dlm-score b { font-size: 20px; } .dlm-score b.ok { color: #067647; } .dlm-score b.warn { color: #B54708; } .dlm-score b.bad { color: #B42318; }
+.dlm-score span { color: #667085; font-size: 12px; }
+.dlm-why { margin: 8px 0 4px; padding-left: 18px; }
+.dlm-facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; border-top: 1px solid #EAECF0; margin-top: 10px; padding-top: 6px; }
+.dlm-facts > div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #F2F4F7; }
+.dlm-facts span { color: #475467; } .dlm-facts b { font-weight: 650; text-align: right; }
+.dlm-at { margin-top: 4px; }
+.dlm-seg { display: flex; justify-content: flex-end; gap: 4px; margin-bottom: 8px; }
+.dlm-seg button { border: 1px solid #EAECF0; background: #F9FAFB; border-radius: 8px; padding: 5px 12px; font: 600 13px Inter, system-ui, sans-serif; color: #475467; cursor: pointer; }
+.dlm-seg button.on { background: #fff; color: #101828; box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+.dlm-seg i { font-style: normal; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: #F2F4F7; font-size: 12px; }
+.dlm-seg button.on i { background: #FEF0C7; color: #B54708; }
+.dlm-l li.dlm-alert { background: #FFFAF5; }
+.dlm-l li small { display: block; color: #475467; font-size: 12px; margin-top: 2px; }
+.dlm-c.bad { background: #FEE4E2; color: #B42318; }
+.dlm-pop { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; }
+.dlm-pop[hidden] { display: none; }
+.dlm-pop-box { width: min(1560px, 96vw); height: 94vh; display: flex; flex-direction: column; background: #fbfcfd; border-radius: 12px; box-shadow: 0 24px 60px rgba(15, 23, 42, .3); overflow: hidden; }
+.dlm-pop-box header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #fff; border-bottom: 1px solid #E6EBEF; }
+.dlm-pop-box h3 { margin: 0; font: 700 18px Inter, system-ui, sans-serif; color: #101828; }
+.dlm-pop-x { width: 36px; height: 36px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; cursor: pointer; font-size: 16px; }
+.dlm-pop-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px; }
+.dlm-side .dlm-cols { grid-template-columns: 1fr; }
+.dlm-side .dlm-facts { grid-template-columns: 1fr; }
+.dlm-side .dlm-qr { flex-direction: column; gap: 8px; }
+.dlm-side .dlm-qr-c svg { width: 112px; height: 112px; }
+@media (max-width: 900px) { .dlm-cols, .dlm-facts { grid-template-columns: 1fr; } }
+
+/* the bar's Maintenance button: the overview over the plant */
+.dl-mdov { position: fixed; z-index: 900; display: flex; flex-direction: column; background: #fff; border: 1px solid #E4E7EC; border-radius: 12px; box-shadow: 0 20px 48px -12px rgba(16, 24, 40, .35); overflow: hidden; font-family: Inter, system-ui, sans-serif; }
+.dl-mdov[hidden] { display: none; }
+.dl-mdh { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #EAECF0; }
+.dl-mdh b { font-size: 15px; font-weight: 650; color: #101828; }
+.dl-mdh .sp { flex: 1; }
+.dl-mdx { width: 32px; height: 32px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; color: #344054; cursor: pointer; font-size: 14px; box-shadow: none; }
+.dl-mdx:hover { background: #F2F4F7; }
+.dl-mdb { flex: 1; min-height: 0; }
+.dl-mdb iframe { width: 100%; height: 100%; border: 0; display: block; }
+#pMnt.on { outline: 2px solid #3F7D1E; outline-offset: 1px; }
+
+/* the side panel: the module's counts beside Work Orders, Maintenance Plan, Inventory */
+.ox-rail .oni .ox-cnt, .ox-fly .oni .ox-cnt { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #F2F4F7; color: #344054; font: 600 11.5px Inter, sans-serif; display: inline-grid; place-items: center; }
+.ox-rail .oni .ox-cnt.al, .ox-fly .oni .ox-cnt.al { background: #FEE4E2; color: #B42318; }
+.ox-rail .oni > span { flex: 1; min-width: 0; }

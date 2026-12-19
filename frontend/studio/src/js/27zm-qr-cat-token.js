@@ -5,7 +5,7 @@
  *  · with the Digital Loop server behind the studio the sticker opens <address>/c/<token> — a small phone page of its
  *    own (no sign-in, no studio), showing that category's readings live from the database;
  *  · without a server (a standalone file) the old <address>#cat=<id> link still works.
- *  The server register is kept in step by the SandMan layer (maintenance.mjs › registerEquipment). */
+ *  The server register is kept in step by the SandMan layer (qr-register.mjs › registerEquipment). */
 
 function qcEnsureTokens(list) {
   const seen = new Set();

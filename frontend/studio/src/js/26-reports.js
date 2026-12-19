@@ -977,12 +977,12 @@ ${foot(4)}</div>
 
 /* ---------- wiring ---------- */
 (() => {
-  const lp = $('#pMnt') || $('#pQR') || $('#pMon') || $('#pAlarm');
+  const lp = $('#pQR') || $('#pMon') || $('#pAlarm');
   if (lp && !$('#pRpt')) {
     lp.insertAdjacentHTML('afterend', '<button class="p10 p-rpt" id="pRpt" title="Reports — area, equipment and alarm reports, scheduled and e-mailed" aria-label="Reports"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-2px"><path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/></svg><span class="p10t"> Reports</span></button>');
     $('#pRpt').onclick = () => rptWindow();
   }
-  const vq = $('#vMnt') || $('#vQR');
+  const vq = $('#vQR');
   if (vq && !$('#vRpt')) {
     vq.parentElement.insertAdjacentHTML(
       'beforeend',

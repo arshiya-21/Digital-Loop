@@ -125,14 +125,23 @@ function smiPass() {
   smiQ = 0;
   const cv = document.getElementById('cv');
   const live = !!(cv && cv.classList.contains('live'));
+  /* Digital Loop: filled a few at a time, about 12 ms of work a frame. Filling every moving machine in one frame (a
+     big plant starting to move) froze the page for over a second; until its turn a machine shows its still picture
+     (sandman-flowsheet.css, ".smi-run:empty"). Emptying hidden copies is cheap and is never put off. */
+  const t0 = performance.now();
+  let more = false;
   for (const el of cv ? cv.querySelectorAll('svg.smi[data-smi]') : []) {
     if (smiShown(el, live)) {
-      if (el._smiOn !== el._smiU) smiFill(el, el._smiU);
+      if (el._smiOn !== el._smiU) {
+        if (performance.now() - t0 > 12) { more = true; continue; }
+        smiFill(el, el._smiU);
+      }
     } else if (el._smiOn) {
       el.replaceChildren();
       el._smiOn = null;
     }
   }
+  if (more && !smiQ) smiQ = requestAnimationFrame(smiPass);
 }
 /* which variant shows is decided by classes on the canvas and its blocks (run, ph-FAULT, noanim, live, data-mst) */
 {

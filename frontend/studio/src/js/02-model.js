@@ -586,7 +586,7 @@ function evalAlerts() {
     });
   });
   Object.keys(ALERTS).forEach(k => {
-    if (!seen.has(k) && !k.startsWith('mnt:') && !k.startsWith('eng:')) {
+    if (!seen.has(k) && !k.startsWith('eng:')) {
       delete ALERTS[k];
       ALV++;
     }
@@ -967,9 +967,8 @@ function pushUndo() {
 }
 function restore(sn) {
   const o = JSON.parse(sn);
-  // v9.52 — maintenance records are not part of undo / redo (a logged job never disappears with Ctrl+Z)
-  if (DOC && DOC.maint) o.DOC.maint = DOC.maint;
-  else delete o.DOC.maint;
+  // The old maintenance module's record (DOC.maint) is no longer kept with the drawing.
+  delete o.DOC.maint;
   registerDocCustom(o.DOC);
   DOC = o.DOC;
   REG = o.REG;
@@ -998,7 +997,7 @@ function saveNow() {
     localStorage.setItem(LS, snap());
     save.failed = false;
     try {
-      document.dispatchEvent(new Event('dl:docsaved')); // v9.53 — the server layer sends maintenance / equipment changes
+      document.dispatchEvent(new Event('dl:docsaved')); // v9.53 — the server layer sends alert-record / equipment changes
     } catch (e2) {}
   } catch (e) {
     // v6.2: never lose work silently — tell the user once when the browser refuses to store the flowsheet

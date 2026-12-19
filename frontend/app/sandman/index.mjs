@@ -12,12 +12,13 @@ import * as dbForm from './db-form.mjs'
 import * as tableVisibility from './table-visibility.mjs'
 import * as processChecks from './process-checks.mjs'
 import * as sops from './sops.mjs'
-import * as maintenance from './maintenance.mjs'
+import * as qrRegister from './qr-register.mjs'
 import * as alertRecords from './alert-records.mjs'
 import * as alarmHistory from './alarm-history.mjs'
 import { installPublishView } from './publish-view.mjs'
 import { installAlertMail } from './alert-mail.mjs'
 import * as admin from './admin.mjs'
+import * as maint from './maint.mjs'
 import { installPublishBar } from './publish-bar.mjs'
 import { installShell } from './orbix-shell.mjs'
 import { installPublishFill } from './publish-fill.mjs'
@@ -72,7 +73,20 @@ function lock(reason) {
 const unlock = () => {
   document.body.classList.remove('dl-locked')
   $('#dlLocked')?.remove()
+  // The plant is on screen as still pictures; its motion starts once the first redraws are done (see boot()).
+  setTimeout(() => window.fxPause?.('dl-load', false), MOTION_AFTER_MS)
 }
+
+/*
+ * A big plant opens still, then moves.
+ *
+ * Opening one is the heaviest moment the page has: the drawing, every reading
+ * and every card are built at once. Hundreds of moving drawings starting in
+ * the same second made that moment long enough for Chrome to offer "Page
+ * unresponsive". The machines are shown as their still pictures while it
+ * opens, and start moving a few seconds after the plant is on screen.
+ */
+const MOTION_AFTER_MS = 3000
 
 /**
  * Are we inside SandMan's page rather than a tab of our own?
@@ -500,6 +514,7 @@ async function opening(work) {
 async function openLine(lineId) {
   // Administration belongs to the loop that is open; save it before leaving.
   await admin.beforeLoopChange()
+  maint.beforeLoopChange()
   standingLine = lineId ? String(lineId) : null
 
   const design = designs.designOnLine(lineId)
@@ -635,6 +650,7 @@ async function showDemo({ lineName, oldFormat = false, designName = '' }) {
 
 async function openDesign(designId) {
   await admin.beforeLoopChange()
+  maint.beforeLoopChange()
   const layout = await designs.open(designId)
   standingLine = designs.current.lineId
   // Whatever was on the canvas is gone; the next Save is about this loop.
@@ -714,15 +730,14 @@ async function openDesign(designId) {
   sops.adopt(designs.current.id)
 
   /*
-   * Maintenance and the machines' QR codes, from their own tables — see
-   * maintenance.mjs. Not awaited, for the same reason: it redraws what it
-   * touches when it lands, and a slow answer must not delay the drawing.
+   * The machines' QR codes, from the server's register — see qr-register.mjs.
+   * Not awaited, for the same reason: a slow answer must not delay the drawing.
    */
-  maintenance.adopt(designs.current.id, { isAdmin: isAdmin() })
+  qrRegister.adopt(designs.current.id, { isAdmin: isAdmin() })
 
   /*
    * Tickets, alert days, engineered-alert history and the email log, from
-   * their own tables — see alert-records.mjs. Not awaited, like maintenance.
+   * their own tables — see alert-records.mjs. Not awaited, like the QR codes.
    */
   alertRecords.adopt(designs.current.id)
 
@@ -928,7 +943,7 @@ async function saveToServer() {
    */
   sops.store(designs.current.id)
   // The equipment register follows the saved version, so a QR printed from it opens a machine that exists.
-  maintenance.flush().then(() => maintenance.registerEquipment())
+  qrRegister.registerEquipment()
   studio.toast(
     `Saved ${designs.current.name} as version ${version}. ` +
     (renamed ? `Renamed from ${renamed}. ` : '') +
@@ -1101,6 +1116,7 @@ function applyRole() {
 async function boot() {
   // The page has arrived (black loader); now the plant is being opened (white "Opening Digital Twin…").
   document.getElementById('dlLocked')?.classList.add('dl-stage2')
+  window.fxPause?.('dl-load', true)
   const result = await enter()
   if (!result.ok) {
     lock(result.reason)
@@ -1182,6 +1198,13 @@ async function boot() {
     trace.install()
 
     /*
+     * Maintenance (ORBIX mnt/index.html, ported by port-mnt.mjs): equipment,
+     * PM plans, work orders and stock, per loop on the server. Opened from the
+     * side bar. See maint.mjs.
+     */
+    maint.install()
+
+    /*
      * Before any loop opens.
      *
      * `simTick` starts with the studio, so the guard that keeps it off linked
@@ -1203,8 +1226,8 @@ async function boot() {
     /*
      * The per-item hide / alias overlay for the publish view.
      *
-     * A "Publish view" button in the empty slot of the View ribbon, next to
-     * Maintenance; see publish-view.mjs. The overlay is stored on the loop,
+     * A "Publish view" button in the empty slot of the View ribbon; see
+     * publish-view.mjs. The overlay is stored on the loop,
      * applied in the publish view only, and leaves the drawing itself alone.
      */
     installPublishView({ save: saveToServer })
@@ -1268,9 +1291,8 @@ async function boot() {
     // Save means a new version rather than a file or a localStorage entry.
     /*
      * Every studio edit calls save(). The original also told the server layer
-     * ('dl:docsaved') so maintenance and the alert records go up within a
-     * second; the capture has to keep doing that, or an operator's logged work
-     * waits until the tab is hidden.
+     * ('dl:docsaved') so the alert records and the QR register go up within a
+     * second; the capture has to keep doing that.
      */
     studio.captureSaves(() => {
       saveChip('dirty')

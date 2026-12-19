@@ -1,5 +1,5 @@
 /*! SandMan Digital Loop Studio — 27o-tickets-page.js
- *  v10.4 — Tickets tab in the Publish bar, right after Maintenance (Item 7 of the development list).
+ *  v10.4 — Tickets tab in the Publish bar, right after QR cards (Item 7 of the development list).
  *  The rules are those of 27h-tickets.js: a ticket is made when the same alert (same equipment and condition) fires on
  *  the set number of days in a row (per equipment / per alert); one ticket per problem; owner, copy-to, due date,
  *  priority; status open · in progress · waiting · closed; notes and history; closing note required; reminder before
@@ -86,7 +86,7 @@ document.addEventListener('keydown', e => {
   if (TKV.sel) (TKV.sel = null), tkPageRender(true);
   else tkPageClose();
 });
-/* the Publish bar button, right after Maintenance, with the open / overdue count */
+/* the Publish bar button, right after QR cards, with the open / overdue count */
 function tkBtnSync() {
   const b = $('#pTk');
   if (!b) return;
@@ -100,7 +100,7 @@ function tkBtnSync() {
 }
 (function tkBtn() {
   const add = () => {
-    const anchor = $('#pMnt');
+    const anchor = $('#pQR') || $('#pMain');
     if (!anchor || $('#pTk')) return !!$('#pTk');
     anchor.insertAdjacentHTML('afterend', '<button class="p10 p-tk" id="pTk" aria-label="Tickets" aria-pressed="false">🎫<span class="p10t"> Tickets</span></button>');
     $('#pTk').onclick = () => (TKP.on ? tkPageClose() : tkPageOpen());
@@ -116,7 +116,7 @@ function tkBtnSync() {
   }, 5000);
   /* other Publish-bar screens, Main screen and leaving Publish close the Tickets page */
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('#pMain,#pLoop,#pMnt');
+    const b = e.target.closest && e.target.closest('#pMain,#pLoop');
     if (b && TKP.on) tkPageClose();
   }, true);
   const _sp = setPresent;

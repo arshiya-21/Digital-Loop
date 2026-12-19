@@ -9,7 +9,7 @@ import { peek } from './studio.mjs'
  * (log, outbox). Those change all day from the Publish view, where operators
  * cannot save the drawing, and must be the same on every screen — so they live
  * in their own tables (backend `routes/alert-records.js`), and this is the
- * seam, in the shape of `maintenance.mjs`:
+ * seam, in the shape of `sops.mjs`:
  *
  *   on open    the server's records are written over the studio's, so every
  *              screen the studio already has (Tickets, Alert history, Sent

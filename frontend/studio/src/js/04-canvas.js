@@ -381,20 +381,24 @@ function tagGrips(w, h) {
 /* a label's box is sized from an estimate of its text; measure the drawn text and widen the box if it does not fit */
 function fitTags(root) {
   try {
+    /* Digital Loop: every label measured first, then the boxes widened. Measuring after a write made the browser lay
+       the whole drawing out again for each label (269 labels on a big loop: most of a second while it opened). */
+    const need = [];
     (root || document).querySelectorAll('#Ltags .tagb').forEach(g => {
       const tx = g.querySelector('text'),
         bg = g.querySelector('rect.bg');
       if (!tx || !bg) return;
       const bb = tx.getBBox(),
-        need = Math.ceil(bb.x + bb.width + 6);
-      if (bb.width && need > +bg.getAttribute('width')) {
-        bg.setAttribute('width', need);
-        if (g.querySelector('.tgrip')) {
-          g.querySelectorAll('.tgrip').forEach(x => x.remove());
-          g.insertAdjacentHTML('beforeend', tagGrips(need, +bg.getAttribute('height')));
-        }
-      }
+        w = Math.ceil(bb.x + bb.width + 6);
+      if (bb.width && w > +bg.getAttribute('width')) need.push([g, bg, w]);
     });
+    for (const [g, bg, w] of need) {
+      bg.setAttribute('width', w);
+      if (g.querySelector('.tgrip')) {
+        g.querySelectorAll('.tgrip').forEach(x => x.remove());
+        g.insertAdjacentHTML('beforeend', tagGrips(w, +bg.getAttribute('height')));
+      }
+    }
   } catch (e) {}
 }
 function tagSoon(b) {
@@ -472,7 +476,11 @@ function lampResync() {
   if (lampResyncQ) return;
   lampResyncQ = requestAnimationFrame(() => {
     lampResyncQ = 0;
-    for (const a of document.getAnimations()) if (a.animationName === 'slBlink' && a.startTime !== 0) a.startTime = 0;
+    /* Digital Loop: only the lit lamps are asked (the page as a whole runs hundreds of other animations) */
+    const lit = document.querySelectorAll('#cv .sl-lit');
+    const all = [];
+    for (const el of lit) for (const a of el.getAnimations()) if (a.animationName === 'slBlink' && a.startTime !== 0) all.push(a);
+    for (const a of all) a.startTime = 0;
   });
 }
 function renderCanvas() {

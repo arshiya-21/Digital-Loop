@@ -1,5 +1,5 @@
 /**
- * Equipment QR cards and maintenance storage, end to end.
+ * Equipment QR cards, end to end.
  * Starts its own API and a SandMan liveness stub. Needs DL_DB_USER / DL_DB_PASSWORD.
  */
 import { createServer } from 'node:http'
@@ -102,74 +102,35 @@ await db.query('INSERT INTO tag_reading (design_id, tag_id, num_value, read_at) 
 card = await call(null, 'GET', `/m/${t1}`)
 check('last real value shows with severity', card.body.readings[0].value === 31.5 && card.body.readings[0].severity === 3 && card.body.machine.status === 'alarm', card.body.readings[0])
 
-console.log('MAINTENANCE STORAGE')
-const hash = '3dd2aa1b' // any stored value: the PIN lock is compared by the same function below
-const { pinHash } = await import('../src/services/maintenance-store.js')
-const today = new Date().toISOString().slice(0, 10)
-const longAgo = '2020-01-01'
-const maint = {
-  replace: true, seq: 4,
-  cfg: { rate: 400 },
-  meters: {},
-  assets: { b1: { make: 'Acme', model: 'B9', serial: 'S1', crit: 'A', phone: '+91 98765 43210', inst: '2019-05-01', year: '2019' } },
-  plans: [{ id: 'p1', blk: 'b1', task: 'Grease bearings', kind: 'pm', days: 7, hours: null, crit: true, last: longAgo, lastH: null, who: 'Suresh', steps: ['Isolate', 'Grease'] }],
-  parts: [{ id: 's1', name: 'Blade', no: 'B-1', unit: 'pc', cost: 1000, stock: 5, min: 2, for: 'BEN-BIN', rev: 0 }],
-  team: [{ id: 't1', name: 'Suresh', role: 'Fitter', rk: 'tech', pin: pinHash('1234') }, { id: 't2', name: 'Anand', role: 'Fitter', rk: 'tech', pin: pinHash('4321') }],
-  log: [{ id: 'w1', blk: 'b1', kind: 'pm', task: 'Old job', date: '2026-01-05T10:00', by: 'Suresh', no: 'WO-2026-0001', status: 'done', hours: 100, labHrs: 2, rate: 400, cost: 800 }],
-}
-let put = await call(VIEW, 'PUT', `/maintenance/${LOOP}`, maint)
-check('a viewer of the loop can store maintenance', put.status === 200, put)
-check('work-order sequence carried', put.body.seq >= 4, put.body)
-let got = await call(VIEW, 'GET', `/maintenance?loopId=${LOOP}`)
-check('plans round-trip', got.body.plans[0]?.task === 'Grease bearings' && got.body.plans[0].last === longAgo && got.body.plans[0].steps.length === 2, got.body.plans)
-check('log, team, parts, assets round-trip', got.body.log.length === 1 && got.body.team.length === 2 && got.body.parts[0].stock === 5 && got.body.assets.b1.make === 'Acme', got.body)
-check('settings merge with defaults', got.body.cfg.rate === 400 && got.body.cfg.warnDays === 3, got.body.cfg)
-const dup = await call(VIEW, 'PUT', `/maintenance/${LOOP}`, { log: [{ id: 'w2', blk: 'b1', kind: 'pm', task: 'Other', date: '2026-01-06T10:00', by: 'S', no: 'WO-2026-0001', status: 'done' }] })
-check('a clashing work-order number is renumbered', dup.body.renumbered?.w2 && dup.body.renumbered.w2 !== 'WO-2026-0001', dup.body)
-check('stranger from another plant is refused', (await call(await signIn({ user: 'x', name: 'x', role: 'admin', foundry: 'OTHER', foundryName: 'O', lines: [{ id: 'z', name: 'z' }], database: { name: 'o', tables: [] } }), 'GET', `/maintenance?loopId=${LOOP}`)).status === 403)
+check('no maintenance on the card while Maintenance has no record of the machine', card.body.maintenance === null && !('team' in card.body) && !('asset' in card.body), card.body.maintenance)
+check('phone writes are gone', (await call(null, 'POST', `/m/${t1}/request`, { task: 'x', reportedBy: 'R' })).status === 404)
 
-console.log('PHONE WRITES')
+console.log('MAINTENANCE ON THE CARD')
+const M = `/maint/${LOOP}/docs`
+await call(ADMIN, 'PUT', `${M}/equipment/BEN-BIN`, { data: { id: 'BEN-BIN', tag: 'BEN-BIN', name: 'Bentonite bin', area: 'Sand plant', crit: 'B', blk: 'b1', runHours: 1200 } })
+// Work orders part-way through: nobody may save one straight into a later stage, so they go in through the store, as the server's own steps do.
+const store = await import('../src/services/maint-store.js')
+await (await import('../src/config/db.js')).init()
+await store.writeDoc(LOOP, 'wos', 'w1', { id: 'w1', num: 'WO-2026-0001', eqId: 'BEN-BIN', task: 'Clean the bin', stage: 1, priority: 'High', due: '2020-01-01', spares: [{ n: 'Liner', sap: '1', q: 1, st: 'Short' }] }, 'test')
+await store.writeDoc(LOOP, 'wos', 'w2', { id: 'w2', num: 'WO-2026-0002', eqId: 'BEN-BIN', task: 'Old job', stage: 6, closedDate: '2026-11-01' }, 'test')
+await call(ADMIN, 'PUT', `${M}/plans/p1`, { data: { id: 'p1', eqId: 'BEN-BIN', task: 'Inspect liner', status: 'active', trigger: 'calendar', nextDue: '2099-01-01' } })
+await call(ADMIN, 'PUT', `${M}/plans/p2`, { data: { id: 'p2', eqId: 'BEN-BIN', task: 'Paused plan', status: 'paused', trigger: 'calendar', nextDue: '2099-01-01' } })
 card = await call(null, 'GET', `/m/${t1}`)
-check('overdue plan is flagged on the card', card.body.maintenance.plans[0].state === 'over' && card.body.team.length === 2 && !('pin' in card.body.team[0]), card.body.maintenance.plans)
-const rq = await call(null, 'POST', `/m/${t1}/request`, { task: 'Belt slipping', reportedBy: 'Ravi', priority: 'P2', stop: true })
-check('anybody can report a fault', rq.status === 201 && /^WO-/.test(rq.body.no), rq)
-check('a fault needs a description and a name', (await call(null, 'POST', `/m/${t1}/request`, { task: '', reportedBy: 'R' })).status === 400 && (await call(null, 'POST', `/m/${t1}/request`, { task: 'x' })).status === 400)
-card = await call(null, 'GET', `/m/${t1}`)
-check('open request is on the card', card.body.maintenance.open.length === 1 && card.body.maintenance.open[0].stop === true, card.body.maintenance.open)
-const reqId = card.body.maintenance.open[0].id
-
-check('logging without a valid PIN is refused', (await call(null, 'POST', `/m/${t1}/work`, { memberId: 't1', pin: '9999', planId: 'p1' })).status === 403)
-const ok = await call(null, 'POST', `/m/${t1}/work`, { memberId: 't1', pin: '1234', planId: 'p1', hours: 250, labHrs: 2, other: 100, partsUsed: [{ id: 's1', qty: 2 }], checks: [{ t: 'Isolate', ok: true }] })
-check('team member logs a planned task', ok.status === 201 && ok.body.cost === 2900, ok)
-got = await call(VIEW, 'GET', `/maintenance?loopId=${LOOP}`)
-check('plan "last done" moved to today', got.body.plans[0].last >= today, got.body.plans[0].last)
-check('stock was taken from the store', got.body.parts[0].stock === 3 && got.body.parts[0].rev === 2, got.body.parts[0])
-check('entry stored with phone origin and late days', got.body.log.some(e => e.origin === 'phone' && e.plan === 'p1' && e.late > 0), got.body.log.map(e => [e.id, e.origin, e.late]))
-const stale = await call(VIEW, 'PUT', `/maintenance/${LOOP}`, { replace: true, plans: [{ ...maint.plans[0], last: longAgo }], parts: [{ ...maint.parts[0], stock: 5, rev: 0 }], team: maint.team, assets: maint.assets })
-got = await call(VIEW, 'GET', `/maintenance?loopId=${LOOP}`)
-check('a stale studio cannot wind a task back', got.body.plans[0].last >= today, got.body.plans[0].last)
-check('a stale studio cannot overwrite stock', got.body.parts[0].stock === 3, got.body.parts[0])
-check('a studio sync without the log does not delete it', got.body.log.length >= 3, got.body.log.length)
-
-const fix = await call(null, 'POST', `/m/${t1}/work`, { memberId: 't2', pin: '4321', woId: reqId, task: 'Replaced belt', fail: { p: 'Mechanical', c: 'Wear and tear', a: 'Replaced' } })
-check('a repair closes the service request', fix.status === 201, fix)
-card = await call(null, 'GET', `/m/${t1}`)
-check('request is no longer open', card.body.maintenance.open.length === 0 && card.body.maintenance.last.some(w => w.task === 'Replaced belt'), card.body.maintenance)
-check('closing again is refused', (await call(null, 'POST', `/m/${t1}/work`, { memberId: 't2', pin: '4321', woId: reqId })).status === 409)
-
-for (let i = 0; i < 5; i++) await call(null, 'POST', `/m/${t1}/work`, { memberId: 't1', pin: '0000', kind: 'pm', task: 'x' })
-const locked = await call(null, 'POST', `/m/${t1}/work`, { memberId: 't1', pin: '1234', kind: 'pm', task: 'x' })
-check('five wrong PINs lock that member out', locked.status === 423, locked)
+const mt = card.body.maintenance
+check('the card shows the machine\'s maintenance (found by its block)', mt && mt.name === 'Bentonite bin' && mt.criticality === 'B' && mt.runHours === 1200, mt)
+check('open work orders, late and waiting for parts', mt.open.length === 1 && mt.open[0].num === 'WO-2026-0001' && mt.open[0].stage === 'Material check' && mt.open[0].late && mt.open[0].shortOfParts, mt.open)
+check('active plans only, with their next date', mt.next.length === 1 && mt.next[0].task === 'Inspect liner' && mt.next[0].due === '2099-01-01', mt.next)
+check('the last job done', mt.lastDone?.num === 'WO-2026-0002' && mt.lastDone.date === '2026-11-01', mt.lastDone)
+check('another machine\'s sticker shows none of it', (await call(null, 'GET', `/m/${t2}`)).body.maintenance === null)
 
 console.log('RETIRING')
 await call(ADMIN, 'PUT', `/equipment/${LOOP}`, { items: [{ key: 'b1', name: 'BEN-BIN', type: 'bin' }] })
 const gone = await call(null, 'GET', `/m/${t2}`)
 check('a removed machine\'s sticker says so', gone.status === 200 && gone.body.machine.retired === true, gone.body.machine)
 check('a live machine is marked as saved in the loop', card.body.machine.saved === true && card.body.machine.retired === false, card.body.machine)
-check('and refuses new reports', (await call(null, 'POST', `/m/${t2}/request`, { task: 'x', reportedBy: 'Ravi' })).status === 410)
 check('a deleted loop takes its cards with it', (await call(ADMIN, 'DELETE', `/loops/${LOOP}`)).status < 300 && (await call(null, 'GET', `/m/${t1}`)).status === 404)
 
-await db.end(); stop()
+await db.end(); await (await import('../src/config/db.js')).close().catch(() => {}); stop()
 console.log(`\n${passed} passed, ${failed} failed`)
 if (errs.length) console.log('API stderr:\n' + errs.join(''))
 process.exit(failed ? 1 : 0)

@@ -400,9 +400,8 @@ function openPicker() {
 /**
  * Hang the "Publish view" button on the empty slot in the View ribbon.
  *
- * The maintenance module put itself in a "Shop floor" group next to Machine
- * QR; this goes in that same group so the two live-plant controls sit
- * together. Idempotent: the button is only inserted when nothing with that
+ * It goes in the "Shop floor" group with Machine QR, so the live-plant
+ * controls sit together. Idempotent: the button is only inserted when nothing with that
  * id is already there.
  */
 function installButton() {
@@ -410,7 +409,7 @@ function installButton() {
   const vp = document.querySelector('.rpanel[data-rp="view"]')
   if (!vp) return false
 
-  const existing = vp.querySelector('#vMnt')?.closest('.grp') || vp.lastElementChild
+  const existing = vp.querySelector('#vQR')?.closest('.grp') || vp.lastElementChild
   const html = `<button class="ib rbig" id="vPV" title="Hide items and give them an alias in the published view"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="rl">Publish view</span></button>`
 
   if (existing?.querySelector('.gi')) {
@@ -428,7 +427,7 @@ function installButton() {
  * Keep aliases on the buttons as the loaded modules redraw their own labels.
  *
  * `#pMon` is rewritten on every `renderHeader` to carry the alarm count, and
- * the maintenance and QR modules rewrite theirs on an interval. Repainting
+ * the QR module rewrites its own on an interval. Repainting
  * once a second covers all three without having to hook each one.
  */
 function keepAliasesOnScreen() {

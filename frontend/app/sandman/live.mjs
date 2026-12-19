@@ -250,6 +250,40 @@ let lastCheckAt = null
  * and asks once more when it is done, so whatever prompted it (a new link, a
  * different loop) is still answered — just not twice at once.
  */
+/*
+ * The last readings, kept in this browser for the next time the loop opens.
+ *
+ * A reload used to show "–" in every reading until the first answer came back
+ * (a second or two on a busy plant database). The last good answer for each
+ * loop is kept here and drawn the moment the loop opens — marked as the last
+ * reading, not a live one — and the first poll replaces it.
+ */
+const KEEP_KEY = id => `dl-live-last:${id}`
+const KEEP_MAX_AGE = 24 * 3600_000
+function keepForNextTime(id, values) {
+  if (!id || !values) return
+  try { localStorage.setItem(KEEP_KEY(id), JSON.stringify({ at: Date.now(), values })) } catch { /* full or private: nothing kept */ }
+}
+let restoring = 0
+function restoreLastReadings(id, tries = 0) {
+  clearTimeout(restoring)
+  if (!id || id === DEMO_LOOP || loopId !== id || lastCheckAt) return
+  let kept = null
+  try { kept = JSON.parse(localStorage.getItem(KEEP_KEY(id)) || 'null') } catch { kept = null }
+  if (!kept?.values || Date.now() - kept.at > KEEP_MAX_AGE) return
+  // The drawing is still being built: try again in a moment.
+  if (!VAL() || !Object.keys(VAL()).length) {
+    if (tries < 40) restoring = setTimeout(() => restoreLastReadings(id, tries + 1), 150)
+    return
+  }
+  let any = false
+  for (const [tag, record] of Object.entries(kept.values)) if (record && writeRecord(tag, record)) any = true
+  if (!any) return
+  stale = true
+  reason = `Showing the last reading from ${new Date(kept.at).toLocaleTimeString('en-GB')} while the plant is read.`
+  refreshChrome()
+}
+
 let polling = null
 let pollAgain = false
 function pollOnce() {
@@ -319,6 +353,7 @@ async function pollNow() {
     }
 
     if (changed) lastChangeAt = Date.now()
+    if (!stale && loopId !== DEMO_LOOP) keepForNextTime(loopId, answer.values)
   } catch (error) {
     /*
      * A 503 is SandMan being unreachable, which is expected and handled: keep
@@ -398,6 +433,8 @@ export function start(id) {
   stop()
   loopId = id || null
   if (!loopId) return
+  lastCheckAt = null
+  restoreLastReadings(loopId)
   schedule()
 }
 

@@ -230,7 +230,6 @@ function stats() {
   const REG = studio.peek('REG') || {}
   const DOC = studio.peek('DOC') || {}
   const T = call('tkDoc') || { list: [], set: {} }
-  const M = call('mntDoc') || { team: [] }
   const out = E.outbox || []
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -244,7 +243,6 @@ function stats() {
     ...kpi.stats(),
     teams: teams.length,
     teamsMail: teams.filter(t => String(t.email || '').trim() || (t.recips || []).some(r => String(r.email || '').trim())).length,
-    people: (M.team || []).length,
     params: ids.length,
     lim: ids.filter(id => { const t = REG[id] || {}; return t.lo != null || t.hi != null || t.ll != null || t.hh != null }).length,
     zones: (DOC.blocks || []).filter(b => b.type === 'areaBox').length,
@@ -280,7 +278,7 @@ function paintStats() {
   if (k.innerHTML !== strip) k.innerHTML = strip
 
   const C = {
-    teams: [o.teamsMail < o.teams ? pill('warn', `${o.teams - o.teamsMail} without email`) : pill('ok', 'Complete'), `${o.teams} teams · ${o.people} people`],
+    teams: [o.teamsMail < o.teams ? pill('warn', `${o.teams - o.teamsMail} without email`) : pill('ok', 'Complete'), `${o.teams} teams`],
     who: [pill('ok', 'Routed'), `${o.zones} zones`],
     log: [o.queued ? pill('info', `${o.queued} queued`) : pill('ok', 'Up to date'), `${o.mailWeek} sent this week`],
     tickets: [o.late ? pill('bad', `${o.late} overdue`) : pill('ok', 'On time'), `${o.open} open${o.late ? ` · ${o.late} late` : ''}`],
@@ -436,14 +434,14 @@ function buildPage() {
 }
 
 /**
- * The studio's settings getters (tkDoc, rtDoc, engDoc, mntDoc) fill in their
+ * The studio's settings getters (tkDoc, rtDoc, engDoc) fill in their
  * defaults the first time they are read — and this page reads them for its
  * numbers. Done after the baseline, that filling looked like somebody's change
  * and was saved as a new version of the loop just for opening Administration.
  * So they are read first, and the baseline includes the defaults.
  */
 function fillDefaults() {
-  for (const name of ['tkDoc', 'rtDoc', 'engDoc', 'mntDoc']) {
+  for (const name of ['tkDoc', 'rtDoc', 'engDoc']) {
     try {
       studio.peek(name)?.()
     } catch {}

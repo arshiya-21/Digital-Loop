@@ -6,8 +6,6 @@
  *  · top 2 driving tags = connected readings (any area) whose movement best matches the key reading, also
  *    checked with a delay of up to one hour (sand needs time to travel); shown only when the link is clear
  *  · findings are written only from these numbers; stops come from the key equipment signals (Report contents)
- *  · maintenance: due / overdue plans and open service requests for the machines in the area; a "maintenance link"
- *    is shown only when the overdue job is on the same machine as the key reading or one of its driving tags
  *  The report opens in the Reports window (tab "Process reports") and as a PDF in the SandMan report layout. */
 
 const RPP = { f: 'daily', a: 'all' };
@@ -257,20 +255,6 @@ function rpStops(z, W) {
   const rate = rptTargets().rate || 0;
   return { lines: S, starve: sum(S, 'starve'), block: sum(S, 'block'), other: sum(S, 'other'), lost: sum(S, 'lost'), plost: sum(P, 'lost'), rate, moulds: m => (rate ? Math.round((m / 60) * rate) : null) };
 }
-/* maintenance of the machines in the area */
-function rpMaint(z) {
-  if (typeof mntDoc !== 'function') return null;
-  const M = mntDoc();
-  if (!M.plans.length && !M.log.length) return null;
-  const inZ = b => b && (!z || rptIn(z, b));
-  const jobs = M.plans
-    .map(p => ({ p, s: mntState(p), b: B(p.blk) }))
-    .filter(x => inZ(x.b) && (x.s.st === 'over' || x.s.st === 'soon'))
-    .sort((a, b) => a.s.score - b.s.score);
-  const open = mntOpenWO().filter(e => inZ(B(e.blk)));
-  return { jobs, open, over: jobs.filter(j => j.s.st === 'over'), soon: jobs.filter(j => j.s.st === 'soon') };
-}
-
 /* ---------- model of one area ---------- */
 function rpArea(z, f, ALL) {
   const W = rpWins(f),
@@ -279,10 +263,8 @@ function rpArea(z, f, ALL) {
   const key = rpKey(R);
   const drv = rpDrivers(key, ALL, f);
   const st = rpStops(z, W);
-  const mt = rpMaint(z);
-  const link = mt && key ? [...mt.open.map(e => ({ wo: e, b: B(e.blk) })), ...mt.over.map(j => ({ job: j, b: j.b }))].find(x => x.b && [key.b.id, ...drv.map(d => d.c.b.id)].includes(x.b.id)) : null;
   const lim = R.filter(r => r.L);
-  return { z, name: z ? rptAreaName(z) : 'Overall plant', R, key, drv, st, mt, link, il: lim.length ? rpAvg(lim.map(r => r.il)) : null, pil: lim.length ? rpAvg(lim.filter(r => r.pil != null).map(r => r.pil)) : null, W, n };
+  return { z, name: z ? rptAreaName(z) : 'Overall plant', R, key, drv, st, il: lim.length ? rpAvg(lim.map(r => r.il)) : null, pil: lim.length ? rpAvg(lim.filter(r => r.pil != null).map(r => r.pil)) : null, W, n };
 }
 function rpModel(f) {
   const W = rpWins(f),
@@ -290,7 +272,7 @@ function rpModel(f) {
   const ALL = rpReadings(null, W, n);
   const areas = rptAreas()
     .map(z => rpArea(z, f, ALL))
-    .filter(A => A.R.length || (A.st && A.st.lines.length) || (A.mt && (A.mt.jobs.length || A.mt.open.length)));
+    .filter(A => A.R.length || (A.st && A.st.lines.length));
   return { f, W, n, ALL, areas, plant: rpArea(null, f, ALL), at: Date.now() };
 }
 
@@ -454,7 +436,6 @@ function rpAreaHtml(A, f, X) {
   if (k && k.noLim) parts.push(`biggest change: <b>${esc(k.name)} · ${esc(k.where)}</b> ${rpFmt(k.pavg, k.d)} → ${rpFmt(k.avg, k.d)} ${esc(k.unit)}`);
   if (k && !k.noLim && k.il < 99.5) parts.push(`weakest: <b>${esc(k.name)} · ${esc(k.where)}</b>, ${rpFmt(k.il, 0)}% in limit`);
   if (A.st && A.st.lost > 1) parts.push(`key equipment stopped ${rpHM(A.st.lost)}`);
-  if (A.link) parts.push(`an overdue maintenance job sits on the same machine`);
   h += `<div class="say ${k && (k.noLim || k.il < 95) ? 'warn' : ''}"><b>${esc(A.name)} ${P.word}:</b> ${parts.length ? parts.join('; ') + '.' : 'all connected readings stayed within limits.'}</div>`;
   /* tiles */
   let tl = '';
@@ -465,7 +446,6 @@ function rpAreaHtml(A, f, X) {
     tl += rpTile('Key equipment stopped', rpHM(A.st.lost), A.st.lost > 30 ? 'bad' : 'mid', `${P.cmp} ${rpHM(A.st.plost)}`);
     if (m != null) tl += rpTile('Moulds lost (estimate)', rpFmt(m, 0), 'bad', `at ${A.st.rate} moulds/h per line`);
   }
-  if (A.mt) tl += rpTile('Maintenance overdue', String(A.mt.over.length + A.mt.open.length), A.mt.over.length + A.mt.open.length ? 'bad' : 'ok', `${A.mt.over.length} jobs · ${A.mt.open.length} open requests`);
   if (tl) h += `<div class="tiles">${tl}</div>`;
   /* top 2 driving tags */
   if (k && !k.noLim && k.il >= 99.5) h += `<div class="empty">Every reading of this process stayed within its limits — no driver to look for.</div>`;
@@ -491,21 +471,6 @@ function rpAreaHtml(A, f, X) {
     const c2 = A.drv[0] ? rpChart(`${A.drv[0].c.name} vs ${k.name}`, rpScatter(A.drv[0], k), 'Each dot = one time slot · line = trend · blue band = keep between') : rpChart(`${k.name} · previous vs current`, rpDist(k), 'Curve moved = the reading changed against the previous period');
     h += `<div class="two">${c1}${c2}</div>`;
   }
-  /* maintenance */
-  if (A.mt) {
-    const rows = [...A.mt.open.map(e => `<tr><td><b>${esc(B(e.blk)?.name || '')}</b></td><td>${esc(e.task || '')}<br><span class="note">${esc(e.no || '')}${e.prio ? ' · ' + esc(e.prio) : ''}</span></td><td>Service request</td><td><span class="pill p-bad">Open</span></td><td>${esc(e.assign || e.by || '')}</td></tr>`), ...A.mt.jobs.slice(0, 6).map(j => `<tr><td><b>${esc(j.b.name || '')}</b></td><td>${esc(j.p.task || '')}</td><td>${esc((MNT_KS && MNT_KS[j.p.kind]) || '')}</td><td><span class="pill p-${j.s.st === 'over' ? 'bad' : 'warn'}">${esc(j.s.text)}</span></td><td>${esc(j.p.who || '')}</td></tr>`)];
-    h += `<div><h3>Maintenance · due work and open requests</h3>${rows.length ? `<div class="tw"><table><thead><tr><th>Machine</th><th>Job</th><th>Type</th><th>Status</th><th>Responsible</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<div class="empty">Nothing due on the machines of this process.</div>'}`;
-    if (A.link) {
-      const L = A.link,
-        isWo = !!L.wo,
-        what = isWo ? L.wo.task : L.job.p.task,
-        tag = isWo ? 'open request' : L.job.s.text;
-      const rel = A.drv.find(d => d.c.b.id === L.b.id);
-      const saw = rel ? `${rel.c.name} outside ${rpFmt(rel.lo, rel.c.d)}–${rpFmt(rel.hi, rel.c.d)} ${rel.c.unit} for ${rpFmt(rel.out, 0)}% of the time` : k.noLim ? `${k.name} moved from ${rpFmt(k.pavg, k.d)} to ${rpFmt(k.avg, k.d)} ${k.unit}` : `${k.name} out of limit ${rpFmt(100 - k.il, 0)}% of the time`;
-      h += `<div class="ml"><div class="ml-h"><span class="ml-i" aria-hidden="true"></span>Overdue work on the same machine<span class="ml-tag">${esc(tag)}</span></div><div class="ml-ch"><div class="ml-s"><b>Due work</b>${esc(L.b.name)} · ${esc(what || '')}</div><i class="ml-ar"></i><div class="ml-s"><b>What we saw</b>${esc(saw)}</div><i class="ml-ar"></i><div class="ml-s bad"><b>Result</b>${esc(k.name)} · ${esc(k.where)} ${k.noLim ? 'changed against the ' + P.cmp : rpFmt(k.il, 0) + '% in limit'}</div></div><div class="ml-a"><span><b>Action</b> Check whether this job is behind the problem; do it at the next stop and see if ${esc(rpLc(k.name))} improves in the next report.</span><span class="who">Maintenance</span></div></div>`;
-    }
-    h += `</div>`;
-  }
   /* all readings */
   if (A.R.length) h += `<div><h3>All readings · against the ${P.cmp}</h3><div class="tw"><table><thead><tr><th>Reading</th><th>Where</th><th>Limits</th><th>${P.cmp}</th><th>Average</th><th>Spread (σ)</th><th>In limit</th></tr></thead><tbody>${A.R.slice().sort((a, b) => (a.il ?? 101) - (b.il ?? 101)).slice(0, 15).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.where)}</td><td class="num">${r.L ? `${rpFmt(r.L.lo, r.d)}–${rpFmt(r.L.hi, r.d)}` : '—'} ${esc(r.unit)}</td><td class="num">${rpFmt(r.pavg, r.d)}</td><td class="num"><b>${rpFmt(r.avg, r.d)}</b> ${r.pavg != null ? (r.avg >= r.pavg ? '▲' : '▼') : ''}</td><td class="num">${rpFmt(r.sd, r.d)}</td><td>${rpPill(r.il)}</td></tr>`).join('')}</tbody></table></div></div>`;
   return h;
@@ -520,8 +485,6 @@ function rpPlantHtml(X) {
   const parts = [];
   if (st) parts.push(`key equipment stopped ${rpHM(st.lost)}${st.moulds(st.lost) != null ? ` ≈ ${rpFmt(st.moulds(st.lost), 0)} moulds lost` : ''}`);
   if (worst) parts.push(`weakest process: <b>${esc(worst.name)}</b> (${rpFmt(worst.il, 1)}% of readings in limit${worst.key ? `, ${esc(rpLc(worst.key.name))} · ${esc(worst.key.where)}` : ''})`);
-  const links = X.areas.filter(a => a.link);
-  if (links.length) parts.push(`${links.length} overdue maintenance job${links.length > 1 ? 's are' : ' is'} on the same machines as these problems`);
   h += `<div class="say warn"><b>Overall plant ${P.word}:</b> ${parts.join('; ') || 'no problems found in the connected data'}.</div>`;
   let tl = '';
   if (A.il != null) tl += rpTile('Readings in limit', rpFmt(A.il, 1) + '%', A.il >= 95 ? 'ok' : A.il >= 85 ? 'mid' : 'bad', `${P.cmp} ${rpFmt(A.pil, 1)}%`);
@@ -529,7 +492,6 @@ function rpPlantHtml(X) {
     tl += rpTile('Key equipment stopped', rpHM(st.lost), 'bad', `${P.cmp} ${rpHM(st.plost)}`);
     if (st.moulds(st.lost) != null) tl += rpTile('Moulds lost (estimate)', rpFmt(st.moulds(st.lost), 0), 'bad', `at ${st.rate}/h per line`);
   }
-  if (A.mt) tl += rpTile('Maintenance overdue', String(A.mt.over.length), A.mt.over.length ? 'bad' : 'ok', `${A.mt.open.length} open requests · ${A.mt.soon.length} due soon`);
   h += `<div class="tiles">${tl}</div>`;
   if (st && st.lost > 1) h += `<div><h3>Most influencing issues · stopped time</h3>${rpChart('What stopped the key equipment', rpPareto(st.lines.flatMap(l => [[`${l.name} · no material`, l.starve, rpHM(l.starve)], [`${l.name} · blocked`, l.block, rpHM(l.block)], [`${l.name} · other`, l.other, rpHM(l.other)]]).sort((a, b) => b[1] - a[1]).slice(0, 6), 'min'), 'The top six causes across all key equipment')}</div>`;
   /* top findings across the plant: the first finding of the three weakest areas */
@@ -540,8 +502,7 @@ function rpPlantHtml(X) {
     .map(a => ({ a, F: rpFindings(a, f)[0] }))
     .filter(x => x.F);
   if (top.length) h += `<div><h3>Key findings across the loop</h3><div class="find">${top.map((x, i) => `<div class="fi ${x.F.lvl}"><div class="k">${i + 1}</div><div><div class="h">${esc(x.a.name)} — ${esc(x.F.h)}</div><div class="e">${esc(x.F.e)}</div><div class="a"><b>Action:</b> ${esc(x.F.a)} <span class="who">${esc(x.F.who)}</span></div></div></div>`).join('')}</div></div>`;
-  if (links.length) h += `<div><h3>Overdue work on the same machines as this period's problems</h3>${links.map(a => `<div class="ml"><div class="ml-h"><span class="ml-i"></span>${esc(a.name)}<span class="ml-tag">${esc(a.link.wo ? 'open request' : a.link.job.s.text)}</span></div><div class="ml-a" style="background:#fff"><span>${esc(a.link.b.name)} · ${esc(a.link.wo ? a.link.wo.task : a.link.job.p.task)} → ${esc(a.key.name)} · ${esc(a.key.where)} ${a.key.noLim ? 'changed' : rpFmt(a.key.il, 0) + '% in limit'}</span><span class="who">Maintenance</span></div></div>`).join('')}</div>`;
-  h += `<div><h3>Every process at a glance</h3><div class="tw"><table><thead><tr><th>Process</th><th>Readings in limit</th><th>${P.cmp}</th><th>Weakest reading</th><th>Top driver</th><th>Overdue jobs</th><th>Status</th></tr></thead><tbody>${X.areas.map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="num">${rpFmt(a.il, 1)}%</td><td class="num">${rpFmt(a.pil, 1)}%</td><td>${a.key ? `${esc(a.key.name)} · ${esc(a.key.where)} <span class="note">${a.key.noLim ? 'no limits' : rpFmt(a.key.il, 0) + '%'}</span>` : '—'}</td><td>${a.drv[0] ? `${esc(a.drv[0].c.name)} <span class="note">${rpFmt(a.drv[0].r2, 0)}%</span>` : '—'}</td><td class="num">${a.mt ? a.mt.over.length + a.mt.open.length : '—'}</td><td>${a.il == null ? '<span class="pill">no limits</span>' : `<span class="pill p-${a.il >= 95 ? 'ok' : a.il >= 85 ? 'warn' : 'bad'}">${a.il >= 95 ? 'Good' : a.il >= 85 ? 'Watch' : 'Act now'}</span>`}</td></tr>`).join('')}</tbody></table></div></div>`;
+  h += `<div><h3>Every process at a glance</h3><div class="tw"><table><thead><tr><th>Process</th><th>Readings in limit</th><th>${P.cmp}</th><th>Weakest reading</th><th>Top driver</th><th>Status</th></tr></thead><tbody>${X.areas.map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="num">${rpFmt(a.il, 1)}%</td><td class="num">${rpFmt(a.pil, 1)}%</td><td>${a.key ? `${esc(a.key.name)} · ${esc(a.key.where)} <span class="note">${a.key.noLim ? 'no limits' : rpFmt(a.key.il, 0) + '%'}</span>` : '—'}</td><td>${a.drv[0] ? `${esc(a.drv[0].c.name)} <span class="note">${rpFmt(a.drv[0].r2, 0)}%</span>` : '—'}</td><td>${a.il == null ? '<span class="pill">no limits</span>' : `<span class="pill p-${a.il >= 95 ? 'ok' : a.il >= 85 ? 'warn' : 'bad'}">${a.il >= 95 ? 'Good' : a.il >= 85 ? 'Watch' : 'Act now'}</span>`}</td></tr>`).join('')}</tbody></table></div></div>`;
   return h;
 }
 
@@ -586,11 +547,11 @@ const rpPer = X => {
 /* ---------- in the Reports window ---------- */
 function rptProcPage() {
   const Z = rptAreas();
-  return `<section class="rq-card"><h4>Process reports <small>hourly, daily and weekly · built from the connected tags, key equipment and maintenance</small></h4>
+  return `<section class="rq-card"><h4>Process reports <small>hourly, daily and weekly · built from the connected tags and key equipment</small></h4>
  <div class="rq-row" style="flex-wrap:wrap;gap:8px;align-items:center"><div class="rq-seg">${Object.entries(RPP_F).map(([k, v]) => `<button class="ib ${RPP.f === k ? 'pri' : ''}" data-rpf="${k}">${v.lab}</button>`).join('')}</div>
  <select class="rq-in" id="rpA" style="width:auto;min-width:260px;flex:0 1 auto"><option value="all">Overall plant (all processes combined)</option>${Z.map(z => `<option value="${z.id}" ${String(RPP.a) === String(z.id) ? 'selected' : ''}>${esc(rptAreaName(z))}</option>`).join('')}</select>
  <span class="rq-grow"></span><button class="ib pri" id="rpPdf">⤓ Download PDF</button></div>
- <div class="rq-note">Key reading = the reading out of limit the longest. Top 2 tags = the connected readings that move with it most clearly (checked with delays up to one hour). Findings and maintenance links appear only when the numbers support them.</div></section>
+ <div class="rq-note">Key reading = the reading out of limit the longest. Top 2 tags = the connected readings that move with it most clearly (checked with delays up to one hour). Findings appear only when the numbers support them.</div></section>
  <div id="rpProcPrev" class="rq-wprev" style="background:#cfd6dc;border-radius:8px;padding:0"></div>`;
 }
 function rptWireProc() {

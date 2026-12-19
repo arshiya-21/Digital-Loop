@@ -3621,6 +3621,10 @@ body.present .zpill { display: none; }
 .live .blk.run .smw.has-run .smi-still { display: none; }
 .live .blk.run .smw.has-run .smi-run { display: inline; }
 .live .blk.ph-FAULT .smw.has-fault .smi-still, .live .blk.ph-FAULT .smw.has-fault .smi-run { display: none; }
+/* Digital Loop: a moving copy is filled in on the next free frame (27zs-inline-drawings.js). Until it is — while a big
+   plant is still loading — the still picture stays, so a running machine is never a blank space. */
+.live .blk.run .smw.has-run:has(> .smi-run:empty) .smi-still { display: inline; }
+.live .blk.ph-FAULT .smw.has-fault:has(> .smi-fault:empty) .smi-still { display: inline; }
 .live .blk.ph-FAULT .smw.has-fault .smi-fault { display: inline; }
 
 /* v2.8 — the centre column never grows wider than the screen: a wide Tag / Stream table scrolls inside the dock

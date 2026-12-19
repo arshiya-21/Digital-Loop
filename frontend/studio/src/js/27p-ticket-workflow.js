@@ -575,7 +575,6 @@ function tkwActions(t) {
   if (t.status === 'ack' || t.status === 'progress') btn('resolve', '✔ Resolve…', t.status === 'progress' ? 'pri' : '');
   if (t.status === 'progress') btn('wait', '⏸ Waiting…');
   if (TKW_ACTIVE.includes(t.status)) btn('assign', '👤 Assign…');
-  if (TKW_ACTIVE.includes(t.status) && typeof mntForm === 'function') btn('wo', '🔧 Work order');
   if (t.status === 'resolved') btn('closeNow', 'Close now (skip verification)…');
   if (t.status === 'new' || t.status === 'ack') btn('cancel', 'Cancel ticket…', 'warn');
   if (['resolved', 'closed', 'cancelled'].includes(t.status)) btn('reopen', '↺ Reopen…', 'warn');
@@ -699,7 +698,7 @@ function tkwAct(t, act) {
       tkwSet(t, 'waiting', `Waiting: ${t.waitReason} — expected ${new Date(t.waitUntil).toLocaleDateString('en-GB')}${$('#tkwWN').value.trim() ? ' — ' + $('#tkwWN').value.trim() : ''}`);
     });
   if (act === 'resolve') {
-    const F = typeof MNT_FAIL === 'object' ? MNT_FAIL : { p: ['Mechanical', 'Electrical', 'Process', 'Instrumentation / sensor', 'Other'], c: [], a: [] };
+    const F = { p: ['Mechanical', 'Electrical', 'Process', 'Instrumentation / sensor', 'Other'], c: [], a: [] };
     return tkwDlg(
       `Resolve ${t.no}`,
       `<p class="note">${esc(t.name)} — after this the alert is watched for ${T.set.verifyDays} days; the ticket closes by itself if it stays quiet, and reopens if it fires again.</p>` +
@@ -742,15 +741,6 @@ function tkwAct(t, act) {
       tkwSet(t, 'progress', `Reopened — ${n}`);
       t.hist[t.hist.length - 1].k = 'reopen';
     });
-  if (act === 'wo') {
-    closeModal && $('#modal').classList.contains('on') && closeModal();
-    if (typeof mntForm === 'function') {
-      t.woAsked = Date.now();
-      tkwLog(t, 'Breakdown work order opened from this ticket');
-      save();
-      mntForm({ kind: 'breakdown', blk: t.equip || '', task: `${t.no}: ${t.name}` });
-    }
-  }
 }
 function tkwNew() {
   const me = tkwMe();
@@ -783,7 +773,7 @@ function tkwNew() {
 }
 function tkwSignIn() {
   const P = tkwPeople();
-  tkwDlg('Sign in to Tickets', tkwF('Name', `<select id="tkwSN">${P.map(p => `<option value="${p.id}" ${p.id === TKW_ME ? 'selected' : ''}>${esc(p.name)} — ${esc(p.role || '')}</option>`).join('')}</select>`) + tkwF('PIN', `<input id="tkwSP" type="password" inputmode="numeric" autocomplete="off" placeholder="4–6 digits">`) + '<p class="note">The same people and PINs as Maintenance › Team. Stays signed in for this browser session.</p>', 'Sign in', () => {
+  tkwDlg('Sign in to Tickets', tkwF('Name', `<select id="tkwSN">${P.map(p => `<option value="${p.id}" ${p.id === TKW_ME ? 'selected' : ''}>${esc(p.name)} — ${esc(p.role || '')}</option>`).join('')}</select>`) + tkwF('PIN', `<input id="tkwSP" type="password" inputmode="numeric" autocomplete="off" placeholder="4–6 digits">`) + '<p class="note">Stays signed in for this browser session.</p>', 'Sign in', () => {
     const p = P.find(x => x.id === $('#tkwSN').value),
       pin = $('#tkwSP').value.trim();
     if (!p) return 'Choose a name';
@@ -805,7 +795,7 @@ function tkwSettings() {
    <div class="em-row" style="margin-top:10px"><label>Verify the fix for</label><input type="number" min="0" data-tws="verifyDays|" value="${S.verifyDays}" style="width:60px"><span>days before the system closes the ticket</span></div>
    <div class="em-row"><label>Response missed → </label><select data-tws="esc1|">${teams.map(t => `<option ${S.esc1 === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><label>Fix missed →</label><select data-tws="esc2|">${teams.map(t => `<option ${S.esc2 === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
    <div class="em-sh">Who works on which team's tickets <span class="note">supervisors (in-charge, production head) can act on every ticket</span></div>
-   ${P.length ? `<table class="tkw-tb small"><thead><tr><th>Person</th>${teams.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr><td><b>${esc(p.name)}</b><div class="note">${esc(p.role || '')}${tkwIsSup(p) ? ' · supervisor' : ''}</div></td>${teams.map(t => `<td><input type="checkbox" data-twp="${p.id}|${esc(t)}" ${tkwTeamsOf(p).includes(t) ? 'checked' : ''} ${tkwIsSup(p) ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="note">No people yet — add them in Maintenance › Team (name, role, PIN).</p>'}
+   ${P.length ? `<table class="tkw-tb small"><thead><tr><th>Person</th>${teams.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr><td><b>${esc(p.name)}</b><div class="note">${esc(p.role || '')}${tkwIsSup(p) ? ' · supervisor' : ''}</div></td>${teams.map(t => `<td><input type="checkbox" data-twp="${p.id}|${esc(t)}" ${tkwTeamsOf(p).includes(t) ? 'checked' : ''} ${tkwIsSup(p) ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="note">No people list: everyone uses Tickets as one plant user, who can act on every ticket.</p>'}
    <p class="note">Which alerts make tickets, after how many days, owner, person and priority: <button class="lk" id="tkwOld">Ticket rules for each alert…</button></p>
    <div class="mact"><button class="ib pri" id="tkwSetOk">Done</button></div>`,
     'wide',
