@@ -36,8 +36,9 @@ export async function sendMaintMail(loop, { event, to, subject, body, wo }) {
   const count = seen?.hour === hour ? seen.count : 0
   if (count >= MAIL_PER_HOUR) throw Object.assign(new Error('Too many maintenance emails this hour.'), { code: 'too_many' })
 
-  const title = String(subject || 'ORBIX Maintenance').slice(0, 300)
-  const text = String(body || '').slice(0, 20000)
+  // SandMan's /notify refuses a subject over 200 characters or a text over 10 000 (the whole email, not just the excess).
+  const title = String(subject || 'ORBIX Maintenance').slice(0, 200)
+  const text = String(body || '').slice(0, 10000)
   const now = Date.now()
   for (const [key, at] of recent) if (now - at > SAME_MAIL_MS) recent.delete(key)
   const same = `${loop.id}|${String(event || '')}|${String(wo || '')}|${title}`
