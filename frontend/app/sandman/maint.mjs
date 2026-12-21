@@ -114,6 +114,15 @@ function context() {
 
 let frameKey = null
 
+/*
+ * Two pages, as in MyOrbix: the Maintenance module (mnt.html) and ORBIX's
+ * second page (legacy.html, frontend/studio/port-legacy.mjs) for Master Data
+ * and, under Administration, User management and Role & access. Each keeps its
+ * own frame; the one asked for is shown.
+ */
+const LEGACY = { masters: 'setup', setup: 'setup', users: 'users', roles: 'roles' }
+let shown = 'mnt'
+
 function build() {
   const page = document.createElement('section')
   page.id = 'dlMntPage'
@@ -123,25 +132,89 @@ function build() {
   return page
 }
 
-/** The frame for the loop that is open now: the one already there, or a new one. */
+/** Run `fn(window, document)` once a frame's page has started (a few seconds at most). */
+function whenUp(el, fn) {
+  let n = 0
+  const go = () => {
+    try {
+      const w = el.contentWindow, d = el.contentDocument
+      if (d?.readyState === 'complete' && typeof w.render === 'function' && typeof w.go === 'function') return fn(w, d)
+    } catch { /* not loaded yet */ }
+    if (++n < 80) setTimeout(go, 150)
+  }
+  go()
+}
+
+/** ORBIX's page on Master Data, or on one Users & alerts tab (as MyOrbix's openUsersTab). */
+function legacyTo(w, d, page) {
+  const html = d.documentElement
+  if (page === 'setup') {
+    delete html.dataset.onlyTab
+    html.classList.remove('in-admin')
+    w.go('setup')
+  } else {
+    html.dataset.onlyTab = page
+    html.classList.add('in-admin')
+    w.go('users')
+    w.render()
+  }
+}
+
+/** The frame for the loop that is open now and the page asked for: the one already there, or a new one. */
 function frame(route, extra) {
   const page = $('#dlMntPage') || build()
-  let el = page.querySelector('iframe')
-  if (el && frameKey === keyNow()) {
-    if (route) {
-      try { el.contentWindow.go?.(route, extra) } catch { /* not loaded yet: the hash below does it */ }
-    }
-    return el
+  if (frameKey !== keyNow()) {
+    page.querySelectorAll('iframe').forEach(x => x.remove())
+    frameKey = keyNow()
   }
-  el?.remove()
-  frameKey = keyNow()
-  el = document.createElement('iframe')
-  el.title = 'Maintenance'
-  el.src = `sandman/orbix/mnt.html${route ? `#${encodeURIComponent(route)}` : ''}`
-  // ORBIX's page starts on its Command Centre whatever the address says: once it is there, go to the page asked for.
-  if (route) el.addEventListener('load', () => { try { el.contentWindow.go?.(route, extra) } catch { /* the page could not load */ } }, { once: true })
-  page.append(el)
+  const lg = LEGACY[route]
+  const file = lg ? 'legacy' : 'mnt'
+  let el = page.querySelector(`iframe[data-file="${file}"]`)
+  const isNew = !el
+  if (isNew) {
+    el = document.createElement('iframe')
+    el.dataset.file = file
+    if (lg) {
+      el.title = lg === 'setup' ? 'Master Data' : 'Users and alerts'
+      el.src = `sandman/orbix/legacy.html#${lg === 'setup' ? 'setup' : 'users'}`
+    } else {
+      el.title = 'Maintenance'
+      el.src = `sandman/orbix/mnt.html${route ? `#${encodeURIComponent(route)}` : ''}`
+    }
+    page.append(el)
+  }
+  page.querySelectorAll('iframe').forEach(x => { x.hidden = x !== el })
+  shown = lg || 'mnt'
+  if (lg) {
+    el.title = lg === 'setup' ? 'Master Data' : 'Users and alerts'
+    whenUp(el, (w, d) => legacyTo(w, d, lg))
+  } else if (route) {
+    if (isNew) {
+      // ORBIX's page starts on its Command Centre whatever the address says: once it is there, go to the page asked for.
+      el.addEventListener('load', () => { try { el.contentWindow.go?.(route, extra) } catch { /* the page could not load */ } }, { once: true })
+    } else {
+      try { el.contentWindow.go?.(route, extra) } catch { /* not loaded yet: the hash does it */ }
+    }
+  }
   return el
+}
+
+/** The page shown: 'setup' (Master Data), 'users' or 'roles' (ORBIX's second page), or the Maintenance module's own route. */
+export function route() {
+  if (shown !== 'mnt') return shown
+  try {
+    const hash = decodeURIComponent($('#dlMntPage iframe[data-file="mnt"]')?.contentWindow?.location.hash.slice(1) || '')
+    return hash.split(/[?&/]/)[0]
+  } catch { return '' }
+}
+
+/** Close an open SOP preview: Maintenance's own (in its frame) and the machine pop-up's. */
+function closePreviews() {
+  const v = $('#dlSopv')
+  if (v) { v.classList.remove('on'); v.innerHTML = '' }
+  $('#dlMntPage')?.querySelectorAll('iframe').forEach(el => {
+    try { const sv = el.contentDocument?.getElementById('sopv'); if (sv) { sv.classList.remove('on'); sv.innerHTML = '' } } catch { /* not loaded */ }
+  })
 }
 
 /** Open Maintenance (on a page of it: dash, eq, plans, wos, stock, io, users …). */
@@ -150,11 +223,13 @@ export function open(route, extra) {
   // One full page at a time: leave Administration.
   if (admin.isOpen()) admin.close()
   overview(false)
+  closePreviews()
   frame(route, extra)
   document.body.classList.add('dl-mnt-on')
 }
 
 export function close() {
+  closePreviews()
   document.body.classList.remove('dl-mnt-on')
 }
 
@@ -164,7 +239,7 @@ export function close() {
  */
 export function beforeLoopChange() {
   close()
-  $('#dlMntPage iframe')?.remove()
+  $('#dlMntPage')?.querySelectorAll('iframe').forEach(x => x.remove())
   frameKey = null
   overview(false)
   $('#dlMdOv .dl-mdb')?.replaceChildren()
@@ -178,8 +253,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 /** Open Maintenance on one machine: its page ('eq') or a new work order for it ('wo'); or one work order ({ wo }). */
 export function openMachine(eqId, what = 'eq') {
-  open()
-  const el = $('#dlMntPage iframe')
+  open('')
+  const el = $('#dlMntPage iframe[data-file="mnt"]')
   let n = 0
   const now = () => {
     const w = el?.contentWindow
@@ -247,18 +322,75 @@ function sopHtml(b) {
     ${files ? `<div class="dlm-docs">${files}</div>` : ''}${steps.length ? '<button type="button" class="dlm-b sm" data-dlm-sop="1">Open full SOP</button>' : ''}</div>`
 }
 
-/** The machine's PM plans, laid out like the SOP: one numbered line each, with when it is due. */
+/** ORBIX's PDF mark (mnt.html sopBtn). */
+const PDF_ICON = '<svg class="pdfi" viewBox="0 0 24 28" aria-hidden="true"><path d="M3 1.5h12l6 6V26.5H3z" fill="#fff" stroke="#B42318" stroke-width="1.4"/><path d="M15 1.5v6h6" fill="#FDE4E1" stroke="#B42318" stroke-width="1.4"/><rect x="1" y="14" width="17" height="8" fill="#B42318"/><text x="9.5" y="20.3" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="6.2" font-weight="800" fill="#fff">PDF</text></svg>'
+
+/** The machine's PM plans as ORBIX's Maintenance Plan table: task, trigger, next due, status, SOP. */
 function plansHtml(d, may) {
   const plans = d?.plans || []
-  const when = p => p.status && p.status !== 'active' ? `<span class="mute">${esc(p.status[0].toUpperCase() + p.status.slice(1))}</span>`
-    : p.late ? `<span class="late">${p.daysLate ? `${p.daysLate} day${p.daysLate === 1 ? '' : 's'} overdue` : p.nextAt ? `Due now · ${Number(p.nextAt).toLocaleString('en-GB')} h` : 'Overdue'}</span>`
-    : p.nextDue ? `<span>Next ${day(p.nextDue)}</span>` : p.nextAt ? `<span>Next at ${Number(p.nextAt).toLocaleString('en-GB')} h</span>` : ''
-  return `<div class="dlm-card dlm-sop dlm-pms"><div class="dlm-sub">PM plans · ${plans.length}</div>
-    ${plans.length ? `<ol class="dlm-ol">${plans.map(p => `<li${p.id && may('plans') ? ` class="go" tabindex="0" role="button" data-dlm-plan="${esc(p.id)}" title="Open this PM plan in Maintenance"` : ''}><b>${esc(p.task)}</b>${p.type ? ` <i class="dlm-c">${esc(p.type)}</i>` : ''}
-      <div class="dlm-pm-m">${[esc(p.every), p.lastDone ? `last done ${day(p.lastDone)}` : '', p.duration ? `${p.duration} h${p.shutdown ? ' · machine stopped' : ''}` : ''].filter(Boolean).join(' · ')} ${when(p)}</div>
-      ${p.steps.length ? `<div class="dlm-pm-s">${p.steps.map(esc).join(' · ')}</div>` : ''}</li>`).join('')}</ol>`
+  const n = x => Number(x).toLocaleString('en-GB')
+  const status = p => {
+    if (p.status === 'pending') return ['Awaiting approval', 'warn']
+    if (p.status && p.status !== 'active') return [p.status[0].toUpperCase() + p.status.slice(1), 'mute']
+    if (p.late) return [p.daysLate ? `Overdue ${p.daysLate} d` : 'Overdue', 'bad']
+    if (p.nextDue) {
+      const left = Math.round((new Date(`${p.nextDue}T00:00:00`) - new Date(new Date().toDateString())) / 864e5)
+      if (left <= 7) return [left <= 0 ? 'Due today' : `Due in ${left} d`, 'warn']
+    }
+    return ['Up to date', 'ok']
+  }
+  const sop = p => p.sopFile?.id
+    ? `<button type="button" class="dlm-sopb" data-dlm-sopf="${esc(p.sopFile.id)}" data-dlm-sopn="${esc(p.sop || p.sopFile.name)}" data-dlm-sopt="${esc(p.sopFile.type || '')}" aria-label="Open SOP ${esc(p.sop || p.sopFile.name)}" title="Preview ${esc(p.sopFile.name)}">${PDF_ICON}</button>`
+    : p.sop ? `<span class="dlm-pt-s">${esc(p.sop)}</span>` : '<span class="dlm-pt-s">—</span>'
+  return `<div class="dlm-card dlm-pms"><div class="dlm-sub">PM plans · ${plans.length}</div>
+    ${plans.length ? `<table class="dlm-pt"><thead><tr><th>PM task</th><th>Trigger</th><th>Next due</th><th>Status</th><th>SOP</th></tr></thead><tbody>${plans.map(p => {
+      const [st, tone] = status(p)
+      const go = p.id && may('plans')
+      return `<tr${go ? ` class="go" tabindex="0" role="button" data-dlm-plan="${esc(p.id)}" title="Open this PM plan in Maintenance"` : ''}>
+        <td><b>${esc(p.task)}</b><div class="dlm-pt-s">${[esc(p.type), p.duration ? `${p.duration} h` : ''].filter(Boolean).join(' · ')}</div></td>
+        <td>${esc(p.every) || '—'}</td>
+        <td>${p.nextDue ? day(p.nextDue) : p.nextAt ? `at ${n(p.nextAt)} h` : '—'}</td>
+        <td><span class="dlm-st ${tone}">${esc(st)}</span></td>
+        <td>${sop(p)}</td></tr>`
+    }).join('')}</tbody></table>`
       : '<p class="dlm-e">No PM plan for this machine yet.</p>'}
     ${may('plans') ? '<button type="button" class="dlm-b sm" data-dlm="plan">+ Register PM plan</button>' : ''}</div>`
+}
+
+/**
+ * ORBIX's SOP preview (mnt.html sopView): the file's pages drawn by pdf.js
+ * (sandman/orbix/lib, as ORBIX ships it), a picture as itself, anything else
+ * to download. Download saves the file.
+ */
+async function sopPreview(id, name, type) {
+  const url = `${context().api}/files/${encodeURIComponent(id)}`
+  let v = $('#dlSopv')
+  if (!v) { v = document.createElement('div'); v.id = 'dlSopv'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); document.body.append(v) }
+  v.innerHTML = `<div class="sv-b"><div class="sv-h">${PDF_ICON.replace('class="pdfi"', 'class="pdfi lg"')}<b>${esc(name)}</b><span style="flex:1"></span><a class="dlm-b" href="${esc(url)}" download>Download</a><button type="button" class="dlm-b" data-sv-x aria-label="Close">✕</button></div><div class="sv-c"><p class="dlm-e" style="padding:20px">Opening…</p></div></div>`
+  v.classList.add('on')
+  const shut = () => { v.classList.remove('on'); v.innerHTML = '' }
+  v.querySelector('[data-sv-x]').onclick = shut
+  v.onclick = e => { if (e.target === v) shut() }
+  const C = v.querySelector('.sv-c')
+  const ext = String(name || '').split('.').pop().toLowerCase()
+  if (/^image\//.test(type || '') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) { C.innerHTML = `<img src="${esc(url)}" alt="${esc(name)}" style="max-width:100%;display:block;margin:20px auto">`; return }
+  if (type && !/pdf/.test(type) && ext !== 'pdf') { C.innerHTML = '<p class="dlm-e" style="padding:20px">This file type cannot be previewed here. Use Download.</p>'; return }
+  try {
+    if (!window.pdfjsLib) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'sandman/orbix/lib/pdf.min.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc) })
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'sandman/orbix/lib/pdf.worker.min.js'
+    const buf = await fetch(url, { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() })
+    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise
+    C.innerHTML = ''
+    const wd = Math.min(C.clientWidth - 40, 900)
+    for (let n = 1; n <= pdf.numPages; n++) {
+      if (!v.classList.contains('on')) return
+      const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), dpr = window.devicePixelRatio || 1, vp = pg.getViewport({ scale: wd / v0.width * dpr })
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; cv.style.width = `${vp.width / dpr}px`; C.append(cv)
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise
+    }
+  } catch {
+    C.innerHTML = '<p class="dlm-e" style="padding:20px">The file could not be shown here. Use Download.</p>'
+  }
 }
 
 /** Life and health, from the machine's own work orders. */
@@ -335,7 +467,7 @@ function printSticker(b) {
 /** Draw one machine into `pane`, and wire its buttons. `leave` closes whatever the pane sits in before Maintenance opens. */
 function drawMachine(pane, b, leave, fresh, opts = {}) {
   if (isDemo()) {
-    pane.innerHTML = `<div class="dlm-none"><b>The demo loop's maintenance is ORBIX's sample plant.</b><p>Open Maintenance to see its equipment, PM plans and work orders.</p><button type="button" class="dlm-b pri" data-dlm="eqlist">Open Maintenance</button></div>`
+    pane.innerHTML = `<div class="dlm-none"><b>The demo loop's maintenance is MyOrbix's sample plant.</b><p>Open Maintenance to see its equipment, PM plans and work orders.</p><button type="button" class="dlm-b pri" data-dlm="eqlist">Open Maintenance</button></div>`
   } else if (!pane.firstElementChild) {
     pane.innerHTML = '<p class="dlm-e">Loading maintenance…</p>'
   }
@@ -354,6 +486,8 @@ function drawMachine(pane, b, leave, fresh, opts = {}) {
     })
     act('[data-dlm-wo]', x => { leave?.(); openMachine(eqId, { wo: x.dataset.dlmWo }) })
     act('[data-dlm-plan]', x => { leave?.(); openMachine(eqId, { plan: x.dataset.dlmPlan }) })
+    // The SOP icon opens the file, not the plan: its row is a button too.
+    pane.querySelectorAll('[data-dlm-sopf]').forEach(x => { x.onclick = e => { e.stopPropagation(); sopPreview(x.dataset.dlmSopf, x.dataset.dlmSopn, x.dataset.dlmSopt) }; x.onkeydown = e => e.stopPropagation() })
     act('[data-dlm-tab]', x => {
       pane.querySelectorAll('[data-dlm-tab]').forEach(y => y.classList.toggle('on', y === x))
       pane.querySelectorAll('[data-dlm-list]').forEach(l => { l.hidden = l.dataset.dlmList !== x.dataset.dlmTab })
@@ -516,7 +650,7 @@ export function install() {
   studioHooks()
   // ORBIX's shell function: the module asks it to open one of its pages.
   // The overview asks it for any other page, with what to open there (a work order, a machine).
-  window.ORBIX_MNT_GO = (page, extra) => open({ inv: 'stock', setup: 'masters' }[page] || page, extra)
+  window.ORBIX_MNT_GO = (page, extra) => open({ inv: 'stock' }[page] || page, extra)
   buttons()
   // The studio builds its bars as it starts; a button that was not there yet is added when it is.
   let tries = 0

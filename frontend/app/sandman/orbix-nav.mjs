@@ -2,7 +2,8 @@
  * ORBIX's side panel (its 17 Dec release, "nav-17dec" in ORBIX's index.html),
  * as Digital Loop has it — orbix-shell.mjs puts it in the side bar.
  *
- * Modules in groups that open in place: Digital Twin, Asset Performance ›
+ * Modules in groups that open and close in place, all open to start and
+ * remembered per browser (localStorage.oxNavOpen), as in ORBIX: Digital Twin, Asset Performance ›
  * Maintenance (a dark nested header with a dotted tree of its pages), Data
  * Management and Administration. Folded (72px) it shows each group's icon,
  * and its pages in a fly-out. The entry of the page that is open is
@@ -20,6 +21,12 @@
  *     (the module's own rule: Planner, Store, Technician … in Users and roles);
  *   - ORBIX's planned entries ("coming soon") are left out, as ORBIX leaves
  *     them out by default (its SHOW_PLANNED = false).
+ *   - Administration is ORBIX's list without System Settings (left out at the
+ *     user's request, 21 Dec). User Management and Role & Access both open the
+ *     module's Users and roles page, at its people and at its roles.
+ *
+ * Entries, their order and the open / closed behaviour follow ORBIX's NAV
+ * (ORBIX_Developer_Code app/index.html, nav-17dec-js). Keep them so.
  */
 
 const $ = selector => document.querySelector(selector)
@@ -33,6 +40,7 @@ const P = {
   db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16 4.5a3.5 3.5 0 0 1 0 7M18 13.8c2 .9 3.5 3 3.5 5.4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M15 8l2 2"/>',
   factory: '<path d="M2 21V10l6 4V10l6 4V6l8 5v10z"/><path d="M6 17h2M11 17h2M16 17h2"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
@@ -62,8 +70,8 @@ function entries() {
     ] },
     { k: 'ap', t: 'Asset Performance', ic: 'layers', items: !mayMaint ? [] : [
       { k: 'ap-mnt', t: 'Maintenance', ic: 'wrench', sub: [
-        { k: 'ap-eq', t: 'Equipment', page: 'eq', mod: 'eq' },
         { k: 'ap-cc', t: 'Command Centre', page: 'dash', mod: 'dash' },
+        { k: 'ap-eq', t: 'Equipment', page: 'eq', mod: 'eq' },
         { k: 'ap-wo', t: 'Work Orders', page: 'wos', mod: 'wos' },
         { k: 'ap-plan', t: 'Maintenance Plan', page: 'plans', mod: 'plans' },
         { k: 'ap-inv', t: 'Inventory', page: 'stock', mod: 'stock' },
@@ -71,10 +79,14 @@ function entries() {
     ] },
     { k: 'dm', t: 'Data Management', ic: 'db', items: !mayMaint ? [] : [
       { k: 'dm-int', t: 'Data Integration', ic: 'link', page: 'io', mod: 'io' },
-      { k: 'dm-master', t: 'Master Data', ic: 'grid', page: 'masters', mod: 'stock' },
+      { k: 'dm-master', t: 'Master Data', ic: 'grid', page: 'masters', mod: 'masters' },
     ] },
     { k: 'ad', t: 'Administration', ic: 'cog', items: [
-      ...(mayMaint ? [{ k: 'ad-roles', t: 'Role & Access', ic: 'key', page: 'users', mod: 'users' }] : []),
+      // As MyOrbix: ORBIX's Users & alerts page (legacy.html), on its User management or its Role & access tab.
+      ...(mayMaint ? [
+        { k: 'ad-users', t: 'User Management', ic: 'users', page: 'users', mod: 'users' },
+        { k: 'ad-roles', t: 'Role & Access', ic: 'key', page: 'roles', mod: 'users' },
+      ] : []),
       ...(mayAdmin ? [{ k: 'ad-plant', t: 'Plant & Configuration', ic: 'factory', go: () => opts.toAdmin() }] : []),
       ...(mayMaint ? [
         { k: 'ad-audit', t: 'Audit Log', ic: 'list', page: 'audit', mod: 'users' },
@@ -111,15 +123,17 @@ async function refreshScreens() {
 /* ------------------------------------------------------------- the menu --*/
 
 /**
- * One group open at a time: the one holding the page that is open (and, in it,
- * the sub-menu holding that page). Opening another group by hand closes the
- * others; going to a page elsewhere opens its group instead.
+ * Which groups are open, as ORBIX keeps it: all of them to start, each opened
+ * and closed on its own, remembered in this browser (localStorage.oxNavOpen).
+ * Going to a page opens its group (and sub-menu) on screen without saving it.
  */
-function accordion(gk, sk) {
-  document.querySelectorAll('#oxNav .ong').forEach(g => g.querySelector('.ong-h')?.setAttribute('aria-expanded', String(g.dataset.g === gk)))
-  document.querySelectorAll('#oxNav .onsub-h').forEach(s => s.setAttribute('aria-expanded', String(!!sk && s.dataset.s === sk)))
+let OPEN = { dt: true, ap: true, 'ap-mnt': true, dm: true, ad: true }
+try { const saved = JSON.parse(localStorage.getItem('oxNavOpen') || 'null'); if (saved) OPEN = saved } catch { /* private mode */ }
+const keep = () => { try { localStorage.setItem('oxNavOpen', JSON.stringify(OPEN)) } catch { /* private mode */ } }
+function reveal(gk, sk) {
+  document.querySelector(`#oxNav .ong[data-g="${gk}"] .ong-h`)?.setAttribute('aria-expanded', 'true')
+  if (sk) document.querySelector(`#oxNav .onsub-h[data-s="${sk}"]`)?.setAttribute('aria-expanded', 'true')
 }
-try { localStorage.removeItem('oxNavOpen') } catch { /* private mode */ }
 
 const itemHtml = i => `<li><button type="button" class="oni" data-i="${i.k}">${i.parent ? '' : icon(i.ic)}<span>${esc(i.t)}</span></button></li>`
 
@@ -128,9 +142,9 @@ function render() {
   if (!nav) return
   nav.innerHTML = NAV.map(g => `
     <div class="ong" data-g="${g.k}">
-      <button type="button" class="ong-h" aria-expanded="false" title="${esc(g.t)}">${icon(g.ic)}<span>${esc(g.t)}</span>${icon('chev', 'chev')}</button>
+      <button type="button" class="ong-h" aria-expanded="${OPEN[g.k] !== false}" title="${esc(g.t)}">${icon(g.ic)}<span>${esc(g.t)}</span>${icon('chev', 'chev')}</button>
       <ul class="ong-l">${g.items.map(i => !i.sub ? itemHtml(i) : `
-        <li class="onsub"><button type="button" class="onsub-h" aria-expanded="false" data-s="${i.k}">${icon(i.ic)}<span>${esc(i.t)}</span>${icon('chev', 'chev')}</button>
+        <li class="onsub"><button type="button" class="onsub-h" aria-expanded="${OPEN[i.k] !== false}" data-s="${i.k}">${icon(i.ic)}<span>${esc(i.t)}</span>${icon('chev', 'chev')}</button>
           <ul class="onsub-l">${i.sub.map(itemHtml).join('')}</ul></li>`).join('')}</ul>
     </div>`).join('')
   current = null
@@ -180,7 +194,7 @@ function openMenu(button) {
   const full = document.fullscreenElement ? 'Exit full screen' : 'Full screen'
   menu.innerHTML = `
     <button type="button" role="menuitem" data-m="fs">${icon('expand')}${full}</button>
-    <button type="button" role="menuitem" data-m="tab">${icon('tab')}Open ORBIX in a new tab</button>
+    <button type="button" role="menuitem" data-m="tab">${icon('tab')}Open MyOrbix in a new tab</button>
     <hr>
     <button type="button" role="menuitem" data-m="back">${icon('back')}Back to SandMan</button>`
   document.body.append(menu)
@@ -209,17 +223,15 @@ const HK = {
   plans: 'ap-plan', pf: 'ap-plan', pm: 'ap-plan', reg: 'ap-plan',
   stock: 'ap-inv', inv: 'ap-inv',
   io: 'dm-int', masters: 'dm-master', setup: 'dm-master',
-  users: 'ad-roles', audit: 'ad-audit', system: 'ad-roles',
+  users: 'ad-users', roles: 'ad-roles',
+  audit: 'ad-audit',
 }
 
 function where() {
   const body = document.body.classList
   if (body.contains('dl-adm-on')) return 'ad-plant'
   if (body.contains('dl-mnt-on')) {
-    try {
-      const hash = decodeURIComponent($('#dlMntPage iframe')?.contentWindow?.location.hash.slice(1) || '')
-      return HK[hash.split(/[?&/]/)[0]] || 'ap-cc'
-    } catch { return 'ap-cc' }
+    return HK[opts.maintRoute?.() || ''] || 'ap-cc'
   }
   return 'dt-process'
 }
@@ -259,41 +271,9 @@ export function sync() {
       else b.removeAttribute('aria-current')
     })
     document.querySelectorAll('#oxNav .ong').forEach(g => g.classList.toggle('cur', !!i && i.g.k === g.dataset.g))
-    if (i) accordion(i.g.k, i.parent?.k)
+    if (i) reveal(i.g.k, i.parent?.k)
   }
   if (document.body.classList.contains('dl-mnt-on')) topBar(i)
-  counts()
-}
-
-/**
- * ORBIX's counts beside the Maintenance entries (ORBIX_MNT_COUNTS, the
- * module's): open work orders, plans waiting for approval, parts on hold; red
- * when one is late or short. Read from whichever Maintenance page is loaded for
- * this loop (the module, or the overview over the plant); none before that.
- */
-const COUNT_OF = { 'ap-wo': 'wos', 'ap-plan': 'plans', 'ap-inv': 'stock' }
-let counted = false
-function counts() {
-  let c = null
-  for (const f of [document.getElementById('dlMntPage')?.querySelector('iframe'), document.getElementById('dlMdOv')?.querySelector('iframe')]) {
-    if (!f) continue
-    try { c = f.contentWindow?.ORBIX_MNT_COUNTS?.() || null } catch { c = null }
-    if (c) break
-  }
-  // Nothing to show and nothing shown: no work (this runs every 0.7 s beside a drawing of thousands of elements).
-  if (!c && !counted) return
-  counted = !!c
-  const rows = [...(document.getElementById('oxNav')?.querySelectorAll('.oni') || []), ...(fly?.querySelectorAll('.oni') || [])]
-  rows.forEach(b => {
-    const k = COUNT_OF[b.dataset.i]
-    if (!k) return
-    const v = c ? c[k] : ''
-    let el = b.querySelector('.ox-cnt')
-    if (!v) { el?.remove(); return }
-    if (!el) { el = document.createElement('b'); el.className = 'ox-cnt'; b.append(el) }
-    el.textContent = String(v)
-    el.classList.toggle('al', !!c.alert?.[k])
-  })
 }
 
 /**
@@ -322,7 +302,10 @@ export function install(options) {
     if (item) return go(ALL[item.dataset.i])
     const sub = event.target.closest('.onsub-h')
     if (sub) {
-      sub.setAttribute('aria-expanded', String(sub.getAttribute('aria-expanded') !== 'true'))
+      const o = sub.getAttribute('aria-expanded') !== 'true'
+      sub.setAttribute('aria-expanded', String(o))
+      OPEN[sub.dataset.s] = o
+      keep()
       return
     }
     const head = event.target.closest('.ong-h')
@@ -333,10 +316,11 @@ export function install(options) {
       else openFly(g, head)
       return
     }
-    if (head.getAttribute('aria-expanded') === 'true') return head.setAttribute('aria-expanded', 'false')
-    // Opening a group closes the others. Its sub-menu (Maintenance) opens with it: the one holding the open page, or else its first.
-    const i = ALL[current]
-    accordion(g.k, i && i.g.k === g.k ? i.parent?.k : g.items.find(x => x.sub)?.k)
+    // Open or close this group only; the others stay as they are.
+    const o = head.getAttribute('aria-expanded') !== 'true'
+    head.setAttribute('aria-expanded', String(o))
+    OPEN[g.k] = o
+    keep()
   })
   $('#oxKeb').addEventListener('click', event => {
     event.stopPropagation()

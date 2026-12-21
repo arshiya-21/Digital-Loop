@@ -237,7 +237,7 @@ function qrShell(o) {
     document.body.insertAdjacentHTML('beforeend', '<div id="qrTabs"></div><div id="qrCat" class="qr-pane"></div>');
     tb = $('#qrTabs');
   }
-  tb.innerHTML = `<div class="qr-in"><div class="qr-brand"><b>ORBIX</b><span>${esc(DOC.name || 'Digital Loop')}</span></div><div class="qr-tabs" role="tablist"><button role="tab" data-qrt="machine" aria-selected="${QS.tab === 'machine'}">Machine</button><button role="tab" data-qrt="category" aria-selected="${QS.tab === 'category'}">Process Parameter</button></div></div>`;
+  tb.innerHTML = `<div class="qr-in"><div class="qr-brand"><b>MyOrbix</b><span>${esc(DOC.name || 'Digital Loop')}</span></div><div class="qr-tabs" role="tablist"><button role="tab" data-qrt="machine" aria-selected="${QS.tab === 'machine'}">Machine</button><button role="tab" data-qrt="category" aria-selected="${QS.tab === 'category'}">Process Parameter</button></div></div>`;
   $$('#qrTabs [data-qrt]').forEach(b => (b.onclick = () => qrShell({ tab: b.dataset.qrt })));
   clearInterval(QS.t);
   const mc = $('#mcard'),
@@ -290,7 +290,7 @@ function qrPickHtml() {
         return `<button class="qr-mi mcs${s >= 3 ? 3 : s ? 2 : 0}" data-qrm="${esc(b.name)}"><span><b>${esc(b.name)}</b><small>${esc(b.props.desc || EQ[b.type].n || '')}</small></span>${n.length ? `<em>${n.length} alarm${n.length > 1 ? 's' : ''}</em>` : '<i>›</i>'}</button>`;
       })
       .join('')}`)
-    .join('') || '<p class="mc-none">No machine matches.</p>'}<div class="mc-foot">ORBIX Digital Loop · ${esc(DOC.name || '')}</div></div>`;
+    .join('') || '<p class="mc-none">No machine matches.</p>'}<div class="mc-foot">MyOrbix Digital Loop · ${esc(DOC.name || '')}</div></div>`;
 }
 function qrCatHtml() {
   /* only the related categories: a category sticker shows just its own category; a machine sticker shows the
@@ -318,7 +318,7 @@ function qrCatHtml() {
   return `<div class="mc-wrap">${C.length < 2 ? '' : `<div class="qr-chips">${C.map(x => `<button data-qrc="${x.id}" class="${x.id === c.id ? 'on' : ''}" style="--c:${esc(x.color)}">${esc(x.name)}</button>`).join('')}</div>`}
    <div class="qr-ch" style="--c:${esc(c.color)}"><div><div class="qr-cn">${esc(c.name)}</div>${c.desc ? `<div class="qr-cd">${esc(c.desc)}</div>` : ''}</div><div class="qr-sum">${cnt[0] ? `<span class="s3">${cnt[0]} alarm</span>` : ''}${cnt[1] ? `<span class="s2">${cnt[1]} warning</span>` : ''}${cnt[2] ? `<span class="s1">${cnt[2]} near limit</span>` : ''}<span class="s0">${cnt[3]} in limits</span></div></div>
    <div class="mc-sec">Live readings · ${rows.length}</div>${rows.map(r => r.h).join('') || '<div class="mc-none">No readings in this process parameter yet.</div>'}${missing > 0 ? `<p class="mc-none">${missing} tag${missing > 1 ? 's are' : ' is'} no longer in the loop.</p>` : ''}
-   <div class="mc-foot">ORBIX Digital Loop · ${esc(DOC.name || '')} · updated ${new Date().toLocaleTimeString('en-GB')}</div></div>`;
+   <div class="mc-foot">MyOrbix Digital Loop · ${esc(DOC.name || '')} · updated ${new Date().toLocaleTimeString('en-GB')}</div></div>`;
 }
 function qrPaneBind() {
   $$('#qrCat [data-qrc]').forEach(b => (b.onclick = () => qrShell({ tab: 'category', cat: b.dataset.qrc })));

@@ -1,4 +1,4 @@
-<!doctype html><!-- Ported from ORBIX trace.html by frontend/studio/port-trace.mjs — do not edit by hand. --><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ORBIX Component Traceability</title>
+<!doctype html><!-- Ported from MyOrbix trace.html by frontend/studio/port-trace.mjs — do not edit by hand. --><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyOrbix Component Traceability</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 
 <style>
@@ -129,7 +129,7 @@ td{padding:7px 8px;border-bottom:1px solid var(--line)}
         <tr><td>Moulding lines feeding this mixer</td><td id="lpLines"></td></tr>
         <tr><td>Configured at</td><td><select id="lvl"><option value="line">Each moulding line</option><option value="loop">Whole loop (one setting)</option></select></td></tr>
       </tbody></table>
-      <p class="note">When several lines share one return-sand system and muller, the muller receives sand from all of them at once. ORBIX then shows each line's component with its share, based on how many boxes each line knocked out in that window.</p>
+      <p class="note">When several lines share one return-sand system and muller, the muller receives sand from all of them at once. MyOrbix then shows each line's component with its share, based on how many boxes each line knocked out in that window.</p>
       
     </div>
   </div>
@@ -139,7 +139,7 @@ td{padding:7px 8px;border-bottom:1px solid var(--line)}
 <section id="v-pb" hidden>
   <div class="card" style="margin-bottom:14px">
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Database connection</h2><span class="pill" id="dbState">Not connected · showing example data</span></div>
-    <p class="note" style="margin:6px 0 12px">Pick the database where Production Booking is kept, from the data sources ORBIX already has. ORBIX reads it every minute.</p>
+    <p class="note" style="margin:6px 0 12px">Pick the database where Production Booking is kept, from the data sources MyOrbix already has. MyOrbix reads it every minute.</p>
     <div class="dbg">
       <label>Data source<select class="in" id="dbSrc"></select></label>
       <label>Database<select class="in" id="dbDb"></select></label>
@@ -152,7 +152,7 @@ td{padding:7px 8px;border-bottom:1px solid var(--line)}
     <div class="dbm"><b>Which line is which</b><span class="note" style="margin:0" id="lmNote"></span></div>
     <div id="lineMap"></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="btn" id="dbTest">Test connection</button><button class="btn p" id="dbSave" style="background:#0B1320;border-color:#0B1320">Save and connect</button><button class="btn" id="dbOff" type="button" style="color:#B42318;border-color:#F3C1BC">Disconnect</button><span class="note" id="dbMsg" style="margin:0"></span></div>
-    <div id="dbOffAsk" class="card" hidden style="margin-top:10px;background:#FEF3F2;border-color:#F3C1BC"><b>Disconnect from Production Booking?</b><p class="note" style="margin:4px 0 10px">ORBIX stops reading the booking and Component traceability is hidden on the canvas. Settings and column mapping are kept, so Save and connect brings it back.</p><button class="btn" id="dbOffNo" type="button">Cancel</button> <button class="btn p" id="dbOffYes" type="button" style="background:#B42318;border-color:#B42318">Disconnect</button></div>
+    <div id="dbOffAsk" class="card" hidden style="margin-top:10px;background:#FEF3F2;border-color:#F3C1BC"><b>Disconnect from Production Booking?</b><p class="note" style="margin:4px 0 10px">MyOrbix stops reading the booking and Component traceability is hidden on the canvas. Settings and column mapping are kept, so Save and connect brings it back.</p><button class="btn" id="dbOffNo" type="button">Cancel</button> <button class="btn p" id="dbOffYes" type="button" style="background:#B42318;border-color:#B42318">Disconnect</button></div>
     <div id="dbPrev"></div>
   </div>
   <div class="card" id="ccCard" style="margin-bottom:14px">
@@ -207,7 +207,7 @@ const told=()=>{try{DL&&DL.changed()}catch(e){}};
 const save=()=>{
   if(API&&LIVE){clearTimeout(putT);putT=setTimeout(()=>{const l=S.loops[0];fetch(API+'/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({loops:[{id:l.id,name:l.name,mixer:(typeof EQ!=='undefined'&&EQ.mix[0])||'',lines:l.lines,cycle:+l.cycle||1500,pourGap:Object.fromEntries(l.lines.map(x=>[x,+((S.cfg[x]||{}).pour??18)])),shakeGap:Object.fromEntries(l.lines.map(x=>{const c=S.cfg[x]||{};return[x,{value:+c.cool||0,unit:c.coolU==='min'?'min':'moulds'}]})),travel:{ret:l.ret||0,mix:l.mix||0},fifo:!!l.fifo,coolGap:l.coolGap||{value:0,unit:'moulds'},retGap:l.retGap||{value:0,unit:'moulds'},
     coolCap:l.coolCap,coolCapU:l.coolCapU,retCap:l.retCap,retCapU:l.retCapU,retCaps:l.retCaps||{},retMode:l.retMode||'pool',sandSrc:l.sandSrc||'master',sandKg:l.sandKg}]})}).then(told).catch(()=>{})},800)}};
-/* live Production Booking from the ORBIX server: times become minutes from the first day's midnight, and the clock is real */
+/* live Production Booking from the MyOrbix server: times become minutes from the first day's midnight, and the clock is real */
 async function loadLive(){if(!API)return;try{
   const [bk,st]=await Promise.all([fetch(API+'/booking?tz='+encodeURIComponent((()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})())).then(r=>r.json()),fetch(API+'/settings').then(r=>r.json())]);
   const rows=bk.rows||[];
@@ -218,14 +218,14 @@ async function loadLive(){if(!API)return;try{
   comps.length=0;[...new Set(S.pb.map(r=>r[1]))].forEach(c=>comps.push(c));
   $('pbSrc')&&($('pbSrc').textContent='Live from Production Booking · read '+new Date(bk.readAt).toLocaleTimeString('en-GB'));
   if(!$('v-cfg').hidden)cfgUI();if(!$('v-pb').hidden)pbUI();
-}catch(e){$('pbSrc')&&($('pbSrc').textContent='Could not reach the ORBIX server · showing the last data')}}
+}catch(e){$('pbSrc')&&($('pbSrc').textContent='Could not reach the MyOrbix server · showing the last data')}}
 const $=id=>document.getElementById(id);
 const tm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
 let DAY0=S&&S.day0?new Date(S.day0):new Date(2026,10,13);const dl=m=>{const d=new Date(DAY0);d.setDate(d.getDate()+Math.floor(m/1440));return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
 const fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0')};
 const comps=[...new Set(S.pb.map(r=>r[1]))];const cname=c=>{const r=S.pb.find(x=>x[1]===c);return r&&r[5]?r[5]:''};const LC={};const col=c=>COL[comps.indexOf(c)%COL.length];
 let loop=S.loops[0];
-/* loop equipment, read from the Digital Loop drawing when ORBIX is open around this page; the example loop otherwise */
+/* loop equipment, read from the Digital Loop drawing when MyOrbix is open around this page; the example loop otherwise */
 const EQDEF={mould:['DISA-1','DISA-2','DISA-3'],pour:['POUR-1','POUR-2','POUR-3'],shake:['SO-1','SO-2','SO-3'],cool:['CD-1'],ret:['SILO-1','SILO-2'],mix:['MX-1']};
 const EQRE={mould:/moulding_line/i,pour:/pouring/i,shake:/shakeout/i,cool:/cooler/i,ret:/return_sand/i,mix:/muller_pan|sand_muller|intensive_mixer|mixer/i};
 let EQ=EQDEF,EQlive=false;
@@ -234,7 +234,7 @@ function readLoop(){let E=null;try{const w=parent;E=w&&w.oxLoopEquip&&w.oxLoopEq
 function syncLines(){readLoop();const L=EQ.mould.length||!DEMO?EQ.mould:EQDEF.mould;
   if(L.join()!==loop.lines.join()){loop.lines=L.slice();for(const l of L)if(!S.cfg[l])S.cfg[l]={pour:18,cool:0,coolU:'moulds',shake:0,ret:0,mix:0};save();RC={};TC.clear()}}
 function eqUI(){loop.name='Sand loop · '+(EQ.mix.join(', ')||'mixer');$('loopSel').innerHTML=`<option>${loop.name}</option>`;const st=[['mould','Moulding lines','one per line'],['pour','Pouring','one per line'],['shake','Shakeout','one per line'],['cool','Cooler drum','shared'],['ret','Return sand','shared'],['mix','Mixer','shared · traced']];
-  $('eqSrc').textContent=EQlive?'Read from the Digital Loop drawing · updates when the loop changes':'Example loop · inside ORBIX this is read from the Digital Loop drawing';
+  $('eqSrc').textContent=EQlive?'Read from the Digital Loop drawing · updates when the loop changes':'Example loop · inside MyOrbix this is read from the Digital Loop drawing';
   $('eqFlow').innerHTML=st.map(([k,n,t])=>`<div class="eq${t.startsWith('shared')?' sh':''}"><div class="k">${n}</div><div class="v">${EQ[k].length}</div><div class="t">${t}</div><div class="nm">${EQ[k].map(x=>`<span>${x}</span>`).join('')}</div></div>`).join('')}
 let RC={};const lineOf=n=>/^@\d+$/.test(n)?(loop.lines[+n.slice(1)-1]||n):n;const runs=l=>RC[l]||(RC[l]=S.pb.filter(r=>lineOf(r[0])===l&&r[4]>0&&r[3]>r[2]).map(r=>({c:r[1],a:r[2],b:r[3],rate:r[4]/(r[3]-r[2])})).sort((x,y)=>x.a-y.a));
 // box count of line at minute t, and minute when box n was moulded
@@ -390,7 +390,7 @@ let PICK={};
 const ONE=()=>typeof EQ!=='undefined'&&EQ.mould&&EQ.mould.length===1;
 const studioW=()=>{try{return parent}catch(e){return null}};
 let SRCOK=false;
-/* the list of databases is read from Data › Data sources in the ORBIX app; the sample entry is only used when this page is opened on its own */
+/* the list of databases is read from Data › Data sources in the MyOrbix app; the sample entry is only used when this page is opened on its own */
 function srcList(){const w=studioW();let got=null;try{got=w&&w.oxDataSources?w.oxDataSources():null}catch(e){got=null}SRCOK=!!got;
   SRCS=(got||[]).filter(x=>x.id&&x.id!=='customer'&&/mysql|mariadb|mssql|sqlserver|azure|postgres/i.test(x.type||''));
   const sel=$('dbSrc'),cur=PICK.src||sel.value||'src_db',none=!SRCS.length;$('dbTest').disabled=$('dbSave').disabled=none;
@@ -400,7 +400,7 @@ window.dbRefresh=()=>{srcList();dayFromShifts()};
 /* production day = start of shift A in the shift configuration; times before it (shift C after midnight) are the next calendar day */
 function dayFromShifts(){let h=null;try{const w=studioW();h=w&&w.oxShiftStart?w.oxShiftStart():null}catch(e){}
   const v=h==null?$('dbDay').value||'08:00':(typeof h==='number'?String(h).padStart(2,'0')+':00':String(h));$('dbDay').value=v;
-  $('dbDayTxt').textContent=`starts ${v} · from the first shift in ORBIX Engine › Shift configuration${h==null?' (not reachable here, using '+v+')':''} · booking times before ${v} belong to the next calendar day`}
+  $('dbDayTxt').textContent=`starts ${v} · from the first shift in MyOrbix Engine › Shift configuration${h==null?' (not reachable here, using '+v+')':''} · booking times before ${v} belong to the next calendar day`}
 function srcInfo(){const x=SRCS.find(y=>y.id===$('dbSrc').value);$('dbInfo').textContent=x?`${x.host||'—'}${x.port?':'+x.port:''}${x.user?' · '+x.user:''}${SRCOK?'':' · open from Digital Loop to see your data sources'}`:'';
   CAT=[];
   realCat();
@@ -426,7 +426,7 @@ async function dbLoad(){srcList();lmUI();dayFromShifts();if(!API){dbState('Demo 
   catch(e){dbState('Server not reachable')}}
 $('dbSrc').onchange=()=>{PICK={};srcInfo()};$('dbDb').onchange=()=>{PICK.table=null;PICK.cols=null;dbInfo2()};$('dbTable').onchange=()=>{PICK.cols=null;colsUI()};
 $('dbManage').onclick=e=>{e.preventDefault();try{parent.oxOpenSourcesFromTrace()}catch(er){}};
-/* tables and columns: from the real database when the ORBIX server is set up, otherwise from the Data tab's catalogue */
+/* tables and columns: from the real database when the MyOrbix server is set up, otherwise from the Data tab's catalogue */
 let catReq=0;
 function realCat(){if(!API)return;const id=++catReq,f=dbF(),x=SRCS.find(y=>y.id===$('dbSrc').value);if(x&&x.db)f.database=x.db;fetch(API+'/source/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)}).then(r=>r.json()).then(r=>{
   if(id!==catReq||!r||!Array.isArray(r.dbs)||!r.dbs.length)return;CAT=r.dbs;const d=$('dbDb'),cd=PICK.db||f.database;d.innerHTML=CAT.map(c=>`<option>${String(c.name).replace(/</g,'&lt;')}</option>`).join('');if(CAT.some(c=>c.name===cd))d.value=cd;dbInfo2();$('dbInfo').textContent+=' · tables read from the database'}).catch(()=>{})}
@@ -459,7 +459,7 @@ function visUI(){const v=VIS(),on=v.conn&&!v.hide;$('trVis').textContent=v.hide?
 $('trVis').onclick=()=>{const v=VIS();if(!v.conn)return;setVIS({hide:!v.hide})};
 $('dbOff').onclick=()=>{$('dbOffAsk').hidden=false};$('dbOffNo').onclick=()=>{$('dbOffAsk').hidden=true};
 $('dbOffYes').onclick=async()=>{setVIS({conn:false});dbState('Disconnected · Component traceability hidden on the canvas');$('dbMsg').textContent='Disconnected. Save and connect to read the booking again.';
-  /* backend: stop reading the booking for this loop (the ORBIX server keeps the saved source so Save and connect works again) */
+  /* backend: stop reading the booking for this loop (the MyOrbix server keeps the saved source so Save and connect works again) */
   if(API){try{const r=await fetch(API+'/source/disconnect',{method:'POST'}).then(r=>r.json());if(r.error){setVIS({conn:true});$('dbMsg').textContent='Not disconnected: '+r.error;return}told()}catch(e){}}};
 visUI();
 $('dbSave').onclick=async()=>{const v=useApi();if(!v)return;$('dbMsg').textContent='Saving…';

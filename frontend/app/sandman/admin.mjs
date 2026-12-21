@@ -98,7 +98,7 @@ const GROUPS = [
     ],
   },
   {
-    title: 'ORBIX Engine',
+    title: 'MyOrbix Engine',
     note: "Follow each component's sand from moulding to the muller.",
     cards: [
       { id: 'trace', access: 'component_trace', icon: 'trace', title: 'Component traceability', text: 'Which component is at the moulding line, the pouring line and the muller, from Production Booking', trace: true },
@@ -562,7 +562,7 @@ function openTrace(card) {
     view.id = 'dlTraceView'
     view.className = 'ox-view dl-trace-view'
     view.innerHTML = `
-      <div class="dl-trace-bar"><button type="button" data-tr-back>‹ Administration</button><span class="sep">/</span><b>ORBIX Engine · ${esc(card.title)}</b><button type="button" data-tr-back aria-label="Close" title="Close">✕</button></div>
+      <div class="dl-trace-bar"><button type="button" data-tr-back>‹ Administration</button><span class="sep">/</span><b>MyOrbix Engine · ${esc(card.title)}</b><button type="button" data-tr-back aria-label="Close" title="Close">✕</button></div>
       <iframe title="${esc(card.title)}"></iframe>`
     view.querySelectorAll('[data-tr-back]').forEach(button => { button.onclick = () => showHome() })
     page.append(view)

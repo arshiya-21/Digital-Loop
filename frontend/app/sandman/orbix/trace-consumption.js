@@ -133,3 +133,5 @@
   $('ccReload').onclick = () => { $('ccMsg').textContent = ''; preview().catch(() => state('Server not reachable')); };
   load();
 })();
+/* SandMan's font and size (../frutiger.css), as in the rest of Digital Loop. */
+(function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '../frutiger.css'; (document.head || document.documentElement).appendChild(l) })()

@@ -1,0 +1,28 @@
+/*
+ * SandMan's font and size, so Digital Loop reads as part of SandMan.
+ *
+ * SandMan (themes/main.css) sets one face, Frutiger LT Pro Roman, on every
+ * element, at 14px. This does the same here. It is one rule instead of
+ * editing each font name, because the studio's CSS and scripts name fonts in
+ * a few hundred places and every studio drop would bring them back.
+ *
+ * KaTeX (formulas in Component traceability) keeps its own math fonts.
+ * Loaded by sandman.css (the studio), machine.html and category.html (the QR
+ * pages), and from mnt-store.js and trace-consumption.js (the ORBIX frames).
+ */
+@font-face {
+  font-family: 'frutiger';
+  src: url('fonts/FrutigerLTPro-Roman.otf') format('opentype');
+  font-display: swap;
+}
+
+*:not(.katex):not(.katex *),
+*:not(.katex *)::before,
+*:not(.katex *)::after {
+  font-family: 'frutiger', 'Segoe UI', system-ui, sans-serif !important;
+}
+
+html,
+body {
+  font-size: 14px;
+}

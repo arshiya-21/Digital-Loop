@@ -9,6 +9,7 @@ import { isOnline } from '../services/sandman.js'
 import { openSession, closeSession } from '../services/session-store.js'
 import { sessionCookie, clearedCookie, tokenFromRequest } from '../middleware/auth.js'
 import { launchAllowed } from '../utils/launch-allowlist.js'
+import { sandmanUrlFor } from '../utils/sandman-address.js'
 
 /**
  * `/api/v1/session` — arriving from SandMan.
@@ -83,14 +84,15 @@ const requireSandMan = req => {
 }
 
 /** Is SandMan running? The studio locks the canvas when this turns false. */
-session.get('/sandman', async () => ({
+session.get('/sandman', async ({ req }) => ({
   online: await isOnline(),
   /**
    * Where "Back" goes. SandMan's own pages, not the machine-to-machine
    * endpoint this service polls — sending somebody there is a 404, which is
    * what the back link used to do.
+   * As this browser can reach it: on another PC that is not localhost.
    */
-  url: config.sandman.url + config.sandman.homePath,
+  url: sandmanUrlFor(req) + config.sandman.homePath,
 }))
 
 const text = value => (typeof value === 'string' ? value.trim() : '')

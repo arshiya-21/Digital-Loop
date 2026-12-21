@@ -132,11 +132,13 @@ async function readRegistered(user, byConnection) {
   /** Summed over every connection, for the request log. Numbers only. */
   const timing = { schemaMs: 0, queries: 0, groups: 0, queryMs: 0, slowestMs: 0 }
 
-  for (const [connectionId, tags] of byConnection) {
+  // Every database at once: each is its own plant link, and one slow one
+  // should not hold up the readings of another.
+  await Promise.all([...byConnection].map(async ([connectionId, tags]) => {
     const row = await connectionFor(user, connectionId)
     if (!row) {
       for (const tag of tags) errors[tag.id] = 'That database is no longer registered.'
-      continue
+      return
     }
 
     try {
@@ -157,7 +159,7 @@ async function readRegistered(user, byConnection) {
       const why = String(error?.message || 'could not be reached').slice(0, 200)
       for (const tag of tags) errors[tag.id] = `${row.label}: ${why}`
     }
-  }
+  }))
 
   return { values, errors, timing }
 }

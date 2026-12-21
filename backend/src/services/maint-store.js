@@ -326,6 +326,8 @@ async function machineDetail(loopId, eq, orders, today) {
       daysLate: !hours && late ? ago(p.nextDue) : null, late,
       lastDone: p.lastDone || null, steps: Array.isArray(p.checklist) ? p.checklist.slice(0, 8).map(String) : [],
       duration: Number(p.duration) || null, skill: p.skill || '', shutdown: !!p.shutdown,
+      // Its SOP: the reference and the attached file (this detail is only for the studio), opened in the SOP preview.
+      sop: p.sop || '', sopFile: p.sopFile?.id ? { id: String(p.sopFile.id), name: String(p.sopFile.name || ''), type: String(p.sopFile.type || '') } : null,
     }
   }).sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (b.late - a.late) || String(a.nextDue || '9').localeCompare(String(b.nextDue || '9')))
 

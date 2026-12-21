@@ -719,6 +719,18 @@ function beep() {
      is deferred by definition and the classic script above has finished. -->
 <script type="module" src="sandman/index.mjs"></script>`,
   },
+  {
+    name: 'no Google fonts: SandMan Frutiger is drawn everywhere (frutiger.css), so they only held the page up',
+    anchor: `<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">`,
+    replacement: `<!-- Digital Loop: no Google fonts. Every element is drawn in SandMan's Frutiger (sandman/frutiger.css), so these
+     stylesheets were never used, and the page waited for them each time it opened. -->`,
+  },
+  {
+    name: 'no Google fonts, the second link',
+    anchor: `<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">`,
+    replacement: `<!-- (the Inter fonts too: unused under Frutiger) -->`,
+  },
 ]
 
 /* ------------------------------------------------------------------- apply ---*/

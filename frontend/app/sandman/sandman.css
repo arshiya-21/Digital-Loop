@@ -1,3 +1,4 @@
+@import url("frutiger.css"); /* SandMan's font and size: sandman/frutiger.css */
 /*
  * The Digital Loop chrome: the lock screen, the foundry and line strip, and
  * what an operator is not shown.
@@ -1536,6 +1537,7 @@ body.dl-adm-on .dl-adm { display: block; }
 }
 body.dl-mnt-on .dl-mnt { display: block; }
 .dl-mnt iframe { display: block; width: 100%; height: 100%; border: 0; }
+.dl-mnt iframe[hidden] { display: none; }
 body.ox-shell .dl-mnt { left: var(--ox-rw); }
 .dl-adm-in { padding: 28px 40px 40px; }
 .dl-adm-h { display: flex; align-items: flex-start; gap: 16px; }
@@ -1863,6 +1865,8 @@ body.ox-shell.ox-rc { --ox-rw: 72px; }
 .ox-rail .ox-rtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 64px; padding: 0 14px 0 16px; border-bottom: 1px solid #EAECF0; }
 .ox-rail .ox-rmk { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ox-rail .ox-rmk img { width: 34px; height: 34px; display: block; }
+/* 21 Dec: the MyOrbix wordmark (ORBIX assets/myorbix-word-light.png), 138px wide as in ORBIX. */
+.ox-rail .ox-rmk .oxw img.oxwl { width: 138px; height: auto; }
 .ox-rail .ox-rmk b { display: block; font: 800 20px/1 Inter, "Segoe UI", sans-serif; letter-spacing: .4px; color: #101828; }
 .ox-rail .ox-rmk small { display: block; margin-top: 5px; font: 700 8.5px Inter, sans-serif; letter-spacing: .2em; color: #475467; white-space: nowrap; }
 .ox-rail .ox-rcol {
@@ -1879,7 +1883,7 @@ body.ox-shell.ox-rc { --ox-rw: 72px; }
 .ox-rail .ox-oneline { font: 500 12.5px Inter, sans-serif; color: #475467; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ox-rail .ox-place.single .ox-lines { display: none; }
 .ox-rail .ox-lines .dl-linebar { display: flex; margin: 0; padding: 0; gap: 0; background: none; border: 0; }
-.ox-rail .ox-lines #dlPlant, .ox-rail .ox-lines .dl-back, .ox-rail .ox-lines .dl-adm-btn { display: none !important; }
+.ox-rail .ox-lines #dlPlant, .ox-rail .ox-lines .dl-back, .ox-rail .ox-lines .dl-adm-btn, .ox-rail .ox-lines .dl-publish { display: none !important; }
 /* the line: the cockpit's select stays, hidden; rows drawn like the panel's own pick from it (orbix-line.mjs) */
 .ox-rail .ox-lines #dlLine { display: none !important; }
 .ox-rail .ox-lines { display: block; }
@@ -2185,3 +2189,31 @@ body.ox-shell.present.ox-hb-hide:not(.dl-adm-on):not(.dl-mnt-on) .ox-rail { tran
 .ox-rail .oni .ox-cnt, .ox-fly .oni .ox-cnt { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #F2F4F7; color: #344054; font: 600 11.5px Inter, sans-serif; display: inline-grid; place-items: center; }
 .ox-rail .oni .ox-cnt.al, .ox-fly .oni .ox-cnt.al { background: #FEE4E2; color: #B42318; }
 .ox-rail .oni > span { flex: 1; min-width: 0; }
+
+/* Machine pop-up › PM plans: ORBIX's Maintenance Plan table (maint.mjs plansHtml). */
+.dlm-pt { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 4px 0 12px; border: 1px solid #EAECF0; }
+.dlm-pt th { text-align: left; font-weight: 600; font-size: 13px; color: #101828; background: #F9FAFB; padding: 10px 12px; border-bottom: 1px solid #EAECF0; }
+.dlm-pt td { padding: 11px 12px; border-bottom: 1px solid #EAECF0; vertical-align: middle; color: #101828; }
+.dlm-pt tr:last-child td { border-bottom: 0; }
+.dlm-pt tr.go { cursor: pointer; }
+.dlm-pt tr.go:hover td { background: #F9FAFB; }
+.dlm-pt-s { display: block; color: #667085; font-size: 12.5px; }
+.dlm-st { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; font-size: 12.5px; font-weight: 600; white-space: nowrap; border: 1px solid; }
+.dlm-st::before { content: ''; width: 7px; height: 7px; background: currentColor; }
+.dlm-st.bad { color: #B42318; background: #FEF3F2; border-color: #FECDCA; }
+.dlm-st.warn { color: #B54708; background: #FFFAEB; border-color: #FEDF89; }
+.dlm-st.ok { color: #067647; background: #ECFDF3; border-color: #ABEFC6; }
+.dlm-st.mute { color: #475467; background: #F2F4F7; border-color: #EAECF0; }
+.dlm-sopb { border: 0; background: none; padding: 2px; cursor: pointer; display: inline-flex; }
+.dlm-sopb .pdfi { width: 22px; height: 26px; display: block; }
+.dlm-sopb:hover .pdfi { transform: scale(1.12); }
+
+/* ORBIX's SOP preview (mnt.html #sopv), over the machine pop-up. */
+#dlSopv { display: none; position: fixed; inset: 0; z-index: 1300; background: rgba(16, 24, 40, .55); }
+#dlSopv.on { display: flex; align-items: center; justify-content: center; }
+#dlSopv .sv-b { background: #fff; width: min(980px, 94vw); height: 90vh; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+#dlSopv .sv-h { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #EAECF0; }
+#dlSopv .sv-h .pdfi { width: 22px; height: 26px; flex: none; }
+#dlSopv .sv-c { flex: 1; overflow: auto; background: #EEF0F3; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#dlSopv .sv-c canvas { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+#dlSopv a.dlm-b { text-decoration: underline; }

@@ -42,7 +42,16 @@ if (!source) {
 const here = dirname(fileURLToPath(import.meta.url))
 const out = join(here, '..', 'app', 'sandman', 'orbix')
 
-let js = readFileSync(join(source, 'assets', 'kpi.js'), 'utf8')
+
+/**
+ * ORBIX is "MyOrbix" from its 21 Dec drop on, wherever a person reads it. The
+ * changes below match the text as it was, so the name is put back on reading
+ * and renamed again on writing, by ORBIX's own rule: the whole word, not joined
+ * to a letter, digit, "_", "." or "-", so code names (ORBIX_*, orbix-*.js) stay.
+ */
+const unrename = t => t.replace(/(?<![\w.\-])MyOrbix(?![\w.\-])/g, 'ORBIX')
+const rename = t => t.replace(/(?<![\w.\-])ORBIX(?![\w.\-])/g, 'MyOrbix')
+let js = unrename(readFileSync(join(source, 'assets', 'kpi.js'), 'utf8'))
 const css = readFileSync(join(source, 'assets', 'kpi.css'), 'utf8')
 
 /** Replace `from` with `to`, exactly `count` times — or stop. */
@@ -259,6 +268,6 @@ swap("'</td><td>' + h(c.wt == null ? '' : c.wt) + '</td><td>' + h(c.pt)",
 swap("'</td><td>' + h(c.type) + '</td><td>'", "'</td><td>' + h(c.type) + '</td><td>' + h(c.cwt == null ? '' : c.cwt) + '</td><td>'")
 
 const banner = `/* Ported from ORBIX assets/kpi.js by frontend/studio/port-kpi.mjs — do not edit by hand; edit the port script and run it again. */\n`
-writeFileSync(join(out, 'kpi.js'), banner + js)
+writeFileSync(join(out, 'kpi.js'), banner + rename(js))
 writeFileSync(join(out, 'kpi.css'), css)
 console.log(`kpi.js ${Math.round(js.length / 1024)} KB · kpi.css ${Math.round(css.length / 1024)} KB → ${out}`)

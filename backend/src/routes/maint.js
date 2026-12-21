@@ -83,6 +83,8 @@ const touchesStock = (c, id) => c === 'wos' || c === 'stock' || c === 'plans' ||
  * that fails is retried at most every 5 minutes, and the list stays as it was.
  */
 const RETRY_MS = 5 * 60_000
+/** SandMan's list is taken again by itself once the saved one is this old: nobody has to press Refresh. */
+const FRESH_MS = 10 * 60_000
 const failedAt = new Map() // loop id -> { at, error }
 const SM_DOC = 'sandman-users'
 
@@ -157,10 +159,13 @@ async function intoMasterUsers(loopId, list, by) {
       }
       const i = users.indexOf(row)
       const next = { ...row, sm: id, name }
-      for (const k of ['email', 'designation', 'department']) {
-        const v = String(u?.[k] ?? '').trim()
-        if (v) next[k] = v.slice(0, 200)
+      // SandMan's fields under the names ORBIX's Users page shows (Department is dept, Phone is phone).
+      // The role is never taken from SandMan: it is chosen here, in Digital Loop.
+      for (const [from, to] of [['email', 'email'], ['designation', 'designation'], ['department', 'dept'], ['contact', 'phone']]) {
+        const v = String(u?.[from] ?? '').trim()
+        if (v) next[to] = v.slice(0, 200)
       }
+      delete next.department
       if (!on && next.active !== false) { next.active = false; next.smOff = true }
       if (on && next.smOff) { next.active = true; delete next.smOff }
       users[i] = next
@@ -174,12 +179,14 @@ async function intoMasterUsers(loopId, list, by) {
   })
 }
 
-/** Where the list stands: taken from SandMan when this loop has no record yet. */
+/** Where the list stands: taken from SandMan when this loop has none yet, and again once it is FRESH_MS old. */
 async function sandmanPeople(loop, user, { refresh = false } = {}) {
   if (!refresh) {
     const saved = await readDoc(loop.id, 'settings', SM_DOC)
-    if (saved) return { ...saved, error: null }
+    const age = saved?.at ? Date.now() - Date.parse(saved.at) : Infinity
+    if (saved && age < FRESH_MS) return { ...saved, error: null }
     const failed = failedAt.get(loop.id)
+    if (saved && failed && Date.now() - failed.at < RETRY_MS) return { ...saved, error: failed.error }
     if (failed && Date.now() - failed.at < RETRY_MS) return { at: null, count: 0, added: 0, error: failed.error }
   }
   try {

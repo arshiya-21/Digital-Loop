@@ -153,9 +153,9 @@ function mcOpen(name, info) {
     if (MC_PAUSE) return;
     const bb = DOC.blocks.find(x => x.name === name);
     ov.innerHTML = bb
-      ? `<div class="mc-wrap">${mcBody(bb, false)}<div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div><div class="mc-foot">ORBIX Digital Loop · ${esc(DOC.name || '')} · updated ${new Date().toLocaleTimeString()}</div></div>`
+      ? `<div class="mc-wrap">${mcBody(bb, false)}<div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div><div class="mc-foot">MyOrbix Digital Loop · ${esc(DOC.name || '')} · updated ${new Date().toLocaleTimeString()}</div></div>`
       : MC_INFO
-        ? `<div class="mc-wrap"><div class="mc-h"><span class="mc-dot"></span><div><div class="mc-n">${esc(name)}</div><div class="mc-t">${esc(MC_INFO.d || '')}</div></div></div>${mcInfoHtml(MC_INFO)}<p class="mc-none">Live readings appear when this phone can open the plant's ORBIX loop.</p><div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div></div>`
+        ? `<div class="mc-wrap"><div class="mc-h"><span class="mc-dot"></span><div><div class="mc-n">${esc(name)}</div><div class="mc-t">${esc(MC_INFO.d || '')}</div></div></div>${mcInfoHtml(MC_INFO)}<p class="mc-none">Live readings appear when this phone can open the plant's MyOrbix loop.</p><div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div></div>`
         : `<div class="mc-wrap"><div class="mc-n">Machine “${esc(name)}” not found</div><p class="mc-none">This loop has no equipment with that tag. Check the QR sticker or open the whole loop.</p><div class="mc-acts"><button class="x3-b" id="mcLoop">Open the whole loop</button></div></div>`;
     const lp = $('#mcLoop');
     if (lp) lp.onclick = mcClose;

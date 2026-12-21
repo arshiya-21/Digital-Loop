@@ -91,6 +91,14 @@ async function openTunnel(row) {
    * Now the tunnel marks itself dead, the request that hit it fails like any
    * other database error, and the next caller opens a fresh tunnel.
    */
+  /*
+   * Small packets go out at once. A query and its answer are a few small
+   * writes, and with Nagle's algorithm on, each one waited for the other end's
+   * delayed acknowledgement (200 ms on Windows): a `SELECT 1` through the tunnel
+   * took ~300 ms on a 28 ms network. ssh2 leaves Nagle on unless asked.
+   */
+  ssh.setNoDelay(true)
+
   const forward = { host: '127.0.0.1', port: 0, alive: true, close: () => {} }
   let server = null
   const dead = () => {
@@ -104,6 +112,7 @@ async function openTunnel(row) {
 
   server = createServer(socket => {
     socket.once('error', () => {})
+    socket.setNoDelay(true)
     if (!forward.alive) {
       socket.destroy()
       return
@@ -302,11 +311,13 @@ function poolFor(row, where) {
     connectTimeout: CONNECT_TIMEOUT_MS,
     /*
      * Small on purpose. These are a plant's own database connections and this
-     * service is one of several things using it; four is enough for a poll
-     * and a chart at the same time without holding a handful open per loop.
+     * service is one of several things using it. Eight: a poll's six readers
+     * (see READERS in latestValues) plus two for a chart opened at the same
+     * time. Six stay open between polls; closing them meant a new tunnel
+     * channel and MySQL login, about a second, on the next poll.
      */
-    connectionLimit: 4,
-    maxIdle: 2,
+    connectionLimit: 8,
+    maxIdle: 6,
     idleTimeout: 60_000,
     waitForConnections: true,
     queueLimit: 32,
@@ -1181,7 +1192,7 @@ export async function latestValues(row, wanted) {
    * seven trips through the SSH tunnel to the plant at 0.5–2 s each was a
    * 13-second poll. Now up to `READERS` pooled connections take jobs from the
    * same queue, and a poll costs roughly its slowest few trips instead. The
-   * pool itself is capped at four (see `poolFor`), so one stays free for a
+   * pool itself is capped at eight (see `poolFor`), so two stay free for a
    * chart opened at the same time.
    */
   const jobs = []
@@ -1442,7 +1453,12 @@ export async function latestValues(row, wanted) {
    * queue is empty. A reader whose connection fails part-way leaves its job's
    * readings to say so, and the others carry on with the rest.
    */
-  const READERS = 3
+  /*
+   * Six, so a typical poll (six statements) goes out in one wave instead of
+   * two: through the tunnel every trip is a full round trip to the plant, and
+   * three readers made a six-statement poll cost about two of them.
+   */
+  const READERS = 6
   const readers = Math.min(READERS, jobs.length)
   const settled = await Promise.allSettled(Array.from({ length: readers }, () =>
     ask(row, async ({ query: run }) => {

@@ -9,6 +9,7 @@ import { authenticate, requireAdminRole, requireSameSite, tokenFromRequest } fro
 import { readSession } from './services/session-store.js'
 import { contextScript } from './services/studio-context.js'
 import { compressedStatic } from './middleware/compressed-static.js'
+import { frameAncestorsFor } from './utils/sandman-address.js'
 import { requestLog } from './middleware/request-log.js'
 import { notFoundHandler, errorHandler } from './middleware/error-handler.js'
 import { session } from './routes/sessions.js'
@@ -91,6 +92,8 @@ export function createApp() {
    * pages are framed by nobody.
    * `config.frameAncestors` comes from SANDMAN_URL, or DL_FRAME_ANCESTORS when
    * people reach SandMan at a different address than this server does.
+   * SandMan on this same machine, reached by its network address, is allowed
+   * too (see utils/sandman-address.js), so other PCs on the network work.
    */
   app.use((req, res, next) => {
     const qrPage = /\/(m|c)\/[^/]+\/?$/.test(req.path) || /\/api\/v1\/(m|c)\//.test(req.path)
@@ -99,7 +102,7 @@ export function createApp() {
     res.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
     res.set('cross-origin-opener-policy', 'same-origin-allow-popups')
     res.set('content-security-policy',
-      `frame-ancestors ${qrPage ? "'none'" : config.frameAncestors.join(' ')}; object-src 'none'; base-uri 'self'`)
+      `frame-ancestors ${qrPage ? "'none'" : frameAncestorsFor(req).join(' ')}; object-src 'none'; base-uri 'self'`)
     if (qrPage) res.set('x-frame-options', 'DENY')
     next()
   })
@@ -328,8 +331,15 @@ export function createApp() {
          * kilobytes, so there is nothing to gain by caching it.
          */
         const name = filePath.split(sep).join('/')
-        if (name.endsWith('index.html') || name.includes('/sandman/')) {
+        if (name.endsWith('index.html')) {
           res.set('cache-control', 'no-store')
+        } else if (name.includes('/sandman/')) {
+          /*
+           * Never stale, but not fetched whole each time either: the browser keeps its copy and asks first, and an
+           * unchanged file is a short "not modified". The ORBIX pages (about a megabyte), pdf.js and the font were
+           * downloaded again on every open under no-store.
+           */
+          res.set('cache-control', 'no-cache')
         }
       },
     }))

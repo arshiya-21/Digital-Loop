@@ -8,8 +8,8 @@ import * as linePick from './orbix-line.mjs'
  * The ORBIX application frame, around the Digital Loop studio.
  *
  * ORBIX's side panel (its 17 Dec release) on the left: the logo and ☰, the
- * plant and line, the modules in groups (orbix-nav.mjs), the publish pill,
- * the language and the LIVE clock, and at the foot who is signed in with a ⋮
+ * plant and line, the modules in groups (orbix-nav.mjs, all open to start),
+ * and at the foot who is signed in with a ⋮
  * menu (Full screen, a new tab, Back to SandMan). There is no top bar over
  * the studio. The panel starts open with its names, as in ORBIX; ☰ folds it
  * to icons and the choice is remembered (folded anyway at 1180px or less).
@@ -44,12 +44,12 @@ const initials = name =>
  */
 function brand() {
   const wm = $('.brandA .wm')
-  if (wm && wm.textContent !== 'ORBIX') wm.textContent = 'ORBIX'
+  if (wm && wm.textContent !== 'MyOrbix') wm.textContent = 'MyOrbix'
   const sub = $('.brandA .bsub')
   if (sub && sub.textContent !== 'Digital Twin') sub.textContent = 'Digital Twin'
   const crumb = $('.docA .bc')
-  if (crumb && crumb.textContent !== 'ORBIX ›') crumb.textContent = 'ORBIX ›'
-  if (document.title !== 'ORBIX — Digital Twin') document.title = 'ORBIX — Digital Twin'
+  if (crumb && crumb.textContent !== 'MyOrbix ›') crumb.textContent = 'MyOrbix ›'
+  if (document.title !== 'MyOrbix — Digital Twin') document.title = 'MyOrbix — Digital Twin'
 }
 
 function build() {
@@ -80,18 +80,19 @@ function build() {
 
   /*
    * ORBIX's side bar (10 Dec, "SandMan pattern, dark"): the logo, who is signed
-   * in and the plant, the modules, and at the foot the LIVE clock and Full
-   * screen. Narrow (icons only) on the Digital Twin, which gets the
+   * in and the plant, the modules, and at the foot the ⋮ menu (Full
+   * screen). The publish state, the language, Back and the LIVE clock are in
+   * the loop's own view and not repeated here. Narrow (icons only) on the Digital Twin, which gets the
    * width; wide on Administration. `ox-rail`, not ORBIX's `rail`: the studio
    * already has a `.rail` of its own (its tool strip) on this page.
    */
   const rail = document.createElement('aside')
   rail.id = 'oxRail'
   rail.className = 'ox-rail'
-  rail.setAttribute('aria-label', 'ORBIX modules')
+  rail.setAttribute('aria-label', 'MyOrbix modules')
   rail.innerHTML = `
     <div class="ox-rtop">
-      <span class="ox-rmk" aria-label="ORBIX by MPM Infosoft"><img src="sandman/orbix/ox-mark.png" alt=""><span><b>ORBIX</b><small>BY MPM INFOSOFT</small></span></span>
+      <span class="ox-rmk" aria-label="MyOrbix by MPM Infosoft"><img src="sandman/orbix/ox-mark.png" alt=""><span class="oxw"><img class="oxwl" src="sandman/orbix/myorbix-word-light.png" alt="MyOrbix by MPM Infosoft" width="1350" height="327"></span></span>
       <button type="button" class="ox-rcol" id="oxRailBtn">${nav.icon('menu')}</button>
     </div>
     <div class="ox-place" id="oxPlace" title="">
@@ -102,13 +103,10 @@ function build() {
         <b class="ox-oneline" id="oxOneLine" hidden></b>
       </span>
     </div>
-    <nav class="on-nav" id="oxNav" aria-label="ORBIX modules"></nav>
-    <div class="ox-rx">
-      <span class="ox-pub" id="oxPubSlot"></span>
-      <span class="ox-lang" id="oxLangSlot"></span>
-      <a class="ox-rback" id="oxBack" href="/" title="Leave Digital Loop and go back to SandMan">${nav.icon('back')}<span class="ox-lb">Back to SandMan</span></a>
-      <span class="ox-live" title="Live"><span class="dot"></span>LIVE · <span id="oxClk"></span></span>
-    </div>
+    <nav class="on-nav" id="oxNav" aria-label="MyOrbix modules"></nav>
+    <!-- The publish state, the language, Back and the LIVE clock are in the loop's own view; not repeated here.
+         The way back stays for the ⋮ menu's "Back to SandMan". -->
+    <a id="oxBack" href="/" hidden></a>
     <div class="ox-me" id="oxUser">
       <span class="ox-av" id="oxAv"></span>
       <span class="ox-tx"><b id="oxName"></b><small id="oxRole"></small></span>
@@ -149,15 +147,13 @@ function build() {
     $('#oxLineSlot').append(strip)
     // The line itself is picked from rows drawn like the panel's (the select stays, hidden, as the source).
     linePick.install($('#oxLineSlot'))
-    // The publish pill (administrators) sits above the LIVE clock.
-    const pill = $('#dlPublish')
-    if (pill) $('#oxPubSlot').append(pill)
   }
 
   nav.install({
     toCockpit: () => { if (admin.isOpen()) admin.close(); maint.close() },
     toAdmin: () => { maint.close(); if (!admin.isOpen()) admin.open() },
     toMaint: page => maint.open(page),
+    maintRoute: () => maint.route(),
     mayAdmin: canAdminister(),
     mayMaint: maint.mayOpen(),
     loopKey: maint.loopKey,
@@ -186,10 +182,6 @@ function build() {
     if (hit && hit.id !== 'oxHd') hidePanel()
   }, true)
 
-  const tick = () => { $('#oxClk').textContent = new Date().toLocaleTimeString('en-GB') }
-  tick()
-  setInterval(tick, 1000)
-
   // The panel follows the page that is open (Digital Twin, a Maintenance page, Administration), however it was opened.
   new MutationObserver(nav.sync).observe(document.body, { attributes: true, attributeFilter: ['class'] })
   setInterval(() => { nav.sync(); linePick.sync() }, 700)
@@ -197,41 +189,6 @@ function build() {
 
   // In the publish view the panel stays beside the plant, as in ORBIX (where the twin is a frame beside it).
   syncHeaderButton()
-
-  languages()
-}
-
-/**
- * ORBIX's language switch (English / 中文 / 日本語 / Deutsch — sandman/orbix/i18n.js,
- * ported by frontend/studio/port-i18n.mjs): in the side bar, above the LIVE
- * clock. The language is the person's own, kept in their browser.
- * Pages in frames (Component traceability, the KPI pages) follow it too.
- */
-function languages() {
-  const load = src => new Promise((done, fail) => {
-    const script = document.createElement('script')
-    script.src = src
-    script.onload = done
-    script.onerror = fail
-    document.head.appendChild(script)
-  })
-  load('sandman/orbix/i18n-dict.js')
-    .then(() => load('sandman/orbix/i18n.js'))
-    .then(() => {
-      const I = window.ORBIX_I18N
-      if (!I) return
-      I.mount($('#oxLangSlot'))
-      // In English nothing is watched (the Digital Twin changes its text many times a second).
-      const watchFrame = frame => { try { if (I.lang() !== 'en' && frame.contentDocument?.body) I.watch(frame.contentDocument) } catch { /* another site's frame */ } }
-      document.querySelectorAll('iframe').forEach(watchFrame)
-      // A frame's load event does not bubble, but it does pass the document while capturing.
-      document.addEventListener('load', event => { if (event.target?.tagName === 'IFRAME') watchFrame(event.target) }, true)
-      // A language picked while a frame is open: that frame follows at once (the switch has set it by now).
-      document.addEventListener('click', event => {
-        if (event.target.closest?.('.oxl-m [data-l]')) document.querySelectorAll('iframe').forEach(watchFrame)
-      })
-    })
-    .catch(() => { /* no switch: the page stays in English */ })
 }
 
 /** The publish bar's side-panel button says what it will do. */

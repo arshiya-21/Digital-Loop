@@ -1,5 +1,5 @@
-/* Ported from ORBIX assets/orbix-trace.js by frontend/studio/port-trace.mjs — do not edit by hand; edit the port script and run it again. */
-/*! ORBIX — component traceability on the loop
+/* Ported from MyOrbix assets/orbix-trace.js by frontend/studio/port-trace.mjs — do not edit by hand; edit the port script and run it again. */
+/*! MyOrbix — component traceability on the loop
  *  A small blinking marker sits on the traced machines (moulding line, pouring, shakeout, return sand / cooler, muller).
  *  Clicking it shows which component is there now, worked out from Production Booking (Total Mould Made):
  *  the mould at a stage = moulds made so far − that stage's box position; Production Booking says whose mould it is.
@@ -664,7 +664,7 @@
       return catalog(src).map(d => ({ name: d.name, tables: (d.tables || []).map(t => ({ name: t.name, cols: (t.cols || []).map(c => ({ n: c.n, t: c.t })) })) }));
     } catch (e) { return []; }
   };
-  /* ---------- Shift configuration (Administration › ORBIX Engine) ----------
+  /* ---------- Shift configuration (Administration › MyOrbix Engine) ----------
    * One table of shifts for the whole plant: shift-wise reports use it, and the production day starts at the first
    * shift's start (plant data and component traceability). Kept in the reports' shift list, so nothing is typed twice. */
   const hm = v => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? +m[1] * 60 + +m[2] : null; };
@@ -690,7 +690,7 @@
       const tot = L.reduce((x, s) => x + dur(s), 0);
       openModal(`<div style="max-width:760px">
       <h3 style="margin:0 0 4px">Shift configuration</h3>
-      <div class="note" style="margin-bottom:14px">One set of shifts for the whole plant. ${DOC.shiftCfg ? '' : '<b>Not saved yet:</b> these are the times ORBIX uses now — check them and save.'}</div>
+      <div class="note" style="margin-bottom:14px">One set of shifts for the whole plant. ${DOC.shiftCfg ? '' : '<b>Not saved yet:</b> these are the times MyOrbix uses now — check them and save.'}</div>
       <table class="tr-t" style="width:100%"><thead><tr><th style="width:34px">#</th><th>Shift</th><th>Start</th><th>End</th><th>Hours</th><th></th></tr></thead><tbody>
       ${L.map((s, i) => `<tr><td>${i + 1}</td><td><input class="rq-in" data-shn="${i}" value="${esc2(s.name)}" aria-label="Shift name" style="width:100%"></td><td><input class="rq-in t" type="time" data-shf="${i}" value="${esc2(s.from)}" aria-label="Start"></td><td><input class="rq-in t" type="time" data-sht="${i}" value="${esc2(s.to)}" aria-label="End"></td><td>${(dur(s) / 60).toFixed(1)} h</td><td>${L.length > 1 ? `<button class="ib" data-shx="${i}" aria-label="Remove ${esc2(s.name)}">✕</button>` : ''}</td></tr>`).join('')}
       </tbody></table>

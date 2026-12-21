@@ -23,8 +23,12 @@ import { readIn } from './maint-store.js'
  */
 
 /** The module's built-in roles (ORBIX's RM_DEF): what each may do. */
-/** The module's screens a role can be given (ORBIX's RM_MODS). */
-export const MODS = ['dash', 'eq', 'plans', 'wos', 'stock', 'io', 'users']
+/**
+ * The module's screens a role can be given (ORBIX's RM_MODS), and Master Data
+ * ('masters'). ORBIX's role master (legacy.html's roleCfg) opens Users & alerts
+ * with its 'admin' page; here that is 'users'.
+ */
+export const MODS = ['dash', 'eq', 'plans', 'wos', 'stock', 'io', 'users', 'masters']
 export const DEFAULT_ROLES = [
   { id: 'planner', name: 'Planner', mods: ['dash', 'eq', 'plans', 'wos', 'stock', 'io'], acts: ['eq', 'stage0', 'meter'] },
   { id: 'store', name: 'Store', mods: ['dash', 'wos', 'stock', 'io'], acts: ['stage1', 'stock'] },
@@ -64,7 +68,11 @@ export async function whoIs(runner, loopId, user) {
   const def = roleDef(list, role)
   const acts = new Set(def?.acts || [])
   // The screens they may open, as the page decides (roleMod): every one with no role (to look) or as "Admin".
-  const mods = !def || def.id === 'Admin' ? [...MODS] : MODS.filter(m => (def.mods || []).includes(m))
+  const own = new Set(def?.mods || [])
+  if (own.has('admin')) own.add('users')
+  // A Digital Loop administrator owns the loop: they always reach users and roles.
+  if (user.role === 'admin') own.add('users')
+  const mods = !def || def.id === 'Admin' ? [...MODS] : MODS.filter(m => own.has(m))
   return { role, acts, mods, admin: user.role === 'admin', inventory }
 }
 

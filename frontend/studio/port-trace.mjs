@@ -66,7 +66,16 @@ function cut(start, end, to) {
 }
 
 /* ============================================================ orbix-trace.js */
-text = readFileSync(join(source, 'assets', 'orbix-trace.js'), 'utf8').replace(/\r\n/g, '\n')
+
+/**
+ * ORBIX is "MyOrbix" from its 21 Dec drop on, wherever a person reads it. The
+ * changes below match the text as it was, so the name is put back on reading
+ * and renamed again on writing, by ORBIX's own rule: the whole word, not joined
+ * to a letter, digit, "_", "." or "-", so code names (ORBIX_*, orbix-*.js) stay.
+ */
+const unrename = t => t.replace(/(?<![\w.\-])MyOrbix(?![\w.\-])/g, 'ORBIX')
+const rename = t => t.replace(/(?<![\w.\-])ORBIX(?![\w.\-])/g, 'MyOrbix')
+text = unrename(readFileSync(join(source, 'assets', 'orbix-trace.js'), 'utf8').replace(/\r\n/g, '\n'))
 
 swap(" *  Settings and booking data are shared with trace.html (localStorage 'oxTrace8'); defaults below. */",
   ' *  Booking, settings and marker look come from the open loop on Digital Loop\'s server (sandman/trace.mjs). */')
@@ -196,11 +205,11 @@ for (const gone of ['oxTrace8', 'oxTraceVis', 'oxTraceDots', 'oxTraceDotCfg', 'o
   if (text.includes(gone)) throw new Error(`orbix-trace.js still mentions ${gone}`)
 }
 const banner = '/* Ported from ORBIX assets/orbix-trace.js by frontend/studio/port-trace.mjs — do not edit by hand; edit the port script and run it again. */\n'
-writeFileSync(join(out, 'orbix-trace.js'), banner + text)
+writeFileSync(join(out, 'orbix-trace.js'), banner + rename(text))
 const traceKB = Math.round(text.length / 1024)
 
 /* ================================================================ trace.html */
-text = readFileSync(join(source, 'trace.html'), 'utf8').replace(/\r\n/g, '\n')
+text = unrename(readFileSync(join(source, 'trace.html'), 'utf8').replace(/\r\n/g, '\n'))
 
 // No trace-server address file, no fonts from the internet (a plant may have none).
 swap('<script src="assets/orbix-config.js"></script>\n', '')
@@ -303,5 +312,5 @@ for (const gone of ['oxTrace8', 'oxTraceVis', 'ORBIX_CONFIG', 'orbix-config', 'S
   if (text.includes(gone)) throw new Error(`trace.html still mentions ${gone}`)
 }
 swap('<!doctype html>', '<!doctype html><!-- Ported from ORBIX trace.html by frontend/studio/port-trace.mjs — do not edit by hand. -->')
-writeFileSync(join(out, 'trace.html'), text)
+writeFileSync(join(out, 'trace.html'), rename(text))
 console.log(`orbix-trace.js ${traceKB} KB · trace.html ${Math.round(text.length / 1024)} KB → ${out}`)

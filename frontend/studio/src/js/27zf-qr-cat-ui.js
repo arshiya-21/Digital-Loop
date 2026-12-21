@@ -64,7 +64,7 @@ qrCatHtml = function () {
    <div class="qx-h"><div class="qx-ht"><div class="qx-hn">${esc(c.name)}</div>${c.desc ? `<div class="qx-hd">${esc(c.desc)}</div>` : ''}</div><div class="qx-cs">${[[cnt[0], 'Critical', 3], [cnt[1], 'Warning', 2], [cnt[2], 'Near', 1], [cnt[3], 'OK', 0]].map(x => `<div class="${x[0] ? 'qt' + x[2] : ''}"><b>${x[0]}</b>${x[1]}</div>`).join('')}</div></div>
    <div class="qx-sec"><span>Live readings</span><span class="qx-live"><i></i>${new Date().toLocaleTimeString('en-GB')}</span></div>
    <div class="qx-tb"><div class="qx-r qx-hdr"><div class="qx-c1">Parameter</div><div class="qx-c2">Value</div><div class="qx-c3">Limits</div></div>${rows.map(r => r.h).join('')}</div>${rows.length ? '' : '<div class="mc-none">No readings in this process parameter yet.</div>'}${missing > 0 ? `<p class="mc-none">${missing} tag${missing > 1 ? 's are' : ' is'} no longer in the loop.</p>` : ''}
-   <div class="mc-foot">ORBIX Digital Loop · ${esc(DOC.name || '')}</div></div>`;
+   <div class="mc-foot">MyOrbix Digital Loop · ${esc(DOC.name || '')}</div></div>`;
 };
 document.head.insertAdjacentHTML(
   'beforeend',

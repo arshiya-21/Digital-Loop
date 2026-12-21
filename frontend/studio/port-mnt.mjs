@@ -24,8 +24,9 @@
  *   - nothing writes sample data into a real loop: the machine clean-up, the
  *     sample specifications, the sample SOP PDFs, "Load sample foundry data"
  *     and "Restore sample data" are for the demo loop only;
- *   - Master Data (legacy.html) is not part of this: Store stock says so
- *     instead of waiting for it;
+ *   - Master Data, users and roles are ORBIX's second page (legacy.html,
+ *     port-legacy.mjs), opened beside this one. Store stock does not load it to
+ *     fill a sample inventory: a saved loop's stock is its own;
  *   - no fonts from the internet (a plant may have none).
  *
  * Each change is an exact replacement that must match, so a new ORBIX drop
@@ -82,7 +83,7 @@ function cut(start, end, to) {
 /* ------------------------------------------------------------ the store --*/
 
 // ORBIX's browser-only store → Digital Loop's (mnt-store.js), same API.
-cut('<script>\n/* ORBIX Maintenance (separate build) — browser-only data store.', '\n<div id="app">',
+cut('<script>\n/* MyOrbix Maintenance (separate build) — browser-only data store.', '\n<div id="app">',
   '<script src="mnt-store.js"></script>\n')
 swap("localStorage.getItem('orbix-", "ORBIX_KV.getItem('orbix-", 8)
 swap("localStorage.setItem('orbix-", "ORBIX_KV.setItem('orbix-", 8)
@@ -133,23 +134,52 @@ swap('  async sample(){\n', "  async sample(){\n    if(!window.ORBIX_DEMO)return
 
 /* ----------------------------------------------------------- Master Data --*/
 
-// ORBIX's Master Data page (legacy.html) creates the shared inventory. It is not part of Digital Loop.
+// ORBIX loads its second page (legacy.html) here to fill the shared inventory with sample parts. A saved loop's stock is its own.
 swapRe(/fr\.src='legacy\.html\?seed=1(&v=\d+)?'/, "fr.src='about:blank'", 2)
-// Digital Loop draws Store stock with no parts yet itself (mnt-extra.js): this note is only seen if that file is missing.
-swap("<p class=\"sub\">Loading the ORBIX inventory…</p>",
+swap("<p class=\"sub\">Loading the MyOrbix inventory…</p>",
   "<p class=\"sub\">No parts in store stock yet.</p>")
+
+/* ------------------------------------------------- Digital Loop's changes --*/
+
+// Inventory with no parts yet: ORBIX shows "Loading…" while its sample inventory is filled in. A saved loop gets no
+// sample, so it shows ORBIX's Inventory page with an empty list, and "+ Add material from SAP" starts the record.
+swap("const O=(()=>{try{return JSON.parse(ORBIX_KV.getItem('orbix-mnt-v2')||'null')}catch(e){return null}})();\n  if(!O||!O.mats||!O.mats.length){ if(!window.__ivSeed)",
+  "const O=(()=>{try{return JSON.parse(ORBIX_KV.getItem('orbix-mnt-v2')||'null')}catch(e){return null}})()||(window.ORBIX_DEMO?null:window.ORBIX_NEW_INVENTORY());\n  if(window.ORBIX_DEMO&&(!O||!O.mats||!O.mats.length)){ if(!window.__ivSeed)")
+swap("ivAdd(){let O;try{O=JSON.parse(ORBIX_KV.getItem('orbix-mnt-v2')||'null')}catch(e){}if(!O)return;",
+  "ivAdd(){let O;try{O=JSON.parse(ORBIX_KV.getItem('orbix-mnt-v2')||'null')}catch(e){}if(!O){if(window.ORBIX_DEMO)return;O=window.ORBIX_NEW_INVENTORY()}")
+
+// 21 Dec: ORBIX's Frutiger rule → Digital Loop's (sandman/frutiger.css, which also loads the font file).
+swap('<link rel="stylesheet" href="../assets/frutiger.css">', '<link rel="stylesheet" href="../frutiger.css">')
+// The page opens on the screen named in its address (the side panel's entries), and on ORBIX's Command Centre when none is.
+swap("route:{v:'dash'},", "route:(function(){var x='';try{x=decodeURIComponent(location.hash.slice(1))}catch(e){}return ['dash','eq','plans','wos','stock','io','users','audit'].indexOf(x)>=0?{v:x}:{v:'dash',home:true}})(),")
+// Opened without a screen: a role that cannot open the Command Centre lands on the first screen it can (as ORBIX's shell does).
+swap("    if(md&&r&&roleDef(r)&&!roleMod(r,md)) return `<div class=\"card empty\"",
+  "    if(S.route.home&&md&&r&&roleDef(r)&&!roleMod(r,md)){ const f=RM_MODS.find(x=>MM[x[0]]===x[0]&&roleMod(r,x[0])); if(f){ S.route={v:f[0]}; return view() } }" + "\n    if(md&&r&&roleDef(r)&&!roleMod(r,md)) return `<div class=\"card empty\"")
 
 /* ----------------------------------------------------------------- files --*/
 
 // Uploads are kept on the server, up to 25 MB (as SOP files).
 swap('file.size>32*1024*1024', 'file.size>25*1024*1024', 2)
 swap("toast('File is over 32 MB.')", "toast('File is over 25 MB.')", 2)
-// The PDF preview needs pdf.js (lib/pdf.min.js), which ORBIX does not ship: the browser's own viewer shows it.
-cut("  try{\n    if(!window.pdfjsLib) await new Promise(",
-  "\n}\ndocument.addEventListener('click',e=>{",
-  "  C.innerHTML=`<iframe src=\"${h(url)}\" title=\"${h(name)}\" style=\"display:block;width:100%;height:75vh;border:0\"></iframe>`;")
 
 /* ------------------------------------------------------------- equipment --*/
+
+// The machine page's picture: one fixed size, the picture fitted inside on white. ORBIX's sample pictures carry a
+// white background and suit its box; a loop's pictures are its drawing's machines (no background, any shape), which
+// otherwise grow the box with them (asked for on 21 Dec).
+swap(`<div class="card" style="flex:1 1 260px;max-width:340px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#f0f2f5;min-height:200px">
+      \${e.imgId?eqImg(e.imgId,'width:100%;height:100%;min-height:200px')`,
+  `<div class="card" style="flex:1 1 260px;max-width:340px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#f0f2f5;height:320px;align-self:flex-start">
+      \${e.imgId?eqImg(e.imgId,'width:100%;height:260px;background:#fff;padding:14px;box-sizing:border-box')`)
+// No drag and drop on the Maintenance calendar (asked for on 21 Dec): a task is rescheduled from its work order or
+// PM plan. The tasks stay buttons that open them; the sentence about dragging goes, and so does the drop handler.
+swap("const dragOK=x=>x.s!=='done'&&(x.act==='openWO'?(can('assign')||can('approveWO')||can('stage0')):(x.pid&&can('plan')));",
+  "const dragOK=x=>false;")
+swap(' Drag a task to another day to reschedule it.', '')
+swap("document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;",
+  "document.addEventListener('dragstart',e=>{const c=null;if(!c)return;")
+// Moving to another page closes an open SOP preview.
+swap("function go(v,extra){S.gq='';", "function go(v,extra){try{const sv=document.getElementById('sopv');if(sv){sv.classList.remove('on');sv.innerHTML=''}}catch(e){}S.gq='';")
 
 // "Instruments, valves, lamps, PLCs and panels are left out" — ORBIX defines that list (NOTM) but never uses it.
 swap("B.filter(function(b){return b.name&&!NOTEQ_T.test(b.type||'')})",
