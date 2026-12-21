@@ -2217,3 +2217,26 @@ body.ox-shell.present.ox-hb-hide:not(.dl-adm-on):not(.dl-mnt-on) .ox-rail { tran
 #dlSopv .sv-c { flex: 1; overflow: auto; background: #EEF0F3; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 #dlSopv .sv-c canvas { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
 #dlSopv a.dlm-b { text-decoration: underline; }
+
+/*
+ * Side panel, 21 Dec: clearer and less bold. Frutiger (frutiger.css) has one weight only, so the 600–800
+ * weights above were bold the browser made up by smearing each letter. Here every text is the font's real
+ * weight; headings stand out by size and colour instead, and the browser is told not to fake bold.
+ */
+.ox-rail, .ox-fly, .ox-menu {
+  font-synthesis: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+}
+.ox-rail .ox-pv { font-weight: 400; font-size: 14px; color: #101828; }
+.ox-rail .ox-v small, .ox-rail .ox-oneline, .ox-rail .ox-lp, .ox-rail .ox-lp-e { font-weight: 400; }
+.ox-rail .ong-h { font-weight: 400; font-size: 15.5px; color: #0B1220; letter-spacing: .1px; }
+.ox-rail .onsub-h { font-weight: 400; letter-spacing: .1px; }
+.ox-rail .oni, .ox-fly .oni { color: #344054; }
+.ox-rail .oni.on, .ox-fly .oni.on { font-weight: 400; color: #0B1220; }
+.ox-rail .ox-tx b { font-weight: 400; font-size: 14.5px; color: #0B1220; }
+.ox-rail .ox-tx small { font-weight: 400; }
+.ox-rail .ox-av { font-weight: 400; }
+.ox-rail .oni .ox-cnt, .ox-fly .oni .ox-cnt { font-weight: 400; }
+/* A little weight back where the eye needs a heading (group names, plant, user, Maintenance): a hair of stroke,
+   far lighter than the browser's made-up bold. Menu entries stay regular. */
+.ox-rail .ong-h > span, .ox-rail .ox-pv, .ox-rail .ox-tx b, .ox-rail .onsub-h > span { -webkit-text-stroke: .25px currentColor; }
+.ox-rail .oni.on > span { -webkit-text-stroke: .15px currentColor; }
