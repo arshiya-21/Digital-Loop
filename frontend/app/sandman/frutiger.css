@@ -26,3 +26,17 @@ html,
 body {
   font-size: 14px;
 }
+
+/*
+ * One weight, as in the side panel (21 Dec, asked for). Frutiger LT Pro Roman is the only face, so
+ * anything set bold was thickened by the browser (faux bold) and looked heavy and smudged. No faux
+ * bold anywhere; headings, names, table headers and buttons get a light stroke instead, the same
+ * emphasis as the side panel's group names.
+ */
+html { font-synthesis: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+:where(b, strong, h1, h2, h3, h4, h5, h6, th, button, .btn) { -webkit-text-stroke: .25px currentColor; }
+:where(h1, h2) { -webkit-text-stroke: .5px currentColor; }
+
+/* Maintenance pages (the ORBIX frames link this file as ../frutiger.css): table headers a little larger,
+   12px → 13.5px (21 Dec, asked for). */
+:root:has(link[href="../frutiger.css"]) :is(th, .tp2-th) { font-size: 13.5px !important; }
