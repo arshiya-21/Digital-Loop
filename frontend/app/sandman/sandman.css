@@ -2240,3 +2240,16 @@ body.ox-shell.present.ox-hb-hide:not(.dl-adm-on):not(.dl-mnt-on) .ox-rail { tran
    far lighter than the browser's made-up bold. Menu entries stay regular. */
 .ox-rail .ong-h > span, .ox-rail .ox-pv, .ox-rail .ox-tx b, .ox-rail .onsub-h > span { -webkit-text-stroke: .25px currentColor; }
 .ox-rail .oni.on > span { -webkit-text-stroke: .15px currentColor; }
+
+/*
+ * Header, 21 Dec: the Parameters and Checks chips ran over the Design / Simulate / Publish switch when the row
+ * was full (the right-hand group keeps its items at full width and spilled to the left). The switch now keeps its
+ * room; the chips give way instead: their words go first, then they shorten with "…".
+ */
+body.ox-shell header.hdr .modesA { flex: none; position: relative; z-index: 1; }
+body.ox-shell header.hdr .r > .cpchip { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+body.ox-shell header.hdr .r > .cpchip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1600px) {
+  body.ox-shell .pmchip .cpl { display: none; }
+  body.ox-shell .pmchip .pm-k { margin-left: 4px; }
+}
