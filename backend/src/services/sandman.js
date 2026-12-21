@@ -144,7 +144,9 @@ export const readChart = body => ask('/chart', body)
  * answers `{ sent: [email], refused: { email: reason } }`.
  */
 export const sendMail = ({ foundry, line, to, subject, text }) =>
-  ask('/notify', { foundry, line, to, subject, text })
+  // SandMan refuses the whole email when the subject is over 200 characters or the text over 10 000, so every
+  // email (alerts, tickets, maintenance) is kept within them here, on its one way out.
+  ask('/notify', { foundry, line, to, subject: String(subject ?? '').slice(0, 200), text: String(text ?? '').slice(0, 10000) })
 
 /**
  * Every user of a foundry (SandMan › Administration › User Management), for

@@ -3,6 +3,7 @@ import * as designs from './designs.mjs'
 import * as studio from './studio.mjs'
 import * as kpi from './kpi.mjs'
 import { api } from './api.mjs'
+import * as maint from './maint.mjs'
 
 /**
  * Administration — one page for teams, alerts and tickets (ORBIX v59 layout).
@@ -51,6 +52,8 @@ const ICON = {
   trace: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 11l3.5-3.5M14 7.5l3.5 3.5M5 14v5h14v-5"/>',
   shift: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/>',
   sound: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>',
+  lines: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   cockpit: '<circle cx="12" cy="12" r="9"/><path d="M12 12l5-3M12 3v2M21 12h-2M5 12H3"/>',
 }
 const svg = (name, size = 22) =>
@@ -71,7 +74,6 @@ const GROUPS = [
       { id: 'teams', access: 'teams', icon: 'teams', title: 'Teams & emails', text: 'Teams, people and their email addresses', run: ['asOpen', 1] },
       { id: 'who', access: 'who_gets_emails', icon: 'mail', title: 'Who gets emails', text: 'Choose which team is told for each process zone', run: ['asOpen', 2] },
       { id: 'log', access: 'sent_emails', icon: 'sent', title: 'Sent emails', text: 'Everything queued and sent, with time and status', run: ['rtOpen', 'log'] },
-      { id: 'hist', access: 'alert_history', icon: 'clock', title: 'Alert history', text: 'Live alerts and the last 7 days — who was told, who acted', run: ['openAlertMonitor', 'live'] },
     ],
   },
   {
@@ -86,14 +88,19 @@ const GROUPS = [
     note: 'Decide what raises an alert.',
     cards: [
       { id: 'tag', access: 'tag_alerts', icon: 'tag', title: 'Tag alerts', text: 'Limits, email and ticket for every parameter', run: ['asOpen', 3] },
+      // The Maintenance module's own pages (ORBIX's legacy.html), for whoever may open Maintenance.
+      { id: 'mevents', icon: 'bell', title: 'Maintenance email alerts', text: 'Which work-order events send an email, and to whom', maint: 'events' },
+      { id: 'mlog', icon: 'lines', title: 'Alert email log', text: 'Every alert email MyOrbix has sent', maint: 'mlog' },
       { id: 'kpadm', access: 'kpi_alerts', icon: 'pulse', title: 'Equipment KPI alerts', text: 'Equation-based KPIs on every equipment: limits, messages and who is told', kpi: 'admin' },
       { id: 'cspec', access: 'spec_limits', icon: 'spec', title: 'Component spec limits', text: 'Min and Max per component for each process or machine, from the Component Master', kpi: 'cspec' },
     ],
   },
   {
     title: 'Tickets',
-    note: 'Repeated alerts become tickets; chase them here.',
+    note: 'Turn repeated alerts into tickets and chase them.',
     cards: [
+      { id: 'tkrules', access: 'tickets', icon: 'rules', title: 'Ticket rules', text: 'When an alert becomes a ticket and who owns it', run: ['tkwRules'] },
+      { id: 'tkset', access: 'tickets', icon: 'clock', title: 'Deadlines & people', text: 'Response and fix deadlines, people and PINs', run: ['tkwSettings'] },
       { id: 'tickets', access: 'tickets', icon: 'list', title: 'Tickets', text: 'Open, in progress and closed tickets', tickets: true },
     ],
   },
@@ -248,12 +255,14 @@ function stats() {
     zones: (DOC.blocks || []).filter(b => b.type === 'areaBox').length,
     mailToday: out.filter(x => x.t >= +today && x.ch === 'email').length,
     mailWeek: out.filter(x => x.t >= now - 7 * 864e5 && x.ch === 'email').length,
-    queued: out.filter(x => /queued/.test(x.status || '')).length,
+    // Emails waiting to go. A phone notice also says "queued", but nothing sends phone notices here: it is not counted.
+    queued: out.filter(x => x.ch === 'email' && /queued/.test(x.status || '')).length,
     open: list.filter(t => !/closed|cancelled/.test(t.status)).length,
     late: list.filter(t => !/closed|cancelled|resolved/.test(t.status) && t.fixDue && now > t.fixDue).length,
     tkDays: set.days || 3,
     ackH: (set.ackH || {}).High || 1,
     fixH: (set.fixH || {}).High || 24,
+    people: (call('tkwPeople') || []).length,
   }
 }
 
@@ -275,7 +284,7 @@ function paintStats() {
     ['Emails today', String(o.mailToday), ''],
   ].map(([label, value, kind]) => `<div><span>${esc(label)}</span><b class="${kind}">${esc(value)}</b></div>`).join('')
   const k = page.querySelector('.cc-k')
-  if (k.innerHTML !== strip) k.innerHTML = strip
+  if (k && k.innerHTML !== strip) k.innerHTML = strip
 
   const C = {
     teams: [o.teamsMail < o.teams ? pill('warn', `${o.teams - o.teamsMail} without email`) : pill('ok', 'Complete'), `${o.teams} teams`],
@@ -288,6 +297,10 @@ function paintStats() {
     trace: traceStat(),
     shift: shiftStat(),
     kplib: [pill('ok', 'Ready'), `${o.builtin} built-in · ${o.ownFormulas} own formulas`],
+    tkrules: [pill('ok', 'Active'), `After ${o.tkDays} days in a row`],
+    tkset: [o.people ? pill('ok', `${o.people} people`) : pill('warn', 'No people yet'), `High ${o.ackH} h / ${o.fixH} h`],
+    mevents: ['', 'Which work-order events send an email, and to whom'],
+    mlog: ['', 'Every alert email MyOrbix has sent'],
     tag: [o.lim < o.params ? pill('warn', `${o.params - o.lim} without limits`) : pill('ok', 'Complete'), `${o.lim} of ${o.params} parameters have limits`],
   }
   paintSwitches()
@@ -365,9 +378,11 @@ function shiftStat() {
  * Loop has one tick box per card (see adminCards in middleware/auth.js). A
  * group with none of its cards ticked is left out, and the rest renumber.
  */
+const mayCard = card => (card.maint ? maint.mayOpen() : canAdminCard(card.access))
+
 function visibleGroups() {
   return GROUPS
-    .map(group => ({ ...group, cards: group.cards.filter(card => canAdminCard(card.access)) }))
+    .map(group => ({ ...group, cards: group.cards.filter(mayCard) }))
     .filter(group => group.cards.length)
 }
 
@@ -380,8 +395,8 @@ function buildPage() {
     <div class="dl-adm-in cc ox-view on" id="dlAdmHome">
       <div class="adh">
         <div>
-          <h2>Administration</h2>
-          <p>Teams, alerts and tickets in one place. Set them up in this order, left to right.</p>
+          <h2>Plant &amp; Configuration</h2>
+          <p>Teams, alerts, tickets and the MyOrbix Engine in one place. Set them up in this order, top to bottom.</p>
         </div>
         ${canAdminCard('tag_alerts') ? `
         <button type="button" class="adm-snd" id="dlAdmSound" role="switch" aria-checked="true" aria-label="Fault alarm sound">
@@ -389,7 +404,6 @@ function buildPage() {
           <span class="adm-snd-k"><span></span></span><span class="adm-snd-s">On</span>
         </button>` : ''}
       </div>
-      <div class="cc-k"></div>
       ${visibleGroups().map((group, index) => `
         <div class="adg">
           <div class="adgh"><em>${index + 1}</em><div><h3>${esc(group.title)}</h3><p>${esc(group.note)}</p></div></div>
@@ -500,7 +514,12 @@ export function ensurePage() {
 let watcher = null
 
 function openCard(card) {
-  if (!card || !canAdminCard(card.access)) return
+  if (!card || !mayCard(card)) return
+  if (card.maint) {
+    // The Maintenance page, on that tab, under a bar back to here (maint.mjs).
+    maint.open(card.maint)
+    return
+  }
   if (card.kpi) {
     if (!kpi.openPage(card.kpi)) studio.toast(`${card.title} is still loading — try again in a moment.`)
     return

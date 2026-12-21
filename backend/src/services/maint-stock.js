@@ -201,6 +201,9 @@ const MAIL_DEFS = {
   asg: { name: 'Work order assigned', to: ['Technician (assigned)'] },
   val: { name: 'Work submitted for validation', to: ['Maintenance Manager'] },
   over: { name: 'Work order overdue', to: ['Maintenance Manager'] },
+  // 21 Dec: two of ORBIX's Plant communication notices, kept as Maintenance email alerts in Digital Loop.
+  d7: { name: 'Initial notice', to: ['Plant Manager', 'Production Manager'] },
+  npd: { name: 'NPD announcement', to: ['Plant Manager', 'Production Manager', 'Maintenance Manager'] },
 }
 
 const STAGES = ['Planned', 'Material check', 'Approval', 'Assigned', 'In progress', 'Closure review', 'Closed']
@@ -228,6 +231,36 @@ export function overdue(state, at = new Date()) {
   }
   for (const id in over) if (!late(state.wos?.[id])) delete over[id]
   return { over, mails, changed: JSON.stringify(over) !== JSON.stringify(before) }
+}
+
+/**
+ * "Initial notice" (21 Dec): one email per open work order per planned date, the alert's set number of days before
+ * that date (7 when unset; ORBIX's Plant communication › Initial notice). A work order planned sooner than that when
+ * it is raised is told at once, up to its planned date. Recorded in `orbix-matcheck.notice`. Pure.
+ *   → { notice, mails: [{k, subject, body, wo}], changed }
+ */
+export function initialNotices(state, inventory, at = new Date()) {
+  const today = isoDay(at)
+  const before = state.mat?.notice || {}
+  const notice = { ...before }
+  const ev = (inventory?.events || []).find(e => e.k === 'd7')
+  const off = Number.isFinite(+ev?.off) && ev?.off !== null && ev?.off !== '' ? Math.max(0, +ev.off) : 7
+  const eqOf = id => state.eq?.[id] || { name: id, tag: id }
+  const plannedOf = w => String(w?.planned || '').slice(0, 10)
+  const open = w => w && w.stage >= 0 && w.stage < 6 && /^\d{4}-\d{2}-\d{2}$/.test(plannedOf(w))
+  const from = d => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() - off); return isoDay(x) }
+  const mails = []
+  for (const w of Object.values(state.wos || {})) {
+    if (!open(w)) continue
+    const p = plannedOf(w)
+    if (notice[w.id] === p || today < from(p) || today > p) continue
+    notice[w.id] = p
+    const e = eqOf(w.eqId)
+    mails.push({ k: 'd7', wo: w.num, subject: w.num + ' planned ' + fd(p) + ': ' + e.name,
+      body: `Upcoming maintenance: ${w.task} on ${e.tag} ${e.name}, planned for ${fd(p)}${w.stop || w.shutdown ? ' (the machine will be stopped)' : ''}. Work order ${w.num}, now at ${stageLabel(w)}.` })
+  }
+  for (const id in notice) if (!open(state.wos?.[id])) delete notice[id]
+  return { notice, mails, changed: JSON.stringify(notice) !== JSON.stringify(before) }
 }
 
 /** Whether a role on a user matches a role named in an email alert (by id or by its ORBIX Master Data name). */
@@ -306,7 +339,8 @@ async function sendAll(loopId, out) {
 
 /**
  * The overdue emails for one loop now (the page sends them every 10 minutes
- * while it is open; the server does it for Digital Loop). Returns how many.
+ * while it is open; the server does it for Digital Loop), and the Initial
+ * notices that are due. Returns how many.
  */
 export async function runOverdue(loopId, at = new Date()) {
   const outcome = await transaction(async tx => {
@@ -314,13 +348,14 @@ export async function runOverdue(loopId, at = new Date()) {
     if (!head) return null
     const [wos, eq] = await Promise.all(['wos', 'equipment'].map(c => readAll(tx, loopId, c)))
     const mat = (await readIn(tx, loopId, 'kv', 'orbix-matcheck')) || {}
-    const run = overdue({ wos, eq, mat }, at)
-    if (!run.changed) return null
     const inventory = await readIn(tx, loopId, 'kv', 'orbix-mnt-v2')
-    const { out, inventory: logged } = addressAll(inventory, run.mails, at)
+    const run = overdue({ wos, eq, mat }, at)
+    const tell = initialNotices({ wos, eq, mat }, inventory, at)
+    if (!run.changed && !tell.changed) return null
+    const { out, inventory: logged } = addressAll(inventory, [...run.mails, ...tell.mails], at)
     const rev = await bumpHead(tx, loopId)
     if (out.length) await putIn(tx, loopId, 'kv', 'orbix-mnt-v2', logged, 'system', rev)
-    await putIn(tx, loopId, 'kv', 'orbix-matcheck', { ...mat, over: run.over }, 'system', rev)
+    await putIn(tx, loopId, 'kv', 'orbix-matcheck', { ...mat, over: run.over, notice: tell.notice }, 'system', rev)
     return out
   })
   if (!outcome) return 0

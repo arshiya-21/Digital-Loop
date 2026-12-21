@@ -178,6 +178,22 @@ swap("const dragOK=x=>x.s!=='done'&&(x.act==='openWO'?(can('assign')||can('appro
 swap(' Drag a task to another day to reschedule it.', '')
 swap("document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;",
   "document.addEventListener('dragstart',e=>{const c=null;if(!c)return;")
+// 21 Dec (asked for): NPD announcement is a Maintenance email alert (port-legacy.mjs), and it is emailed. ORBIX's
+// npdMail() only wrote it in the email log; evMail() also sends it (ORBIX_MAIL). NPD maintenance plan stays as ORBIX has it.
+swap("function npdMail(kind,subj,body){const o=orbixO();if(!o)return 0;o.comm=o.comm||[];",
+  "function npdMail(kind,subj,body){const o=orbixO();if(!o)return 0;\n" +
+  "  if(kind==='npd'){o.events=o.events||[];if(!o.events.some(e=>e.k==='npd')){const c=(o.comm||[]).find(x=>x.k==='npd')||{};o.events.push({k:'npd',name:'NPD announcement',to:c.to||['Plant Manager','Production Manager','Maintenance Manager'],mails:c.mails||[],on:c.on!==false});try{ORBIX_KV.setItem('orbix-mnt-v2',JSON.stringify(o))}catch(e){}}\n" +
+  "    if(o.events.find(e=>e.k==='npd').on===false)return -1;return evMail('npd',subj,body)}\n" +
+  "  o.comm=o.comm||[];")
+swap('Recipients and timing: Master Data › Users &amp; alerts › Plant communication › NPD announcement / NPD maintenance plan.',
+  'Recipients: Administration › Plant &amp; Configuration › Maintenance email alerts › NPD announcement.')
+// "Work order rescheduled": ORBIX's reschedMail() only writes the email in the log. Send it too (ORBIX_MAIL),
+// unless the event is switched off in Maintenance email alerts.
+swap("try{ORBIX_KV.setItem('orbix-mnt-v2',JSON.stringify(o))}catch(x){}return {n:all.length,tech:tech.length,prod:prod.length}}",
+  "try{ORBIX_KV.setItem('orbix-mnt-v2',JSON.stringify(o))}catch(x){}\n" +
+  "  try{const L=o.log[0];if(ev.on!==false&&all.length&&window.ORBIX_MAIL)window.ORBIX_MAIL({event:'resched',to:all,subject:L.subj,body:L.body,wo:w.num})}catch(x){}\n" +
+  "  return {n:all.length,tech:tech.length,prod:prod.length}}")
+
 // Moving to another page closes an open SOP preview.
 swap("function go(v,extra){S.gq='';", "function go(v,extra){try{const sv=document.getElementById('sopv');if(sv){sv.classList.remove('on');sv.innerHTML=''}}catch(e){}S.gq='';")
 

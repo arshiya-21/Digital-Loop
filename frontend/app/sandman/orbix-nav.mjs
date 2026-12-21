@@ -224,6 +224,8 @@ const HK = {
   stock: 'ap-inv', inv: 'ap-inv',
   io: 'dm-int', masters: 'dm-master', setup: 'dm-master',
   users: 'ad-users', roles: 'ad-roles',
+  // Opened from Plant & Configuration (Maintenance email alerts, Alert email log): that entry stays lit, as in MyOrbix.
+  events: 'ad-plant', log: 'ad-plant',
   audit: 'ad-audit',
 }
 

@@ -96,6 +96,30 @@ console.log('ORBIX REFERENCE CASES')
   check('overdue: nothing new the next time', r2.mails.length === 0 && !r2.changed, r2)
 }
 
+{
+  const { initialNotices, addressMail } = await import('../src/services/maint-stock.js')
+  const at = new Date(2026, 11, 17, 9, 0)
+  const eq = { E: { name: 'Mixer', tag: 'MX' } }
+  const wos = {
+    soon: { id: 'soon', num: 'WO-1', stage: 0, planned: '2026-12-24', task: 'Blade change', eqId: 'E' },
+    far: { id: 'far', num: 'WO-2', stage: 1, planned: '2026-12-30', task: 'T', eqId: 'E' },
+    past: { id: 'past', num: 'WO-3', stage: 3, planned: '2026-12-10', task: 'T', eqId: 'E' },
+    done: { id: 'done', num: 'WO-4', stage: 6, planned: '2026-12-20', task: 'T', eqId: 'E' },
+  }
+  const inv = { events: [{ k: 'd7', name: 'Initial notice', to: ['Plant Manager'], mails: [] }], users: [{ name: 'P', email: 'p@x.in', role: 'Plant Manager', active: true }] }
+  const r1 = initialNotices({ wos, eq, mat: {} }, inv, at)
+  check('initial notice: open work orders planned within 7 days, not past, not closed', r1.mails.length === 1 && r1.mails[0].wo === 'WO-1' && r1.mails[0].k === 'd7' && /planned for 24-Dec-2026/.test(r1.mails[0].body) && r1.notice.soon === '2026-12-24', r1)
+  const r2 = initialNotices({ wos, eq, mat: { notice: r1.notice } }, inv, at)
+  check('initial notice: once per planned date', r2.mails.length === 0 && !r2.changed, r2)
+  const moved = { ...wos, soon: { ...wos.soon, planned: '2026-12-22' } }
+  check('initial notice: again when the planned date moves', initialNotices({ wos: moved, eq, mat: { notice: r1.notice } }, inv, at).mails.length === 1)
+  const inv3 = { ...inv, events: [{ ...inv.events[0], off: 3 }] }
+  check('initial notice: the alert\'s own days before', initialNotices({ wos, eq, mat: {} }, inv3, at).mails.length === 0 &&
+    initialNotices({ wos, eq, mat: {} }, inv3, new Date(2026, 11, 21, 9)).mails.length === 1)
+  check('initial notice: goes to the people holding the alert\'s roles', addressMail(inv, 'd7', at)?.to?.[0] === 'P <p@x.in>', addressMail(inv, 'd7', at))
+  check('initial notice: switched off sends nothing', addressMail({ ...inv, events: [{ ...inv.events[0], on: false }] }, 'd7', at) === null)
+}
+
 console.log('AS THE PAGE DOES IT')
 {
   const at = new Date('2026-12-17T10:00:00Z')

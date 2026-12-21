@@ -120,7 +120,30 @@ let frameKey = null
  * and, under Administration, User management and Role & access. Each keeps its
  * own frame; the one asked for is shown.
  */
-const LEGACY = { masters: 'setup', setup: 'setup', users: 'users', roles: 'roles' }
+const LEGACY = { masters: 'setup', setup: 'setup', users: 'users', roles: 'roles', events: 'events', mlog: 'log' }
+/**
+ * Pages opened from Administration › Plant & Configuration, as MyOrbix opens
+ * them: under a "‹ Administration / <page>" bar that leads back there.
+ */
+const FROM_ADMIN = { events: 'Maintenance email alerts', log: 'Alert email log' }
+
+/** The bar back to Administration, shown over the pages that came from there. */
+function trail(page, lg) {
+  let t = page.querySelector('#dlMntTrail')
+  const title = FROM_ADMIN[lg]
+  if (!title) { if (t) t.hidden = true; return }
+  if (!t) {
+    t = document.createElement('div')
+    t.id = 'dlMntTrail'
+    t.className = 'dl-mnt-trail'
+    t.innerHTML = '<button type="button" class="bk" data-tr-back>‹ Administration</button><span class="sep">/</span><b></b><button type="button" class="x" data-tr-back aria-label="Close" title="Close">✕</button>'
+    t.querySelectorAll('[data-tr-back]').forEach(b => { b.onclick = () => { close(); admin.open() } })
+    const first = page.querySelector('iframe')
+    first ? page.insertBefore(t, first) : page.append(t)
+  }
+  t.querySelector('b').textContent = title
+  t.hidden = false
+}
 let shown = 'mnt'
 
 function build() {
@@ -175,7 +198,7 @@ function frame(route, extra) {
     el = document.createElement('iframe')
     el.dataset.file = file
     if (lg) {
-      el.title = lg === 'setup' ? 'Master Data' : 'Users and alerts'
+      el.title = lg === 'setup' ? 'Master Data' : FROM_ADMIN[lg] || 'Users and alerts'
       el.src = `sandman/orbix/legacy.html#${lg === 'setup' ? 'setup' : 'users'}`
     } else {
       el.title = 'Maintenance'
@@ -185,8 +208,9 @@ function frame(route, extra) {
   }
   page.querySelectorAll('iframe').forEach(x => { x.hidden = x !== el })
   shown = lg || 'mnt'
+  trail(page, lg)
   if (lg) {
-    el.title = lg === 'setup' ? 'Master Data' : 'Users and alerts'
+    el.title = lg === 'setup' ? 'Master Data' : FROM_ADMIN[lg] || 'Users and alerts'
     whenUp(el, (w, d) => legacyTo(w, d, lg))
   } else if (route) {
     if (isNew) {

@@ -98,7 +98,7 @@ function build() {
     <div class="ox-place" id="oxPlace" title="">
       ${nav.icon('factory', 'ox-fi')}
       <span class="ox-v">
-        <small>Plant</small><span class="ox-pv" id="oxFoundry"></span>
+        <small>Line</small><span class="ox-pv" id="oxFoundry" hidden></span>
         <span class="ox-lines" id="oxLineSlot" aria-label="Production line"></span>
         <b class="ox-oneline" id="oxOneLine" hidden></b>
       </span>

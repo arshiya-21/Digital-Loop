@@ -135,7 +135,19 @@ swap("const U = id => S.users.find(u=>u.id===id) || {name:id,role:''};",
 swap("if (EMB) document.documentElement.classList.add('emb');",
   "if (EMB || window.parent !== window) document.documentElement.classList.add('emb');")
 
-swap('<!DOCTYPE html>', '<!DOCTYPE html><!-- Ported from ORBIX mnt/legacy.html by frontend/studio/port-legacy.mjs — do not edit by hand. -->')
+// 21 Dec (asked for): Plant communication is not offered in Digital Loop. Two of its notices are Maintenance email
+// alerts instead, in the same table as the work-order events: "Initial notice" (sent by the server the set days before
+// a work order's planned date, services/maint-stock.js) and "NPD announcement" (sent by the Maintenance page when an
+// NPD is marked). ORBIX moves NPD announcement the other way on every load, so that step keeps it where it is.
+swap("if (S.events){ const old=S.events.find(e=>e.k==='npd'); S.events=S.events.filter(e=>e.k!=='npd');",
+  "if (S.events){ const old=S.events.find(e=>e.k==='npd');")
+swap('/* jobs already approved with a machine stop were agreed with production */', `/* Digital Loop: Initial notice and NPD announcement are Maintenance email alerts (Plant communication is not offered) */
+if (S.events){ const C=S.comm||[], mv=(k,name,to)=>{ if(S.events.some(e=>e.k===k)) return; const c=C.find(x=>x.k===k)||{};
+    S.events.push(Object.assign({k,name,to:(c.to||to).slice(),mails:(c.mails||[]).slice(),on:c.on!==false},c.off!=null?{off:+c.off}:{})) };
+  mv('d7','Initial notice',['Plant Manager','Production Manager']); mv('npd','NPD announcement',['Plant Manager','Production Manager','Maintenance Manager']); }
+/* jobs already approved with a machine stop were agreed with production */`)
+
+swap('<!DOCTYPE html>','<!DOCTYPE html><!-- Ported from ORBIX mnt/legacy.html by frontend/studio/port-legacy.mjs — do not edit by hand. -->')
 
 if (misses.length) {
   console.error(`${misses.length} change(s) no longer fit this drop:\n  ` + misses.join('\n  '))

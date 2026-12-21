@@ -1050,9 +1050,13 @@ if ((S.rcApp||0)<2){ const v=S.rcApp||0; S.roleCfg.forEach(r=>{ const add=k=>{ i
 { const ad=S.roleCfg.find(r=>r.name==='Admin'); if(ad){ ad.mods=RC_MODS.map(m=>m[0]); ad.acts=RC_ACTS.map(a=>a[0]); } }
 ROLES.splice(0, ROLES.length, ...S.roleCfg.map(r=>r.name));
 if (S.events && !S.events.some(e=>e.k==='resched')) S.events.push({k:'resched',name:'Work order rescheduled',to:['Maintenance Manager','Supervisor'],mails:[]});
-if (S.events){ const old=S.events.find(e=>e.k==='npd'); S.events=S.events.filter(e=>e.k!=='npd');
+if (S.events){ const old=S.events.find(e=>e.k==='npd');
   if (S.comm && !S.comm.some(c=>c.k==='npd')) S.comm.push({k:'npd',name:'NPD announcement',txt:'No Production Day: date, area and reason',to:old?old.to:['Plant Manager','Production Manager','Maintenance Manager'],mails:old?old.mails||[]:[],dept:false,on:true},
     {k:'npdplan',name:'NPD maintenance plan',off:2,txt:'Machines under maintenance on the NPD, work and stop hours',to:old?old.to:['Plant Manager','Production Manager','Maintenance Manager'],mails:old?old.mails||[]:[],dept:false,on:true}); }
+/* Digital Loop: Initial notice and NPD announcement are Maintenance email alerts (Plant communication is not offered) */
+if (S.events){ const C=S.comm||[], mv=(k,name,to)=>{ if(S.events.some(e=>e.k===k)) return; const c=C.find(x=>x.k===k)||{};
+    S.events.push(Object.assign({k,name,to:(c.to||to).slice(),mails:(c.mails||[]).slice(),on:c.on!==false},c.off!=null?{off:+c.off}:{})) };
+  mv('d7','Initial notice',['Plant Manager','Production Manager']); mv('npd','NPD announcement',['Plant Manager','Production Manager','Maintenance Manager']); }
 /* jobs already approved with a machine stop were agreed with production */
 S.wos.filter(w=>w.stop && ['assigned','progress','validation','closed'].includes(w.stage) && !w.stopOk).forEach(w=>{ w.stopOk = {by:'Production Manager', date:w.sched||w.due}; });
 /* stock used by earlier closed jobs is already posted in SAP */
