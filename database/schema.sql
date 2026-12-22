@@ -587,6 +587,21 @@ CREATE TABLE IF NOT EXISTS alert_mail (
     REFERENCES design(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+/*
+ * Which alerts the server's alert checker has on, per loop (services/alert-checker.js): since when, how bad,
+ * its open engineered-alert event. A restart or a new published version carries on from here instead of
+ * starting every active alert again. A row is removed when its alert clears.
+ */
+CREATE TABLE IF NOT EXISTS alert_state (
+  design_id   VARCHAR(40)   NOT NULL,
+  alert_key   VARCHAR(200)  NOT NULL,
+  doc         TEXT          NOT NULL,
+  updated_at  VARCHAR(40)   NOT NULL,
+  PRIMARY KEY (design_id, alert_key),
+  CONSTRAINT state_of_design FOREIGN KEY (design_id)
+    REFERENCES design(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 /* The ticket number sequence of a loop, advanced inside the transaction that inserts the ticket. */
 CREATE TABLE IF NOT EXISTS alert_counter (
   design_id   VARCHAR(40)   NOT NULL,

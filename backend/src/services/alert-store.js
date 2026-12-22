@@ -186,6 +186,11 @@ export async function writeAlertRecords(tx, designId, body) {
       hist: unionBy(old.hist, t.hist, histKey).sort((a, b) => (+a.t || 0) - (+b.t || 0)),
       trig: unionBy(t.trig, old.trig, x => String(x.t)).slice(0, 60),
     }
+    // Escalation only goes up: an older copy from a screen cannot undo it (or make the server email it again).
+    for (const k of ['esc', 'mailedEsc']) {
+      const top = Math.max(+old[k] || 0, +t[k] || 0)
+      if (top) doc[k] = top
+    }
     delete doc.rev
     await tx.prepare(
       `UPDATE alert_ticket SET status = ?, alert_key = ?, equip_key = ?, owner = ?, doc = ?, rev = rev + 1, updated_at = ?

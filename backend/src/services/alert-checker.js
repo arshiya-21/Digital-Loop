@@ -1,7 +1,8 @@
 import { db, transaction } from '../config/db.js'
 import { linkedTags, externalTags } from './live-tags.js'
 import { cachedValues } from './live-cache.js'
-import { readValues, sendMail, isOnline } from './sandman.js'
+import { readValues, isOnline } from './sandman.js'
+import { sendMail } from './mailer.js'
 import { latestValues } from './db-connect.js'
 import { LoopEngine, engineError } from './alert-engine.js'
 import { writeAlertRecords, CLOSED } from './alert-store.js'
@@ -38,10 +39,21 @@ const EVERY = Math.max(10_000, Number(process.env.DL_ALERT_CHECK_MS) || 30_000)
 const ENABLED = process.env.DL_ALERT_CHECKS !== '0'
 const SEVN = ['', 'Cautionary', 'Warning', 'Critical']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+/** A reading that has not come back in the replies for this long is "no data": its alert neither starts, clears nor counts. */
+const STALE_MS = Math.max(90_000, EVERY * 3)
+/** With no data this long, an active alert is closed quietly (no "Back to normal": nobody saw it come back). */
+const NO_DATA_CLEAR_MS = 30 * 60_000
+/** An active limit alarm clears only once the value is this fraction of the way back inside (the studio's ALCFG.deadband). */
+const DEADBAND = 0.03
+/** Ticket deadlines that passed longer ago than this (while the server was off) are marked, not emailed late. */
+const LATE_ESCALATION_MS = 3 * 86_400_000
+const ACTIVE_TICKET = ['new', 'ack', 'progress', 'waiting']
 
 let timer = null
 let busy = false
 let lastDone = 0
+const IDS = /^\d+$/
+const complained = new Map() // loop → the last failure printed
 export const serverChecking = () => ENABLED && !engineError() && Date.now() - lastDone < EVERY * 3
 
 /** Per loop: the evaluation context for its published version, and each alert's state. */
@@ -76,7 +88,12 @@ export async function cycle() {
       try {
         await checkLoop(loop)
       } catch (error) {
-        console.error(`   !  alert check of loop ${loop.id}: ${error.message}`)
+        // the same failure is printed once an hour per loop, not every 30 s
+        const said = complained.get(loop.id)
+        if (!said || said.message !== error.message || Date.now() - said.at > 3_600_000) {
+          complained.set(loop.id, { message: error.message, at: Date.now() })
+          console.error(`   !  alert check of loop ${loop.id}: ${error.message}`)
+        }
       }
     }
     lastDone = Date.now()
@@ -91,10 +108,12 @@ async function readingsOf(loop, layout) {
   const tags = linkedTags(layout, loop.database_name)
   const external = externalTags(layout)
   const values = {}
-  if (tags.length) {
+  // SandMan knows foundries and lines by number only (it answers 400 to anything else, e.g. a test loop's ids)
+  if (tags.length && IDS.test(String(loop.foundry_id)) && IDS.test(String(loop.line_id))) {
     const foundry = String(loop.foundry_id), line = String(loop.line_id)
     const got = await cachedValues(foundry, line, tags, () => readValues({ foundry, line, tags }))
-    Object.assign(values, got?.values || {})
+    // An old answer kept while SandMan does not reply is not new data: those readings go "no data" instead.
+    if (!got?.stale) Object.assign(values, got?.values || {})
   }
   for (const [connectionId, list] of external) {
     const row = await db.prepare('SELECT * FROM db_connection WHERE id = ?').get(connectionId)
@@ -137,6 +156,29 @@ async function storeReadings(loopId, values, E) {
   }
 }
 
+/* --------------------------------------------------------------- severity */
+
+/**
+ * A reading's severity against its limits, as the studio's sevAt (02-model.js): 3 past Low-Low / High-High
+ * (Critical), 2 past Low / High or outside a set-point band (Warning), else 0. Outside the reading's valid range
+ * it is "not measuring", never an alarm. db > 0 moves every limit toward the optimal value by that fraction:
+ * used only to decide when an ACTIVE alarm may clear, so a value hovering on a limit does not flap.
+ */
+export function tagSev(t, v, db = 0, valueOf = () => null) {
+  if (!t || v == null || !Number.isFinite(v)) return 0
+  if ((t.alVmin != null && v < +t.alVmin) || (t.alVmax != null && v > +t.alVmax)) return 0
+  const typ = t.typ != null && Number.isFinite(+t.typ) ? +t.typ : null
+  const toward = (L, sign) => (L == null || L === '' ? null : +L + sign * db * Math.abs(+L - (typ ?? 0)))
+  const hh = toward(t.hh, -1), hi = toward(t.hi, -1), lo = toward(t.lo, 1), ll = toward(t.ll, 1)
+  if ((hh != null && v >= hh) || (ll != null && v <= ll)) return 3
+  if (t.alSp && t.alTol != null) {
+    const sp = valueOf(t.alSp)
+    if (sp != null && sp > 0) return Math.abs(v - sp) > +t.alTol * (1 - db) ? 2 : 0
+  }
+  if ((hi != null && v >= hi) || (lo != null && v <= lo)) return 2
+  return 0
+}
+
 /* ------------------------------------------------------------------ zones */
 
 /** Which process area (area box) each piece of equipment is in — saved by the studio, else from positions. */
@@ -165,7 +207,10 @@ async function checkLoop(loop) {
     const row = await db.prepare('SELECT layout FROM design_version WHERE id = ?').get(loop.published_version_id)
     if (!row) return
     const layout = JSON.parse(row.layout)
-    L = { versionId: loop.published_version_id, layout, engine: new LoopEngine(layout), state: new Map(), days: new Map() }
+    const engine = new LoopEngine(layout)
+    // A new published version carries on with the alerts already on; after a restart they come from alert_state.
+    const state = L ? L.state : await loadState(loop.id, engine)
+    L = { versionId: loop.published_version_id, layout, engine, state, days: L ? L.days : new Map() }
     L.zones = zoneIndex(L.engine.DOC)
     LOOPS.set(loop.id, L)
   }
@@ -178,6 +223,13 @@ async function checkLoop(loop) {
   const DOC = E.DOC, REG = E.REG
   await storeReadings(loop.id, values, E)
   const st = key => L.state.get(key) || (L.state.set(key, { on: false }), L.state.get(key))
+  /* A plant reading is current while it keeps coming back in the replies. ƒx fields are worked out, always current. */
+  const fresh = id => {
+    if (REG[id] && REG[id].calc) return true
+    const V = E.VAL[id]
+    return !!V && at - (+V.ts || 0) <= STALE_MS
+  }
+  const hold = new Set() // alerts with no data this time: neither start, clear nor count
 
   /* what is active now */
   const found = new Map()
@@ -197,12 +249,16 @@ async function checkLoop(loop) {
   }
   for (const [id, t] of Object.entries(REG)) {
     const G = CL.get(id)
-    if (!t || (!G && t.ll == null && t.hh == null)) continue
+    if (!t || (!G && t.ll == null && t.hh == null && t.lo == null && t.hi == null && !t.alSp)) continue
     const v = E.value(id)
     if (v == null) continue
     const b = owner.get(id) || (t.calc && t.host ? E.sandbox.B(t.host) : null)
     if (!b && !t.calc) continue
     if (b && b.props.oos) continue
+    if (!fresh(id)) {
+      hold.add('lim:' + id)
+      continue
+    }
     if (G) {
       // the group's limits replace the reading's own while the component runs, judged as on screen:
       // past Low-Low / High-High Critical (emailed and ticketed), past Min / Max Warning
@@ -213,12 +269,23 @@ async function checkLoop(loop) {
       }
       continue
     }
-    const out = (t.ll != null && v < +t.ll) || (t.hh != null && v > +t.hh)
-    if (out) found.set('lim:' + id, { kind: t.calc ? 'calc' : 'limit', sev: 3, name: t.short || t.desc || id, equip: b ? b.id : null, tagId: id, v, t, vals: { [t.short || t.desc || id]: v } })
+    // Warning (past Low / High) and Critical (past Low-Low / High-High), as the studio; an active alarm only
+    // eases off once the value is back inside by the deadband (no flapping on the limit).
+    const S0 = L.state.get('lim:' + id)
+    const cur = S0 && S0.on ? +S0.cur || +S0.sev || 0 : 0
+    const valueOf = x => E.value(x)
+    let sev = tagSev(t, v, 0, valueOf)
+    if (cur > sev) sev = Math.max(sev, Math.min(cur, tagSev(t, v, DEADBAND, valueOf)))
+    if (sev >= 2) found.set('lim:' + id, { kind: t.calc ? 'calc' : 'limit', sev, name: t.short || t.desc || id, equip: b ? b.id : null, tagId: id, v, t, vals: { [t.short || t.desc || id]: v } })
   }
   for (const r of DOC.eng.rules) {
     if (!r || !r.on || !r.id) continue
     const key = 'eng:' + r.id, S = st(key)
+    // a plant reading it uses has stopped arriving: judge nothing on a frozen value
+    if (['A', 'B', 'C', 'D'].some(k => r.vars && r.vars[k] && REG[r.vars[k]] && E.value(r.vars[k]) != null && !fresh(r.vars[k]))) {
+      hold.add(key)
+      continue
+    }
     const ev = E.engineered(r)
     if (ev.ok) {
       if (S.okSince == null) S.okSince = at
@@ -236,19 +303,84 @@ async function checkLoop(loop) {
     if (!S.on) {
       Object.assign(S, { on: true, since: at, sev: a.sev, a })
       await started(loop, L, key, a, at, 'start')
+      await saveState(loop.id, key, S)
     } else if (a.sev > S.sev) {
       S.sev = a.sev
       await started(loop, L, key, a, at, 'worse')
+      await saveState(loop.id, key, S)
     }
     S.a = a
+    S.cur = a.sev
+    S.seen = at
     await countDay(loop, L, key, a, at)
   }
   for (const [key, S] of L.state) {
-    if (S.on && !found.has(key)) {
+    if (!S.on || found.has(key)) continue
+    if (hold.has(key)) {
+      // no data: keep it on, unless the data has been gone so long that it is closed quietly
+      if (at - (+S.seen || at) < NO_DATA_CLEAR_MS) continue
       S.on = false
-      await cleared(loop, L, key, S, at)
+      await cleared(loop, L, key, S, at, true)
+      continue
     }
+    S.on = false
+    await cleared(loop, L, key, S, at)
   }
+  await ticketTimers(loop, L, at)
+}
+
+/* ------------------------------------------------------------ saved state */
+
+/** What of an alert's state is kept: plain data only (its rule and reading are looked up again when loaded). */
+function stateDoc(S) {
+  const a = S.a || {}
+  return {
+    on: !!S.on, since: S.since, sev: S.sev, cur: S.cur, seen: S.seen, eventId: S.eventId || null, eventStart: S.eventStart || null,
+    a: { kind: a.kind, sev: a.sev, name: a.name, equip: a.equip ?? null, tagId: a.tagId ?? null, v: a.v ?? null, msg: a.msg ?? null,
+      vals: a.vals || {}, V: a.V || null, comp: a.comp || null, ruleId: a.rule ? a.rule.id : null },
+  }
+}
+
+async function saveState(loopId, key, S) {
+  try {
+    await db.prepare(
+      `INSERT INTO alert_state (design_id, alert_key, doc, updated_at) VALUES (?,?,?,?)
+       ON DUPLICATE KEY UPDATE doc = VALUES(doc), updated_at = VALUES(updated_at)`
+    ).run(loopId, key.slice(0, 200), JSON.stringify(stateDoc(S)), new Date().toISOString())
+  } catch (error) {
+    console.error(`   !  alert state of ${loopId} ${key}: ${error.message}`)
+  }
+}
+
+async function dropState(loopId, key) {
+  try {
+    await db.prepare('DELETE FROM alert_state WHERE design_id = ? AND alert_key = ?').run(loopId, key.slice(0, 200))
+  } catch (error) {
+    console.error(`   !  alert state of ${loopId} ${key}: ${error.message}`)
+  }
+}
+
+/** The alerts that were on when the server stopped, ready to carry on. */
+async function loadState(loopId, engine) {
+  const state = new Map()
+  const rows = await db.prepare('SELECT alert_key, doc FROM alert_state WHERE design_id = ?').all(loopId)
+  const now = Date.now()
+  for (const row of rows) {
+    let S
+    try {
+      S = JSON.parse(row.doc)
+    } catch {
+      continue
+    }
+    if (!S || !S.on || !S.a) continue
+    const a = S.a
+    if (a.kind === 'eng') a.rule = engine.DOC.eng.rules.find(r => r && r.id === a.ruleId) || { id: a.ruleId, teams: [] }
+    if (a.tagId) a.t = engine.REG[a.tagId]
+    delete a.ruleId
+    S.seen = now // the readings get a fresh chance after the restart
+    state.set(row.alert_key, S)
+  }
+  return state
 }
 
 /* ----------------------------------------------------------------- events */
@@ -272,7 +404,8 @@ async function started(loop, L, key, a, at, what) {
   await email(loop, L, key, a, at, what)
 }
 
-async function cleared(loop, L, key, S, at) {
+async function cleared(loop, L, key, S, at, quiet = false) {
+  await dropState(loop.id, key)
   if (S.eventId) {
     await store(loop.id, { events: [{ id: S.eventId, rule: key.slice(4), start: S.eventStart, cleared: at }] })
     S.eventId = null
@@ -284,7 +417,8 @@ async function cleared(loop, L, key, S, at) {
   const fix = rows.map(r => ({ ...JSON.parse(r.doc), id: r.id, status: r.status })).filter(t => t.closedActive)
   if (fix.length) await store(loop.id, { tickets: fix.map(t => ({ ...t, closedActive: null })) })
   const R = L.engine.DOC.route || {}
-  if (R.set && R.set.cleared && S.a) await email(loop, L, key, S.a, at, 'clear')
+  // "Back to normal" only for what was emailed when it started (engineered, or Critical), and only when seen to come back
+  if (!quiet && R.set && R.set.cleared && S.a && (S.a.kind === 'eng' || +S.sev >= 3)) await email(loop, L, key, S.a, at, 'clear')
 }
 
 /* ------------------------------------------------------------------ email */
@@ -377,7 +511,7 @@ async function email(loop, L, key, a, at, what) {
     sent = reply.sent || []
     refused = reply.refused || {}
     const n = Object.keys(refused).length
-    status = sent.length ? `sent by SandMan to ${sent.length}${n ? ` · not to ${n}` : ''}` : 'not sent'
+    status = sent.length ? `sent by ${reply.via || 'SandMan'} to ${sent.length}${n ? ` · not to ${n}` : ''}` : 'not sent'
   } catch (error) {
     status = `not sent: ${error.message}`
   }
@@ -417,7 +551,7 @@ function dayLine(rec, d) {
 
 /** While an alert is active: count the day, and add to / reopen / open its ticket (the studio's tkHit). */
 async function countDay(loop, L, key, a, at) {
-  if (a.kind !== 'eng' && a.sev < 3) return // only what is emailed makes tickets
+  if (a.kind !== 'eng' && a.sev < 2) return // Warning or worse counts ticket days, as the studio (emails stay Critical only)
   const DOC = L.engine.DOC
   const T = DOC.tk || {}
   const set = { days: 3, owner: 'Maintenance', ...(T.set || {}) }
@@ -498,26 +632,80 @@ async function countDay(loop, L, key, a, at) {
   await ticketMail(loop, L, tk, `[${prio}] Ticket ${tk.no} — ${tk.name}`, at)
 }
 
-/** A ticket opened / reopened: its owner team is told (as the studio's ticket emails). */
-async function ticketMail(loop, L, tk, subject, at) {
+/**
+ * Ticket deadlines with no screen needed (the studio's tkTimers, 27p-ticket-workflow.js): response time missed →
+ * escalated to the first team; fix time missed → to the second; a fixed ticket with no repeat in its verify days →
+ * closed. Screens leave these emails to the server, so the server sends them; `mailedEsc` records which went out.
+ */
+async function ticketTimers(loop, L, at) {
+  const rows = await db.prepare(
+    `SELECT * FROM alert_ticket WHERE design_id = ? AND status IN (${[...ACTIVE_TICKET, 'resolved'].map(() => '?').join(',')})`
+  ).all(loop.id, ...ACTIVE_TICKET, 'resolved')
+  if (!rows.length) return
+  const set = { esc1: 'Shift in-charge', esc2: 'Production head', verifyDays: 3, ...((L.engine.DOC.tk || {}).set || {}) }
+  const when = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+  for (const row of rows) {
+    let t
+    try {
+      t = { ...JSON.parse(row.doc), id: row.id, no: row.ticket_no, status: row.status }
+    } catch {
+      continue
+    }
+    let changed = false
+    if (t.status === 'resolved') {
+      if (t.verifyUntil && at > +t.verifyUntil) {
+        Object.assign(t, { status: 'closed', closedAt: at, closedBy: 'System', closeNote: `Verified — no repeat for ${set.verifyDays} days after the fix` })
+        t.hist = [...(t.hist || []), { t: at, by: 'System', text: `Closed — verified: the alert did not fire for ${set.verifyDays} days after the fix`, k: 'sys' }]
+        await store(loop.id, { tickets: [t] })
+      }
+      continue
+    }
+    const who = `${t.owner || '—'}${t.person ? ', ' + t.person : ''}`
+    const steps = [
+      { level: 1, due: +t.ackDue, applies: t.status === 'new', team: set.esc1,
+        hist: `Response time missed — escalated to ${set.esc1}`,
+        subject: `Escalated — ticket ${t.no} not acknowledged in time`,
+        lines: [`${t.name} (owner ${who}) was not acknowledged by ${when(+t.ackDue)}.`] },
+      { level: 2, due: +t.fixDue, applies: t.status !== 'waiting', team: set.esc2,
+        hist: `Fix time missed — escalated to ${set.esc2}`,
+        subject: `Overdue ticket ${t.no}: ${t.name}`,
+        lines: [`${t.name} (owner ${who}) was not fixed by ${when(+t.fixDue)}.`] },
+    ]
+    for (const x of steps) {
+      if (!x.applies || !(x.due > 0) || at <= x.due || (+t.mailedEsc || 0) >= x.level) continue
+      if ((+t.esc || 0) < x.level) {
+        t.esc = x.level
+        t.hist = [...(t.hist || []), { t: at, by: 'System', text: x.hist, k: 'esc' }]
+      }
+      t.mailedEsc = x.level
+      changed = true
+      // a deadline that passed long ago (the server was off) is marked, not emailed days late
+      if (at - x.due <= LATE_ESCALATION_MS) await ticketMail(loop, L, t, x.subject, at, { team: x.team, lines: x.lines })
+    }
+    if (changed) await store(loop.id, { tickets: [t] })
+  }
+}
+
+/** A ticket opened / reopened / escalated: its owner team (or the escalation team) is told, as the studio's ticket emails. */
+async function ticketMail(loop, L, tk, subject, at, { team: teamName = tk.owner, lines: extra = null } = {}) {
   const T = teamsOf(L.engine.DOC)
-  const team = T.find(t => t.name === tk.owner)
+  const team = T.find(t => t.name === teamName || t.id === teamName)
   const to = emailsOf(team)
   if (!to.length) return
   const b = tk.equip ? L.engine.sandbox.B(tk.equip) : null
-  const text = [subject, '', `Ticket    : ${tk.no} · ${tk.name}`, `Equipment : ${b ? b.name : '—'}${tk.process ? ' · ' + tk.process : ''}`,
+  const text = [subject, '', ...(extra ? [...extra, ''] : []), `Ticket    : ${tk.no} · ${tk.name}`, `Equipment : ${b ? b.name : '—'}${tk.process ? ' · ' + tk.process : ''}`,
     `Owner     : ${tk.owner}`, `Priority  : ${tk.prio}`, '', 'When it fired:',
     ...(tk.hist || []).filter(h => h.k === 'trig').slice(-10).map(h => '  ' + h.text), '',
-    'Open the Tickets page in the Digital Loop to work on it and close it.'].join('\n')
+    'Open the Tickets page in Digital Loop to work on it and close it.'].join('\n')
   let status
   try {
     const reply = await sendMail({ foundry: String(loop.foundry_id), line: String(loop.line_id), to, subject, text })
-    status = (reply.sent || []).length ? `sent by SandMan to ${reply.sent.length}` : 'not sent'
+    status = (reply.sent || []).length ? `sent by ${reply.via || 'SandMan'} to ${reply.sent.length}` : 'not sent'
   } catch (error) {
     status = `not sent: ${error.message}`
   }
   await store(loop.id, {
-    mails: [{ id: 'mt' + at.toString(36) + Math.random().toString(36).slice(2, 6), t: at, ch: 'email', inst: tk.no, team: tk.owner, to, subject, text, status, by: 'server' }],
+    mails: [{ id: 'mt' + at.toString(36) + Math.random().toString(36).slice(2, 6), t: at, ch: 'email', inst: tk.no, team: teamName, to, subject, text, status, by: 'server' }],
   })
 }
 

@@ -1,4 +1,4 @@
-import { canAdminister, canAdminCard } from './session.mjs'
+import { canAdminister, canAdminCard, session } from './session.mjs'
 import * as designs from './designs.mjs'
 import * as studio from './studio.mjs'
 import * as kpi from './kpi.mjs'
@@ -74,6 +74,8 @@ const GROUPS = [
       { id: 'teams', access: 'teams', icon: 'teams', title: 'Teams & emails', text: 'Teams, people and their email addresses', run: ['asOpen', 1] },
       { id: 'who', access: 'who_gets_emails', icon: 'mail', title: 'Who gets emails', text: 'Choose which team is told for each process zone', run: ['asOpen', 2] },
       { id: 'log', access: 'sent_emails', icon: 'sent', title: 'Sent emails', text: 'Everything queued and sent, with time and status', run: ['rtOpen', 'log'] },
+      // Not in ORBIX: one test email, to prove the mail account works (asked for; same access as Sent emails).
+      { id: 'mtest', access: 'sent_emails', icon: 'mail', title: 'Test email', text: 'Send one test email to check that email goes out', test: true },
     ],
   },
   {
@@ -290,6 +292,7 @@ function paintStats() {
     teams: [o.teamsMail < o.teams ? pill('warn', `${o.teams - o.teamsMail} without email`) : pill('ok', 'Complete'), `${o.teams} teams`],
     who: [pill('ok', 'Routed'), `${o.zones} zones`],
     log: [o.queued ? pill('info', `${o.queued} queued`) : pill('ok', 'Up to date'), `${o.mailWeek} sent this week`],
+    mtest: mailStat(),
     tickets: [o.late ? pill('bad', `${o.late} overdue`) : pill('ok', 'On time'), `${o.open} open${o.late ? ` · ${o.late} late` : ''}`],
     hist: [o.unacked ? pill('bad', `${o.unacked} not acknowledged`) : pill('ok', 'All acknowledged'), `${o.active} active now`],
     kpadm: [o.kpis ? pill('ok', `${o.kpiOn} monitoring`) : pill('warn', 'None yet'), `${o.kpis} KPIs · ${o.kpis - o.kpiOn} ${o.kpis - o.kpiOn === 1 ? 'draft' : 'drafts'}`],
@@ -528,6 +531,10 @@ function openCard(card) {
     openTrace(card)
     return
   }
+  if (card.test) {
+    openMailTest(card)
+    return
+  }
   if (card.tickets) {
     // The Tickets page is part of the publish view; go there and open it.
     close().then(() => {
@@ -588,6 +595,83 @@ function openTrace(card) {
   }
   view.querySelector('iframe').src = `sandman/orbix/trace.html?loop=${encodeURIComponent(designs.current?.id || 'demo')}&t=${Date.now()}`
   page.querySelectorAll('.ox-view').forEach(v => v.classList.toggle('on', v === view))
+}
+
+/* ------------------------------------------------------------ test email ---
+ *
+ * Not in ORBIX: one fixed test email to any one address, so whoever sets up a
+ * plant can see that email goes out before an alert depends on it. The server
+ * writes the text (POST /alerts/email/test) and answers what happened, with
+ * the mail server's own reason when it refused.
+ */
+
+/** The card's status: how email leaves now (asked once a minute). */
+let mailSeen = { at: 0, text: null }
+function mailStat() {
+  if (Date.now() - mailSeen.at > 60000) {
+    mailSeen.at = Date.now()
+    api.get('/alerts/email/status')
+      .then(s => { mailSeen.text = s.via === 'Digital Loop' ? ['ok', 'Digital Loop', `From ${s.from}`] : ['info', 'Through SandMan', 'SandMan\'s mail server'] })
+      .catch(() => { mailSeen.text = ['warn', 'Unknown', 'Could not ask the server'] })
+  }
+  const t = mailSeen.text || ['info', 'Checking', 'How email is sent']
+  return [pill(t[0], t[1]), t[2]]
+}
+
+/** Test email: a popup over Administration, not a page of its own. */
+function openMailTest(card) {
+  $('#dlMailTestPop')?.remove()
+  const pop = document.createElement('div')
+  pop.id = 'dlMailTestPop'
+  pop.className = 'dl-mtest-pop'
+  pop.innerHTML = `
+    <div class="dl-mtest" role="dialog" aria-modal="true" aria-labelledby="dlMtTitle">
+      <div class="dl-mtest-hd"><h2 id="dlMtTitle">${esc(card.title)}</h2><button type="button" class="dl-mtest-x" data-mt-close aria-label="Close" title="Close">✕</button></div>
+      <label for="dlMtTo">Send a test email to</label>
+      <div class="dl-mtest-row">
+        <input id="dlMtTo" type="email" autocomplete="email" placeholder="name@company.com">
+        <button type="button" class="dl-mtest-send" data-mt-send>Send test email</button>
+      </div>
+      <p class="dl-mtest-note">Checks that alert, ticket and maintenance emails can be delivered. Sends one short email to any address.</p>
+      <div class="dl-mtest-out" data-mt-out aria-live="polite"></div>
+    </div>`
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onKey) }
+  const onKey = event => { if (event.key === 'Escape') close() }
+  document.addEventListener('keydown', onKey)
+  pop.addEventListener('mousedown', event => { if (event.target === pop) close() })
+  pop.querySelector('[data-mt-close]').onclick = close
+  const input = pop.querySelector('#dlMtTo')
+  const out = pop.querySelector('[data-mt-out]')
+  const send = pop.querySelector('[data-mt-send]')
+  const go = async () => {
+    const to = input.value.trim()
+    if (!to) { input.focus(); return }
+    send.disabled = true
+    out.className = 'dl-mtest-out'
+    out.textContent = `Sending to ${to}…`
+    try {
+      const r = await api.post('/alerts/email/test', { to, line: designs.current ? designs.lineIdOf(designs.current) : undefined })
+      const why = Object.entries(r.refused || {})
+      if (r.sent && r.sent.length) {
+        out.className = 'dl-mtest-out ok'
+        out.textContent = `Sent to ${r.sent.join(', ')}. Check the inbox (and spam) for "Digital Loop test email".`
+      } else {
+        out.className = 'dl-mtest-out bad'
+        out.textContent = `Not sent: ${why.map(([address, reason]) => `${address} — ${reason}`).join('; ') || 'no reason given'}`
+      }
+    } catch (error) {
+      out.className = 'dl-mtest-out bad'
+      out.textContent = `Not sent: ${error.message}`
+    } finally {
+      send.disabled = false
+    }
+  }
+  send.onclick = go
+  input.onkeydown = event => { if (event.key === 'Enter') go() }
+  input.value = session.user?.email || ''
+  document.body.append(pop)
+  input.focus()
+  input.select()
 }
 
 /** The dialogs' own "Done" closes the dialog; here the bar's ‹ does that. */

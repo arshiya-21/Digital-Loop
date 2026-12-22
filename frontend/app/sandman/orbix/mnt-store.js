@@ -565,7 +565,7 @@
     },
   }
 
-  /* The module's emails ("All materials available", "Material shortage"): sent by SandMan's mail server. */
+  /* The module's emails ("All materials available", "Material shortage"): sent by the Digital Loop server (services/mailer.js). */
   window.ORBIX_MAIL = function (message) {
     if (DEMO) return
     call('POST', '/mail', message).catch(function (e) { console.warn('ORBIX maintenance: email not sent', e) })

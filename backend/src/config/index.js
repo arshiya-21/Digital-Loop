@@ -218,6 +218,38 @@ export const config = {
   },
 
   /**
+   * Digital Loop's own outgoing mail (alerts, tickets, maintenance).
+   *
+   * With a host set, every email is sent from here, by SMTP, and only to
+   * addresses saved in the line's own setup (services/mailer.js). With none,
+   * emails still go through SandMan's /notify as before, so an install that
+   * has not been given a mail account keeps emailing.
+   *
+   * Port 465 is implicit TLS; any other port starts plain and upgrades with
+   * STARTTLS. The password is never printed or logged.
+   */
+  smtp: {
+    host: process.env.DL_SMTP_HOST || '',
+    port: Number(process.env.DL_SMTP_PORT) || 465,
+    secure: process.env.DL_SMTP_SECURE
+      ? /^(1|true|yes)$/i.test(process.env.DL_SMTP_SECURE)
+      : (Number(process.env.DL_SMTP_PORT) || 465) === 465,
+    user: process.env.DL_SMTP_USER || '',
+    password: process.env.DL_SMTP_PASSWORD || '',
+    /** The From address; the account itself when not set. */
+    from: process.env.DL_SMTP_FROM || process.env.DL_SMTP_USER || '',
+    /** Emails per foundry per hour, as SandMan capped them. */
+    perHour: Number(process.env.DL_SMTP_PER_HOUR) || 300,
+    /**
+     * Check the mail server's certificate. Always, except on a developer PC
+     * whose antivirus intercepts mail connections and re-signs them (Avast's
+     * Mail Shield does): there DL_SMTP_TLS_VERIFY=0 lets a local test send.
+     * Never on a server — the startup line warns when it is off.
+     */
+    verifyTls: !/^(0|false|no)$/i.test(process.env.DL_SMTP_TLS_VERIFY || ''),
+  },
+
+  /**
    * A redeemed launch lasts a shift, then you go back through SandMan.
    *
    * Long enough that nobody is thrown out mid-shift, short enough that a

@@ -67,6 +67,7 @@ function lock(reason) {
   if (!screen) return
   // Not loading any more: the ORBIX mark stops turning and the reason is the message.
   screen.classList.add('dl-failed')
+  // the loader stops: the arcs stand still (see #dlLocked.dl-failed in sandman.css)
   $('#dlLockedReason').textContent = reason
 }
 
@@ -500,7 +501,7 @@ async function opening(work) {
     cover = document.createElement('div')
     cover.id = 'oxLoad'
     cover.className = 'done'
-    cover.innerHTML = '<div><img src="sandman/orbix/ox-mark.png" alt=""><span>Opening Digital Twin…</span></div>'
+    cover.innerHTML = '<div><span class="ox-spin" aria-hidden="true"><img src="sandman/orbix/ox-load-body.svg" alt=""><img class="ox-arc" src="sandman/orbix/ox-load-arcs.svg" alt=""></span><span>Opening Digital Twin…</span></div>'
     document.body.append(cover)
   }
   cover.classList.remove('done')

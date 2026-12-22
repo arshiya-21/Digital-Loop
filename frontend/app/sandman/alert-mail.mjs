@@ -1,13 +1,13 @@
 /**
- * Alert and ticket emails, sent through SandMan.
+ * Alert and ticket emails.
  *
  * The studio decides who is told (Administration › Teams & emails and Who gets
  * emails; the Critical-only rule; the repeat minutes) and queues one email per
  * alert in the loop's outbox — `engDoc().outbox`, entries `{ ch: 'email', to,
  * subject, text, status: 'queued for the server' }`. This picks those up and
- * posts each to `/api/v1/alerts/email`; the server hands it to SandMan, whose
- * own mail server sends it. No mail settings or passwords are anywhere in
- * Digital Loop.
+ * posts each to `/api/v1/alerts/email`; the server sends it with Digital
+ * Loop's own mail account when one is set (DL_SMTP_HOST), otherwise through
+ * SandMan's mail server. No mail settings reach the browser.
  *
  * Only in the Publish view. In Simulate, tags that are not linked to the plant
  * still run on invented values, and an invented value must never become a real
@@ -15,7 +15,7 @@
  * saved in the loop file is history, not a message waiting to go out.
  *
  * The outcome is written back on the entry, so Administration › Sent log shows
- * "sent by SandMan", "not sent: …" per address.
+ * "sent by Digital Loop" (or "by SandMan"), "not sent: …" per address.
  */
 import { api } from './api.mjs'
 import { peek } from './studio.mjs'
@@ -56,7 +56,7 @@ async function sendQueued(lineOf) {
         o.status = answer.duplicate
           ? 'already sent from another screen'
           : answer.sent.length
-            ? `sent by SandMan to ${answer.sent.length}${refused.length ? ` · not to ${refused.length}` : ''}`
+            ? `sent by ${answer.via || 'SandMan'} to ${answer.sent.length}${refused.length ? ` · not to ${refused.length}` : ''}`
             : 'not sent'
         o.sent = answer.sent
         if (refused.length) o.refused = Object.fromEntries(refused)

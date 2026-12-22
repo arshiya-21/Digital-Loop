@@ -39,7 +39,11 @@
   #dlLocked:not(.dl-stage2):not(.dl-failed) #dlLockedReason,
   #dlLocked:not(.dl-stage2):not(.dl-failed) h1,
   #dlLocked:not(.dl-stage2):not(.dl-failed) .dl-locked-eyebrow { visibility: hidden }
-  #dlLocked .ox-load-mark { display: block; width: 84px; height: 84px; margin: 0 auto; animation: oxSpin 1.5s cubic-bezier(.65,.05,.35,.95) infinite }
+  #dlLocked .ox-load-mark { display: block; width: 84px; height: 84px; margin: 0 auto }
+  /* the loader: the infinity stands still, the arcs turn on the compositor, so they keep turning while the page is busy loading */
+  .ox-spin { position: relative; display: block } .ox-spin img { position: absolute; inset: 0; width: 100%; height: 100% }
+  .ox-spin .ox-arc { transform-origin: 51.11% 50.08%; animation: oxArc 1.4s linear infinite; will-change: transform }
+  @keyframes oxArc { to { transform: rotate(360deg) } }
   @keyframes oxSpin { to { transform: rotate(360deg) } }
   #dlLocked {
     position: fixed; inset: 0; z-index: 9000; display: flex;
@@ -62,11 +66,11 @@
   This screen says what happened and nothing else.
 -->
 <div id="dlLocked" class="dl-locked-screen">
-  <div class="ox-load-hb" aria-hidden="true"><img src="sandman/orbix/ox-mark.png" alt=""></div>
+  <div class="ox-load-hb" aria-hidden="true"><img src="sandman/orbix/ox-inf.svg" alt=""></div>
   <div class="dl-locked-card">
     <span class="dl-locked-eyebrow">SANDMAN</span>
     <h1>Digital Loop</h1>
-    <img class="ox-load-mark" src="sandman/orbix/ox-mark.png" alt="" aria-hidden="true">
+    <span class="ox-load-mark ox-spin" aria-hidden="true"><img src="sandman/orbix/ox-load-body.svg" alt=""><img class="ox-arc" src="sandman/orbix/ox-load-arcs.svg" alt=""></span>
     <p id="dlLockedReason">Opening Digital Twin…</p>
   </div>
 </div>

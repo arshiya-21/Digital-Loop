@@ -92,7 +92,7 @@ function build() {
   rail.setAttribute('aria-label', 'MyOrbix modules')
   rail.innerHTML = `
     <div class="ox-rtop">
-      <span class="ox-rmk" aria-label="MyOrbix by MPM Infosoft"><img src="sandman/orbix/ox-mark.png" alt=""><span class="oxw"><img class="oxwl" src="sandman/orbix/myorbix-word-light.png" alt="MyOrbix by MPM Infosoft" width="1350" height="327"></span></span>
+      <span class="ox-rmk" aria-label="MyOrbix by MPM Infosoft"><img src="sandman/orbix/ox-inf.svg" alt=""><span class="oxw"><img class="oxwl" src="sandman/orbix/myorbix-word-light.png" alt="MyOrbix by MPM Infosoft" width="1350" height="327"></span></span>
       <button type="button" class="ox-rcol" id="oxRailBtn">${nav.icon('menu')}</button>
     </div>
     <div class="ox-place" id="oxPlace" title="">

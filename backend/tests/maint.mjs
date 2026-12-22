@@ -28,8 +28,11 @@ const SM_USERS = [
 let usersAsked = 0, usersBody = null
 const sandman = createServer(async (q, r) => {
   if (q.url.endsWith('/users')) { usersAsked++; let s = ''; for await (const c of q) s += c; usersBody = JSON.parse(s || '{}') }
+  // /notify answers as SandMan does: every address sent.
+  let notified = null
+  if (q.url.endsWith('/notify')) { let s = ''; for await (const c of q) s += c; notified = { sent: JSON.parse(s || '{}').to || [], refused: {} } }
   r.writeHead(200, { 'content-type': 'application/json' })
-  r.end(q.url.endsWith('/users') ? JSON.stringify({ users: SM_USERS }) : '{"ok":true,"service":"sandman"}')
+  r.end(q.url.endsWith('/users') ? JSON.stringify({ users: SM_USERS }) : notified ? JSON.stringify(notified) : '{"ok":true,"service":"sandman"}')
 })
 await new Promise(d => sandman.listen(SM, d))
 const errs = []
@@ -117,11 +120,13 @@ check('a user disabled in SandMan is not added there', !mu.some(u => u.sm === 'g
 await call(ADMIN, 'PUT', `${M}/docs/kv/orbix-mnt-v2`, { data: { mats: [], users: mu.map(u => u.sm === 'arun.p' ? { ...u, role: 'tech' } : u).concat([{ name: 'Priya K', email: 'old@x.y', role: 'store', active: true }]) } })
 SM_USERS.push({ id: 'priya.k', name: 'Priya K', email: 'priya@example.com', designation: 'Store', department: 'Stores', enabled: true })
 SM_USERS.find(u => u.id === 'meena.s').enabled = false
+SM_USERS.find(u => u.id === 'new.joiner').email = 'new.joiner@example.com'
 await call(ADMIN, 'POST', `${M}/sandman-users`)
 mu = await invUsers()
 check('a refresh keeps the role given in Digital Loop', mu.find(u => u.sm === 'arun.p')?.role === 'tech', mu)
-check('someone already listed by name is linked, keeps their role and gets SandMan\'s email',
-  mu.filter(u => u.name === 'Priya K').length === 1 && mu.find(u => u.name === 'Priya K').sm === 'priya.k' && mu.find(u => u.name === 'Priya K').role === 'store' && mu.find(u => u.name === 'Priya K').email === 'priya@example.com', mu)
+check('someone already listed by name is linked, keeps their role and keeps the email saved in Digital Loop',
+  mu.filter(u => u.name === 'Priya K').length === 1 && mu.find(u => u.name === 'Priya K').sm === 'priya.k' && mu.find(u => u.name === 'Priya K').role === 'store' && mu.find(u => u.name === 'Priya K').email === 'old@x.y', mu)
+check('SandMan\'s email fills one Digital Loop does not have', mu.find(u => u.sm === 'new.joiner')?.email === 'new.joiner@example.com', mu)
 check('a user later disabled in SandMan becomes inactive, not removed', mu.find(u => u.sm === 'meena.s')?.active === false, mu)
 SM_USERS.find(u => u.id === 'meena.s').enabled = true
 await call(ADMIN, 'POST', `${M}/sandman-users`)

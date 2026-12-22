@@ -90,7 +90,11 @@ const server = app.listen(config.port, () => {
   // Maintenance: raise PM work orders from PM plans when they fall due, around the clock (services/maint-pm.js).
   const pmChecker = startPmChecker(db)
   process.once('exit', () => { clearTimeout(pmChecker.first); clearInterval(pmChecker.timer) })
-  console.log(`\nDigital Loop  http://localhost:${config.port}${config.basePath}\n`)
+  console.log(`\nDigital Loop  http://localhost:${config.port}${config.basePath}`)
+  console.log(config.smtp.host
+    ? `Email         sent by Digital Loop from ${config.smtp.from} (${config.smtp.host}:${config.smtp.port})` +
+      (config.smtp.verifyTls ? '\n' : '\n              ⚠ DL_SMTP_TLS_VERIFY=0: the mail server\'s certificate is not checked.\n')
+    : 'Email         sent through SandMan (no DL_SMTP_HOST set)\n')
 
   if (!process.env.DL_VERBOSE) return
 

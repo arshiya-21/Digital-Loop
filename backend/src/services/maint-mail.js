@@ -1,7 +1,8 @@
-import { sendMail } from './sandman.js'
+import { sendMail } from './mailer.js'
 
 /**
- * MAINTENANCE EMAIL — the module's emails, sent through SandMan's mail server.
+ * MAINTENANCE EMAIL — the module's emails, sent by services/mailer.js (Digital
+ * Loop's own mail account when one is set, otherwise SandMan's mail server).
  *
  * Used by the page (POST /api/v1/maint/:loop/mail) and by the server's stock
  * check (maint-stock.js), so both share one duplicate guard and one hourly cap.
@@ -47,8 +48,11 @@ export async function sendMaintMail(loop, { event, to, subject, body, wo }) {
   mailed.set(loop.id, { hour, count: count + 1 })
   try {
     const reply = await sendMail({ foundry: String(loop.foundry_id), line: String(loop.line_id), to: list, subject: title, text })
-    return { sent: reply.sent || [], refused: reply.refused || {} }
+    // Nobody reached: the same email may be tried again straight away (a reassign, the next stock check).
+    if (!(reply.sent || []).length) recent.delete(same)
+    return { sent: reply.sent || [], refused: reply.refused || {}, via: reply.via }
   } catch (error) {
+    recent.delete(same)
     return { sent: [], refused: {}, error: error.message }
   }
 }

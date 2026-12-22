@@ -20,7 +20,7 @@
  *     loop on the server too;
  *   - the studio is the page around the frame (ORBIX_STUDIO()), so the
  *     equipment list fills from the loop's machines;
- *   - emails go through SandMan's mail server (ORBIX_MAIL);
+ *   - emails go out through the Digital Loop server (ORBIX_MAIL);
  *   - nothing writes sample data into a real loop: the machine clean-up, the
  *     sample specifications, the sample SOP PDFs, "Load sample foundry data"
  *     and "Restore sample data" are for the demo loop only;
@@ -110,7 +110,7 @@ swap('  var EMB=false; try{EMB=window.parent!==window}catch(e){EMB=true}\n',
 swap("try{const api=((parent&&parent.ORBIX_CONFIG)||window.ORBIX_CONFIG||{}).mailApi;if(api)fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:k,to,subject:subj,body,wo})}).catch(()=>{})}catch(e){}",
   'try{if(window.ORBIX_MAIL)window.ORBIX_MAIL({event:k,to,subject:subj,body,wo})}catch(e){}')
 swap('   If ORBIX_CONFIG.mailApi is set, they are also posted there to be sent. */',
-  '   In Digital Loop they are also sent by SandMan\'s mail server (ORBIX_MAIL, mnt-store.js). */')
+  '   In Digital Loop they are also sent by the Digital Loop server (ORBIX_MAIL, mnt-store.js). */')
 
 /* ---------------------------------------------------- sample data: demo --*/
 

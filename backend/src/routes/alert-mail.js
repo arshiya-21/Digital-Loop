@@ -1,21 +1,24 @@
 import { createRouter } from '../utils/router.js'
-import { badRequest } from '../utils/errors.js'
+import { badRequest, forbidden } from '../utils/errors.js'
 import { rateLimit } from '../utils/rate-limit.js'
-import { sendMail } from '../services/sandman.js'
+import { canAdminCard } from '../middleware/auth.js'
+import { sendMail, sendTestMail, mailStatus } from '../services/mailer.js'
 
 /**
- * `/api/v1/alerts/email` — alert and ticket emails, sent through SandMan.
+ * `/api/v1/alerts/email` — alert and ticket emails.
  *
  * The studio works out who is told (Administration › Teams & emails, Who gets
  * emails) and queues one email per alert in the loop's outbox. Each queued
- * email is posted here and handed to SandMan, which sends it with its own mail
- * server — this service holds no mail settings and no mail password.
+ * email is posted here and sent by services/mailer.js: by Digital Loop's own
+ * mail server when backend/.env names one (DL_SMTP_HOST), otherwise by
+ * SandMan's.
  *
- * What may be sent is fenced on both sides:
+ * What may be sent is fenced:
  *   - the foundry is the session's, never the caller's; the line must be one
  *     of the session's lines;
- *   - SandMan mails only addresses of its own enabled users of that foundry,
- *     and caps a foundry's emails per hour;
+ *   - Digital Loop mails only addresses saved in that line's setup (SandMan,
+ *     when it sends, only its own enabled users of the foundry), and caps a
+ *     foundry's emails per hour;
  *   - here: at most 50 addresses, a short subject and text, 30 emails a minute
  *     per caller.
  *
@@ -61,9 +64,40 @@ alertMail.post('/email', async ({ user, body, req }) => {
     return {
       sent: Array.isArray(answer.sent) ? answer.sent : [],
       refused: answer.refused && typeof answer.refused === 'object' ? answer.refused : {},
+      via: answer.via || 'SandMan',
     }
   } catch (error) {
     recent.delete(key) // not sent: let the next try go through
     throw error
   }
+})
+
+/**
+ * Administration › Test email. Who may: whoever may open Sent emails.
+ *
+ *   GET  /email/status   how email leaves now (Digital Loop's account or SandMan)
+ *   POST /email/test     { to } — one fixed test email to any one address
+ *
+ * The text is built by the server, never sent by the caller, so this cannot be
+ * used to email anybody anything else; and five a minute per person.
+ */
+const testLimit = rateLimit({ windowMs: 60_000, max: 5 })
+const mayTest = user => {
+  if (!canAdminCard(user, 'sent_emails')) throw forbidden('Test email needs "Sent emails" in your SandMan user access for Digital Loop.')
+}
+
+alertMail.get('/email/status', ({ user }) => {
+  mayTest(user)
+  return mailStatus()
+})
+
+alertMail.post('/email/test', async ({ user, body, req }) => {
+  mayTest(user)
+  testLimit(req, 'alert-mail-test:' + user.sandmanUserId)
+  const to = String(body?.to ?? '').trim()
+  if (!to) throw badRequest('invalid_field', '"to" is required.')
+  // Only one of the session's lines (SandMan, when it sends, checks the line belongs to the foundry).
+  const asked = String(body?.line ?? '')
+  const line = user.lines.some(l => l.id === asked) ? asked : String(user.lineId ?? user.lines[0]?.id ?? '')
+  return sendTestMail({ foundry: user.foundry.id, line, to, by: user.name || user.sandmanUserId })
 })

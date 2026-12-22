@@ -9,7 +9,7 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "check:layout": "node tests/layout-fit.mjs",
-    "test": "node --env-file-if-exists=.env tests/layout-fit.mjs && node --env-file-if-exists=.env tests/startup-test.mjs && node --env-file-if-exists=.env tests/poll-batching.mjs && node --env-file-if-exists=.env tests/chart-reads.mjs && node --env-file-if-exists=.env tests/api-test.mjs && node --env-file-if-exists=.env tests/machine-card.mjs && node --env-file-if-exists=.env tests/maint.mjs && node tests/maint-stock.mjs"
+    "test": "node --env-file-if-exists=.env tests/layout-fit.mjs && node --env-file-if-exists=.env tests/startup-test.mjs && node --env-file-if-exists=.env tests/poll-batching.mjs && node --env-file-if-exists=.env tests/chart-reads.mjs && node --env-file-if-exists=.env tests/api-test.mjs && node --env-file-if-exists=.env tests/machine-card.mjs && node --env-file-if-exists=.env tests/maint.mjs && node tests/maint-stock.mjs && node --env-file-if-exists=.env tests/mailer.mjs && node --env-file-if-exists=.env tests/alert-checker.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -18,6 +18,7 @@
     "express": "^5.1.0",
     "mssql": "^12.7.4",
     "mysql2": "^3.24.5",
+    "nodemailer": "^7.0.13",
     "pg": "^8.23.1",
     "ssh2": "^1.17.0"
   },

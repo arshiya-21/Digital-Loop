@@ -123,7 +123,9 @@ async function takeSandmanPeople(loop, user) {
  * the stock-check emails read, matched by name. A SandMan user not listed yet
  * is added, active, with no role (a manager gives it); one already listed under
  * the same name is linked (`sm`, their SandMan username) and keeps role and
- * settings; name, email, designation and department follow SandMan; a user
+ * settings; name, designation and department follow SandMan, and its email
+ * only fills one Digital Loop does not have (the email saved here is the one
+ * Digital Loop sends to); a user
  * disabled in SandMan is made inactive (never removed). Returns how many are
  * listed from SandMan.
  */
@@ -163,6 +165,8 @@ async function intoMasterUsers(loopId, list, by) {
       // The role is never taken from SandMan: it is chosen here, in Digital Loop.
       for (const [from, to] of [['email', 'email'], ['designation', 'designation'], ['department', 'dept'], ['contact', 'phone']]) {
         const v = String(u?.[from] ?? '').trim()
+        // The email Digital Loop sends to is the one saved here: SandMan's only fills an empty one.
+        if (to === 'email' && String(next.email ?? '').trim()) continue
         if (v) next[to] = v.slice(0, 200)
       }
       delete next.department

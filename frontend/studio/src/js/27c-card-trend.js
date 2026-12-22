@@ -215,7 +215,7 @@ document.head.insertAdjacentHTML(
 .ccp-g span{font-weight:500;color:var(--muted,#5b6b7b)}
 .ccp-i{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:5px 8px;border-radius:5px;cursor:pointer}
 .ccp-i:hover,.ccp-i.act{background:rgba(31,111,235,.10)}
-.ccp-i.cur{box-shadow:inset 3px 0 0 #1f6feb}
+.ccp-i.cur{background:#eef4ff}
 .ccp-in{font:600 12.5px var(--sans)}
 .ccp-ii{font-size:11px;color:var(--muted,#5b6b7b);grid-column:1}
 .ccp-iv{grid-column:2;grid-row:1/3;align-self:center;font-size:12px}

@@ -51,6 +51,22 @@ Generate the two keys with:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
+**Email.** To have Digital Loop send its own alert, ticket and maintenance
+emails, add its mail account. Without `DL_SMTP_HOST` they go through SandMan's
+mail server instead.
+
+```ini
+DL_SMTP_HOST=smtpout.secureserver.net
+DL_SMTP_PORT=587
+DL_SMTP_USER=info@sandman.co.in
+DL_SMTP_PASSWORD=<the account's password>
+```
+
+Digital Loop then emails only addresses saved in that line's setup:
+Maintenance › Master Data users, the email alerts' extra addresses and the alert
+teams. Every send is logged on the console (`✉  Digital Loop "…" sent 2 ·
+refused 1: a@b (reason)`).
+
 Everything else has a working default: `DL_DB_HOST` 127.0.0.1, `DL_DB_PORT`
 3306, `DL_DB_NAME` digital_loop, `PORT` 5000, `DL_BASE_PATH`
 /sandman/digitalloop. `.env.example` explains every setting.

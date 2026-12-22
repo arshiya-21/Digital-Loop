@@ -147,6 +147,9 @@ if (S.events){ const C=S.comm||[], mv=(k,name,to)=>{ if(S.events.some(e=>e.k===k
   mv('d7','Initial notice',['Plant Manager','Production Manager']); mv('npd','NPD announcement',['Plant Manager','Production Manager','Maintenance Manager']); }
 /* jobs already approved with a machine stop were agreed with production */`)
 
+// No coloured bar on the left of a selected item (Role & access list, PM plan rows): the highlight is enough.
+swap('.rc-i.on{background:#F3F8E8;box-shadow:inset 3px 0 0 #5F7B17}', '.rc-i.on{background:#F3F8E8}')
+swap('.pmx tr.pmx-r.on td:first-child{box-shadow:inset 3px 0 0 var(--pri)}', '', 2)
 swap('<!DOCTYPE html>','<!DOCTYPE html><!-- Ported from ORBIX mnt/legacy.html by frontend/studio/port-legacy.mjs — do not edit by hand. -->')
 
 if (misses.length) {
