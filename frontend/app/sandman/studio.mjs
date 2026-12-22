@@ -37,9 +37,17 @@ const fn = name => (typeof window[name] === 'function' ? window[name] : null)
  * that moved something leaves a feature switched off instead of breaking the
  * page.
  */
+/* One small reader per name, compiled once: compiling one on every call cost
+   about 150 ms while the plant opened. Each call still reads the value now. */
+const peekers = new Map()
 export function peek(name) {
+  let read = peekers.get(name)
+  if (!read) {
+    try { read = new Function(`return typeof ${name} === 'undefined' ? null : ${name}`) } catch { read = () => null }
+    peekers.set(name, read)
+  }
   try {
-    return new Function(`return typeof ${name} === 'undefined' ? null : ${name}`)()
+    return read()
   } catch {
     return null
   }

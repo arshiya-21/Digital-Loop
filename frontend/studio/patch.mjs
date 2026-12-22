@@ -567,7 +567,7 @@ function beep() {
 }`,
   },
   {
-    name: 'the Publish view makes the sound card through audioCtx',
+    name: 'the Publish view does not make the sound card while opening',
     file: join('js', '05-panels.js'),
     anchor: `  if (on) {
     if (!ACX) {
@@ -577,7 +577,7 @@ function beep() {
     }
     if (MODE`,
     replacement: `  if (on) {
-    audioCtx();
+    // no audioCtx() here: made on page load it stays suspended and cost ~170 ms of opening; the first gesture and each beep make it
     if (MODE`,
   },
   {

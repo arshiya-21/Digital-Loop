@@ -1317,6 +1317,8 @@ async function boot() {
     else await openLine(session.lineId || session.lines[0]?.id)
 
     unlock()
+    // Maintenance loads out of sight once the plant is up and the browser is idle: its first click is then instant.
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { try { maint.preload() } catch { /* opens on click instead */ } }, { timeout: 4000 }), 3000)
   } catch (error) {
     console.error('Opening the studio failed:', error)
     lock(

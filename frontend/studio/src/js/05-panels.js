@@ -1414,7 +1414,7 @@ function setPresent(on) {
   setFull(on, true);
   if (typeof PVIEW !== 'undefined') Object.assign(PVIEW, { manual: false, w: 0, h: 0 });
   if (on) {
-    audioCtx();
+    // no audioCtx() here: made on page load it stays suspended and cost ~170 ms of opening; the first gesture and each beep make it
     if (MODE !== 'monitor') setMode('monitor', true);
     SEL = null;
     // v8.3 — arrange the HMI panels for the screen's shape (temporary), then fit

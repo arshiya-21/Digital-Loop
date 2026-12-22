@@ -176,6 +176,26 @@ const stampOf = record =>
  * real record also clears whatever the simulation had seeded, so a chart of a
  * linked reading contains plant data and nothing else.
  */
+/*
+ * Text readings changed in this batch of records.
+ *
+ * `setTagText` redraws the whole plant for every reading it is given, and the
+ * first answer changes every text reading at once: on a real line that was a
+ * 3-second freeze, enough for the browser's "Page not responding". The texts
+ * are set as they arrive and the plant is redrawn once, by `flushText`.
+ */
+let textMoved = false
+const setText = (id, text) => {
+  const reg = peek('REG')
+  if (reg?.[id]) { reg[id].txt = text; textMoved = true; return }
+  window.setTagText?.(id, text)
+}
+function flushText() {
+  if (!textMoved) return
+  textMoved = false
+  try { window.renderAll?.() } catch { /* the studio redraws on its own timer too */ }
+}
+
 function writeRecord(id, record) {
   const values = VAL()
   if (!values) return false
@@ -207,7 +227,7 @@ function writeRecord(id, record) {
    */
   if (number === null) {
     const text = record.value == null ? '' : String(record.value)
-    if (typeof window.setTagText === 'function') window.setTagText(id, text)
+    if (typeof window.setTagText === 'function') setText(id, text)
     else slot.text = text
     // A pattern name is not a point on a chart. Anything the simulation left
     // in this reading's history before the first record arrived is not one
@@ -217,7 +237,7 @@ function writeRecord(id, record) {
     // Back to a number: clear any text this reading was showing, or the
     // studio would keep drawing the old string over the new value.
     delete slot.text
-    if (peek('REG')?.[id]?.txt) window.setTagText?.(id, '')
+    if (peek('REG')?.[id]?.txt) setText(id, '')
     slot.v = number
     slot.x = number
     // The simulation seeded 300 invented points. The first real record is
@@ -278,6 +298,7 @@ function restoreLastReadings(id, tries = 0) {
   }
   let any = false
   for (const [tag, record] of Object.entries(kept.values)) if (record && writeRecord(tag, record)) any = true
+  flushText()
   if (!any) return
   stale = true
   reason = `Showing the last reading from ${new Date(kept.at).toLocaleTimeString('en-GB')} while the plant is read.`
@@ -351,6 +372,7 @@ async function pollNow() {
         changed = true
       }
     }
+    flushText()
 
     if (changed) lastChangeAt = Date.now()
     if (!stale && loopId !== DEMO_LOOP) keepForNextTime(loopId, answer.values)

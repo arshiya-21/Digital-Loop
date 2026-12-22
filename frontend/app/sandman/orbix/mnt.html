@@ -480,7 +480,7 @@ const safeId=t=>String(t).trim().replace(/[^A-Za-z0-9_\-.~:@+]/g,'_').slice(0,80
 const clone=o=>JSON.parse(JSON.stringify(o));
 const STAGES=['Planned','Material check','Approval','Assigned','In progress','Closure review','Closed'];
 const ROLES=['Planner','Store','Maint. Manager','Technician','Technician','Maint. Manager',''];
-const STONE=['mute','warn','info','info','info','ok','ok'];
+const STONE=['mute','warn','appr','info','info','ok','ok'];
 const SAFE0='Isolate power and apply lock-out / tag-out (LOTO)';
 const SAFE1='Restore guards, remove LOTO and test run';
 const DEF_SET={techs:['S. Prakash','M. Suresh','K. Ravi'],areas:['Sand plant','Moulding','Melting','Fettling','Utilities'],
@@ -585,14 +585,14 @@ function planStatus(p){
   if(p.status==='pending')return['Pending approval','info'];
   if(p.status==='paused')return['Paused','mute'];
   const w=openWOfor(p.id);
-  if(w){const late=w.due&&diffD(w.due,today())<0;return[(late?'Overdue · ':'WO: ')+stageLabel(w),late||isShort(w)?'bad':STONE[w.stage]]}
+  if(w){const late=w.due&&diffD(w.due,today())<0;return[(late?'Overdue, '+stageLabel(w).toLowerCase():stageLabel(w)),late||isShort(w)?'hold':STONE[w.stage]]}
   const n=planNext(p);
-  if(n.days<0)return['Overdue '+(-n.days)+' d','bad'];
-  if(n.days<=7)return[n.days===0?'Due today':'Due in '+n.days+' d','warn'];
+  if(n.days<0)return['Overdue '+(-n.days)+' D','hold'];
+  if(n.days<=7)return[n.days===0?'Due today':'Due in '+n.days+' D','warn'];
   return['Up to date','ok'];
 }
 function isShort(w){return w.stage===1&&(w.spares||[]).some(s=>s.st==='Short')}
-function stageLabel(w){return w.stage<0?'Cancelled':isShort(w)?'Material check · Hold (shortage)':STAGES[w.stage]}
+function stageLabel(w){return w.stage<0?'Cancelled':isShort(w)?'On hold':STAGES[w.stage]}
 const stockKey=sp=>safeId(String(sp.sap||'').trim()||('n_'+String(sp.n||'').trim().toLowerCase()));
 function availOf(k){const st=S.stock[k];return st?Math.max(0,(+st.onHand||0)-(+st.reserved||0)):0}
 function sysLog(t){return{at:now(),by:'system',t}}
@@ -735,12 +735,12 @@ function woTabs(cur){const n=Object.values(S.wos).filter(isShort).length;
 function vShort(){
   if(!orbixO()&&!window.__ivSeed){window.__ivSeed=1;const fr=document.createElement('iframe');fr.src='about:blank';fr.style.cssText='position:absolute;width:1px;height:1px;opacity:0;border:0;left:-9999px';fr.setAttribute('aria-hidden','true');fr.onload=()=>setTimeout(()=>{render();fr.remove()},600);document.body.appendChild(fr)}
   const L=shortParts();
-  return `<div class="head"><div><div class="crumb">Asset Performance · Maintenance</div><h1>Work orders</h1><p class="sub">All work orders. PM work orders are created automatically from active plans; use New work order for repairs, breakdowns and one-off jobs.</p></div>
+  return `<div class="head"><div><div class="crumb">Asset Performance · Maintenance</div><h1>Work orders</h1></div>
     <div style="display:flex;gap:8px"><button class="btn2" data-act="go" data-v="load">▦ Workload view</button>${myRole()?'<button class="btn" data-act="newWO">+ New work order</button>':''}</div></div>
   ${woTabs('short')}
   ${matBar()}${L.length?shPanel():'<div class="card empty" style="padding:40px;text-align:center">No material shortages. Every open work order has its parts.</div>'}`}
 function shLine(s,w,i){const p=prqFor(s.sap||stockKey(s)),so=w&&S.form.so===w.id+'|'+i;
-  return `<div class="sh-l">${p?h(prqText(p)):'No PR / PO yet'}${shCan()?` · <button class="link" data-act="shOpen" data-c="${h(String(s.sap||stockKey(s)))}">Update shortage</button>`:''}${w&&shCan()&&w.stage===1?` · <button class="link" data-act="setF" data-k="so" data-val="${h(w.id+'|'+i)}">Resolve without store stock</button>`:''}</div>${so?`<div class="so-f"><select class="in" data-f="soM" aria-label="How it is resolved"><option value="Direct" ${S.form.soM!=='NotNeeded'?'selected':''}>Issued outside store (bought locally or issued directly)</option><option value="NotNeeded" ${S.form.soM==='NotNeeded'?'selected':''}>Not needed for this job</option></select><input class="in" data-f="soWhy" value="${h(S.form.soWhy||'')}" placeholder="Reason (goes in the history)" aria-label="Reason"><button class="btn2" data-act="spOut" data-id="${h(w.id)}" data-i="${i}">Confirm</button><button class="link" data-act="setF" data-k="so" data-val="">Cancel</button></div>`:''}`}
+  return `<div class="sh-l"><span class="shp">${p?h(prqText(p)):'No PR / PO yet'}</span>${shCan()?`<button class="link mp-a" data-act="shOpen" data-c="${h(String(s.sap||stockKey(s)))}">Update shortage</button>`:''}${w&&shCan()&&w.stage===1?`<button class="link mp-a" data-act="setF" data-k="so" data-val="${h(w.id+'|'+i)}">Resolve without store stock</button>`:''}</div>${so?`<div class="so-f"><select class="in" data-f="soM" aria-label="How it is resolved"><option value="Direct" ${S.form.soM!=='NotNeeded'?'selected':''}>Issued outside store (bought locally or issued directly)</option><option value="NotNeeded" ${S.form.soM==='NotNeeded'?'selected':''}>Not needed for this job</option></select><input class="in" data-f="soWhy" value="${h(S.form.soWhy||'')}" placeholder="Reason (goes in the history)" aria-label="Reason"><button class="btn2" data-act="spOut" data-id="${h(w.id)}" data-i="${i}">Confirm</button><button class="link" data-act="setF" data-k="so" data-val="">Cancel</button></div>`:''}`}
 function shPanel(){const L=shortParts();if(!L.length)return '';const ed=shCan(),O=orbixO()||{},sup=c=>((O.mats||[]).find(m=>String(m.code)===String(c))||{}).sup||'',nW=Object.values(S.wos).filter(isShort).length,t=today();
   return `<div class="card sh-c"><div class="sh-hd"><div><b>Material shortages</b><span class="s m">${L.length} part${L.length>1?'s':''} short for ${nW} work order${nW>1?'s':''}. Stock goes to the highest priority first, then the earliest date; each work order moves to Approval automatically when its parts are free.</span></div><span class="s m" style="white-space:nowrap">${ed?'Update to enter SAP numbers and received quantity':'Read only for your role'}</span></div>
   <div class="tw"><table class="t sh-t"><thead><tr><th>Material</th><th class="r">Short</th><th>Waiting work orders · queue order</th><th>Needed by</th><th>SAP PR</th><th>SAP PO</th><th>Delivered</th><th class="r">Received</th><th>Status</th><th></th></tr></thead><tbody>
@@ -755,7 +755,7 @@ async function moveStock(w,mode){
     const n=Object.assign({},st,{reserved:Math.max(0,(+st.reserved||0)-q),updatedAt:now()});if(mode==='consume')n.onHand=Math.max(0,(+st.onHand||0)-q);
     S.stock[k]=n;await save('stock/'+k,n)}
 }
-function stageTone(w){return w.stage<0?'mute':isShort(w)?'bad':STONE[w.stage]}
+function stageTone(w){return w.stage<0?'mute':isShort(w)?'hold':STONE[w.stage]}
 function woLate(w){return w.stage>=0&&w.stage<6&&w.due&&diffD(w.due,today())<0}
 function nextNum(){
   const y=new Date().getFullYear(),re=new RegExp('^WO-'+y+'-(\\d+)$');let mx=0;
@@ -929,7 +929,7 @@ function vTechDash(){
     <div class="kpi"><div class="k">Submitted this month</div><div class="v">${done.length}</div><div class="d">for review or closed</div></div>
   </div>
   <section class="card">${open.length?`<div class="pad" style="padding-bottom:8px"><h2>To do</h2></div><div class="tw"><table class="t" style="min-width:640px"><thead><tr><th style="width:18%">Work order</th><th style="width:42%">Equipment · task</th><th style="width:18%">Planned</th><th style="width:22%">Status</th></tr></thead><tbody>
-    ${open.sort((a,b)=>diffD(a.planned||a.due,b.planned||b.due)).map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b style="color:#1f4e86">${h(w.num)}</b></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b><div class="s m">${h(w.task)} · ${fn(w.duration)} h${w.shutdown?' · shutdown':''}</div></td><td class="n s">${h(fd(w.planned||w.due))}${woLate(w)?`<div style="color:#b42318;font-weight:600">Overdue ${-diffD(w.due,today())} d</div>`:''}</td><td>${w.stage===3?chip('New · ready to start','info'):chip('In progress','warn')}</td></tr>`).join('')}
+    ${open.sort((a,b)=>diffD(a.planned||a.due,b.planned||b.due)).map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b style="color:#1f4e86">${h(w.num)}</b></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b><div class="s m">${h(w.task)} · ${fn(w.duration)} h${w.shutdown?' · shutdown':''}</div></td><td class="n s">${h(fd(w.planned||w.due))}${woLate(w)?`<div class="ovd">Overdue ${-diffD(w.due,today())} D</div>`:''}</td><td>${w.stage===3?chip('New · ready to start','info'):chip('In progress','warn')}</td></tr>`).join('')}
     </tbody></table></div>`:`<div class="empty">Nothing assigned to you right now.</div>`}</section>`;
 }
 function vDash(){
@@ -959,10 +959,11 @@ function vDash(){
   ].filter(x=>x[0]>0);
   const decN=decisions.reduce((a,x)=>a+x[0],0);
   // status donut
-  const SEG=[['Planned',at(0).length,'#6366F1'],['Material check',at(1).length,'#EA580C'],['Approval',at(2).length,'#8B5CF6'],['Assigned',at(3).length,'#0284C7'],['In progress',at(4).length,'#38BDF8'],['Closure review',at(5).length,'#059669']].filter(x=>x[1]>0);
+  /* Digital Loop: the deeper end of each stage card's colour, so the ring reads clearly */
+  const SEG=[['Planned',at(0).length,'#4F46E5'],['Material check',at(1).length,'#C2410C'],['Approval',at(2).length,'#7C3AED'],['Assigned',at(3).length,'#0369A1'],['In progress',at(4).length,'#0EA5E9'],['Closure review',at(5).length,'#047857']].filter(x=>x[1]>0);
   const tot=open.length||1;let acc=0;
   const R=58,C=2*Math.PI*R;
-  const gap=SEG.length>1?2.5:0;const arcs=SEG.map(([l,n,c])=>{const len=n/tot*C,s=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${c}" stroke-width="24" stroke-dasharray="${Math.max(0,len-gap)} ${C-Math.max(0,len-gap)}" stroke-dashoffset="${-acc}" transform="rotate(-90 80 80)"/>`;acc+=len;return s}).join('');
+  const gap=SEG.length>1?3:0;const arcs=SEG.map(([l,n,c])=>{const len=n/tot*C,s=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${c}" stroke-width="26" shape-rendering="geometricPrecision" stroke-dasharray="${Math.max(0,len-gap)} ${C-Math.max(0,len-gap)}" stroke-dashoffset="${-acc}" transform="rotate(-90 80 80)"/>`;acc+=len;return s}).join('');
   const mon=t.slice(0,7),doneM=wos.filter(w=>w.stage===6&&String(w.closedDate||'').slice(0,7)===mon).length;
   // upcoming 14 days (plans without an open job + open jobs not started)
   const up=act.map(p=>({p,n:planNext(p),w:openWOfor(p.id)})).filter(x=>x.n.days>=0&&x.n.days<=14&&(!x.w||x.w.stage<3)).sort((a,b)=>a.n.days-b.n.days).slice(0,6);
@@ -990,7 +991,7 @@ function vDash(){
   </div>
   <div class="od-row od-2">
     <section class="card"><div class="od-h sm"><h2>Maintenance status</h2><span class="sp"></span><span class="s m">open work by stage</span></div>
-      <div class="od-don"><svg viewBox="0 0 160 160" width="168" height="168" role="img" aria-label="${open.length} open work orders by stage"><circle r="${R}" cx="80" cy="80" fill="none" stroke="#EEF0F3" stroke-width="24"/>${arcs}<text x="80" y="80" text-anchor="middle" font-size="30" font-weight="700" fill="#18212B">${open.length}</text><text x="80" y="100" text-anchor="middle" font-size="12" fill="#5D6875">open jobs</text></svg>
+      <div class="od-don"><svg viewBox="0 0 160 160" width="200" height="200" role="img" aria-label="${open.length} open work orders by stage" text-rendering="geometricPrecision"><circle r="${R}" cx="80" cy="80" fill="none" stroke="#EEF0F3" stroke-width="26" shape-rendering="geometricPrecision"/>${arcs}<text x="80" y="80" text-anchor="middle" font-size="30" font-weight="700" fill="#18212B">${open.length}</text><text x="80" y="100" text-anchor="middle" font-size="12" fill="#5D6875">open jobs</text></svg>
       <div class="od-lg">${SEG.map(([l,n,c])=>`<div><i style="background:${c}"></i><span>${l}</span><b>${n}</b><em>${Math.round(n/tot*100)}%</em></div>`).join('')}</div></div>
       <div class="od-done"><i></i>Completed this month<b>${doneM}</b></div>
     </section>
@@ -1026,14 +1027,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')critClose()});
 document.addEventListener('scroll',critClose,true);
 /* 22 Dec (ORBIX): Equipment Status filter */
 const EQST=['Overdue','On hold','Work order open','Due soon','On schedule','No PM plan'];
-function eqWorst(e){const R={bad:0,hold:0.5,warn:1,info:2,mute:3,ok:4};return Object.values(S.plans).filter(p=>p.eqId===e.id).map(p=>({p,s:planStatus(p)})).sort((a,b)=>R[a.s[1]]-R[b.s[1]])[0]}
+function eqWorst(e){const R={bad:0,hold:0.5,warn:1,appr:2,info:2,mute:3,ok:4};return Object.values(S.plans).filter(p=>p.eqId===e.id).map(p=>({p,s:planStatus(p)})).sort((a,b)=>R[a.s[1]]-R[b.s[1]])[0]}
 function eqGroup(e){const w=eqWorst(e);if(!w)return 'No PM plan';const t=String(w.s[0]);return /hold/i.test(t)?'On hold':/overdue/i.test(t)?'Overdue':/^planned|progress|approval|assigned|closure|material/i.test(t)?'Work order open':/^due/i.test(t)?'Due soon':'On schedule'}
 function vEq(){
   const q=(S.q||'').toLowerCase();
   const allE=Object.values(S.eq), PORD=['Sand preparation','Sand muller','Moulding','Pouring','Shakeout','Return sand & cooling'], PROC=[...new Set(allE.map(e=>e.area||'Other'))].sort((a,b)=>((PORD.indexOf(a)+1)||99)-((PORD.indexOf(b)+1)||99)||a.localeCompare(b)), pf=S.form.eqp||'all';
   const sf=S.form.eqs||'all',inP=allE.filter(e=>pf==='all'||(e.area||'Other')===pf),SN={};inP.forEach(e=>{const g=eqGroup(e);SN[g]=(SN[g]||0)+1});
   const rows=inP.filter(e=>sf==='all'||eqGroup(e)===sf).filter(e=>!q||(e.tag+' '+e.name+' '+e.area).toLowerCase().includes(q)).sort((a,b)=>(a.area+a.tag).localeCompare(b.area+b.tag));
-  const rank={bad:0,warn:1,info:2,mute:3,ok:4};
+  const rank={bad:0,warn:1,appr:2,info:2,mute:3,ok:4};
   return `<div class="head"><div><div class="crumb">Asset Performance · Maintenance</div><h1>Equipment</h1><p class="sub">Every PM plan belongs to one equipment. Open an equipment to register or change its plans.</p></div>
     </div>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><div style="flex:0 1 360px"><input class="in" type="search" placeholder="Search tag, name or process" aria-label="Search equipment" value="${h(S.q)}" data-search="1"></div>
@@ -1220,9 +1221,9 @@ function jobEditors(f,withReadings){
   return `
   <div class="blk"><div class="blkh"><div><h3>Checklist <span class="cntb">${cl.length+2}</span></h3><p>Steps the technician ticks off, in order. Lock-out (LOTO) and the test run are added automatically.</p></div></div>
     <table class="t et"><thead><tr><th style="width:8%">#</th><th style="width:62%">Step</th><th style="width:14%">Type</th><th style="width:16%" class="r">Actions</th></tr></thead><tbody>
-      <tr class="fixedrow"><td class="n m">1</td><td class="m">${h(SAFE0)}</td><td><span class="tag">Safety</span></td><td class="r s m">Fixed</td></tr>
+      <tr class="fixedrow"><td class="n m">1</td><td class="m">${h(SAFE0)}</td><td><span class="chip hold">Safety</span></td><td class="r s m">Fixed</td></tr>
       ${cl.map((x,i)=>`<tr><td class="n">${i+2}</td><td style="color:#101828">${h(x)}</td><td><span class="chip mute">Task</span></td><td class="r"><span style="display:inline-flex;gap:2px">${arrow(-1,i,i===0)}${arrow(1,i,i===cl.length-1)}${xbtn('rmCheck',i,x)}</span></td></tr>`).join('')}
-      <tr class="fixedrow"><td class="n m">${cl.length+2}</td><td class="m">${h(SAFE1)}</td><td><span class="tag">Safety</span></td><td class="r s m">Fixed</td></tr>
+      <tr class="fixedrow"><td class="n m">${cl.length+2}</td><td class="m">${h(SAFE1)}</td><td><span class="chip hold">Safety</span></td><td class="r s m">Fixed</td></tr>
       <tr class="add"><td class="n m">+</td><td colspan="2"><input class="in" data-f="nc" data-enter="addCheck" value="${h(f.nc)}" aria-label="New checklist step" placeholder="New step — e.g. Check belt deflection 10–15 mm"></td><td class="r"><button class="btn2" data-act="addCheck">${add('Add')}</button></td></tr>
     </tbody></table>
     ${cl.length?'':'<div class="s m" style="padding:0 16px 14px">No task steps yet. Type a step above and press Add (or Enter). New steps go before the test run.</div>'}
@@ -1306,7 +1307,7 @@ function vMy(){
   const ws=mine();
   return `<div class="head"><div><div class="crumb">Technician</div><h1>My work</h1><p class="sub">Work orders assigned to you. Start the job, tick every step, record readings, then submit for closure.</p></div></div>
   ${ws.length?`<div class="card tw"><table class="t" style="min-width:640px"><thead><tr><th style="width:18%">Work order</th><th style="width:44%">Equipment · task</th><th style="width:18%">Planned</th><th style="width:20%">Stage</th></tr></thead><tbody>
-  ${ws.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b style="color:#1f4e86">${h(w.num)}</b></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b><div class="s m">${h(w.task)} · ${fn(w.duration)} h${w.shutdown?' · shutdown'+(+w.downtime?' '+fn(w.downtime)+' h':''):''}</div></td><td class="n s">${h(fd(w.planned||w.due))}${woLate(w)?`<div style="color:#b71c1c;font-weight:600">Overdue ${-diffD(w.due,today())} d</div>`:''}</td><td>${chip(w.stage===3?'Ready to start':'In progress',w.stage===3?'info':'warn')}</td></tr>`).join('')}
+  ${ws.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b style="color:#1f4e86">${h(w.num)}</b></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b><div class="s m">${h(w.task)} · ${fn(w.duration)} h${w.shutdown?' · shutdown'+(+w.downtime?' '+fn(w.downtime)+' h':''):''}</div></td><td class="n s">${h(fd(w.planned||w.due))}${woLate(w)?`<div class="ovd">Overdue ${-diffD(w.due,today())} D</div>`:''}</td><td>${chip(w.stage===3?'Ready to start':'In progress',w.stage===3?'info':'warn')}</td></tr>`).join('')}
   </tbody></table></div>`:`<div class="card empty">No work assigned to you right now.</div>`}`;
 }
 function wfRange(){
@@ -1327,10 +1328,10 @@ function stageInfo(w){
   if(w.stage===0)why=`<b>Planned.</b> ${w.planId?'Created automatically from PM plan "'+h(w.task)+'" ('+h(w.trigger)+').':'Raised manually as a '+h(w.kind)+' work order.'} Waiting for the Planner to release it ${w.spares.length?'to the store for a material check ('+w.spares.length+' part'+(w.spares.length>1?'s':'')+')':'for approval (no parts needed)'}.`;
   if(w.stage===1){const sh=w.spares.filter(s=>s.st==='Short'),rows=sh.length?sh:w.spares;
     const qPos=Object.values(S.wos).filter(x=>x.stage===1).sort(woSeq).findIndex(x=>x.id===w.id)+1,qN=Object.values(S.wos).filter(x=>x.stage===1).length,lc=S.mat&&S.mat.last;
-    why=`<div class="mh-h"><b class="${sh.length?'bad':''}">${sh.length?'On hold — material shortage':'Checking store stock'}</b><span>${sh.length?sh.length+' of '+w.spares.length+' short':'reserved when available'}</span></div>
-      <div class="mh-f" style="margin:0 0 6px">${prioChip(woPrio(w))} priority · ${qPos?'number '+qPos+' of '+qN+' in the material queue':''} · stock goes to higher priority first, then the earlier date</div>
-      <table class="mh-t"><thead><tr><th>Material</th><th>SAP code</th><th class="r">Need</th><th class="r">Free</th><th>Status</th></tr></thead><tbody>${w.spares.map(s=>{const bad=s.st==='Short',av=s.avail!=null&&s.avail>=0?s.avail:availOf(stockKey(s));return `<tr class="${bad?'bad':''}"><td>${h(s.n)}${bad&&s.by&&s.by.length?`<div class="s m by-s" style="font-weight:400">Reserved first by ${s.by.length===1?'1 other work order':s.by.length+' other work orders'} <span class="by-w">(higher priority or earlier date)</span><details class="by-d"><summary>Show which</summary>${s.by.map(n=>{const x=Object.values(S.wos).find(y=>y.num===n);return x?`<button class="link" data-act="openWO" data-id="${h(x.id)}">${h(n)}</button>`:h(n)}).join(', ')}</details></div>`:''}${bad?shLine(s,w,w.spares.indexOf(s)):''}${SP_DONE[s.st]?`<div class="s m" style="font-weight:400">${h(SP_DONE[s.st])}${s.outWhy?': '+h(s.outWhy):''}</div>`:''}</td><td class="n">${h(s.sap||'—')}</td><td class="n r">${h(s.q)}</td><td class="n r"><b>${bad?h(av):'—'}</b></td><td>${chip(bad?'Short':SP_DONE[s.st]||s.st||'Checking',bad?'bad':spOk(s)?'ok':'mute')}</td></tr>`}).join('')}</tbody></table>
-      ${sh.length?`<div class="mh-f">Store notified${sh[0].notifiedAt?' '+h(fdt(sh[0].notifiedAt)):''} ${w.shortNote?' · '+h(w.shortNote):''}</div><div class="mh-n">Moves to Approval automatically when the stock is in${matEvery()?' · stock re-checked every '+h(MAT_EVERY.find(x=>x[0]===matEvery())?.[1]||matEvery()+' min'):''}${lc?' · last check '+h(fdt(lc.at)):''}.</div>`:''}`;}
+    why=`<div class="mh-h"><b class="${sh.length?'bad':''}">${sh.length?'On hold: material shortage':'Checking store stock'}</b><span>${sh.length?sh.length+' of '+w.spares.length+' short':'reserved when available'}</span></div>
+      <div class="mh-f" style="margin:0 0 6px">${prioChip(woPrio(w))} priority${qPos?', number '+qPos+' of '+qN+' in the material queue':''}</div>
+      <div class="mp">${w.spares.map(s=>{const bad=s.st==='Short',av=s.avail!=null&&s.avail>=0?s.avail:availOf(stockKey(s)),L=bad&&s.by&&s.by.length?s.by:[];return `<div class="mp-i"><div class="mp-t"><b>${h(s.n)}</b><span class="${bad?'bad':spOk(s)?'ok':''}">${h(bad?'Short':SP_DONE[s.st]||s.st||'Checking')}</span></div><div class="mp-m">${s.sap?'SAP '+h(s.sap)+', ':''}${s.sap?'need':'Need'} ${h(s.q)}${bad?', <b>'+h(av)+' free</b>':''}</div>${L.length?`<details class="by-d"><summary>Reserved first by ${L.length===1?'1 other work order':L.length+' other work orders'}</summary>${L.map(n=>{const x=Object.values(S.wos).find(y=>y.num===n);return x?`<button class="link" data-act="openWO" data-id="${h(x.id)}">${h(n)}</button>`:h(n)}).join(', ')}</details>`:''}${bad?shLine(s,w,w.spares.indexOf(s)):''}${SP_DONE[s.st]&&s.outWhy?`<div class="mp-m">Reason: ${h(s.outWhy)}</div>`:''}</div>`}).join('')}</div>
+      ${sh.length?`<div class="mh-f">Store notified${sh[0].notifiedAt?' '+h(fdt(sh[0].notifiedAt)):''} ${w.shortNote?' · '+h(w.shortNote):''}</div><div class="mh-n">Moves to Approval automatically when the stock is in${lc?'. Last stock check '+h(fdt(lc.at)):''}.</div>`:''}`;}
   if(w.stage===2)why=`<b>Waiting for Maintenance Manager approval</b> and technician assignment. ${w.spares.length?'Material is ready ('+w.spares.map(s=>h(s.n)+': '+h(s.st)).join(', ')+').':'No parts needed.'}`;
   if(w.stage===3)why=`<b>Approved</b> by ${w.approvedBy?who(w.approvedBy):'the manager'} and assigned to <b>${h(techName(w))}</b> for ${h(fd(w.planned))}. Waiting for the technician to start.${w.shutdown?' Needs equipment shutdown'+(+w.downtime?' ('+fn(w.downtime)+' h downtime)':'')+'.':''}`;
   if(w.stage===4){const d=w.checklist.filter(c=>c.d).length,bad=(w.readings||[]).filter(r=>r.v!==''&&((r.min!==''&&r.min!=null&&+r.v<+r.min)||(r.max!==''&&r.max!=null&&+r.v>+r.max)));
@@ -1349,7 +1350,7 @@ function vWOs(){
   const kinds=[...new Set(all.map(w=>w.kind).filter(Boolean))];
   const stOpts=[['all','All stages'],['open','All open'],['late','Overdue'],['0','Planned'],['1','Material check'],['short','Hold (shortage)'],['2','Approval'],['3','Assigned'],['4','In progress'],['5','Closure review'],['closed','Closed'],['cancel','Cancelled']];
   const per=[['7','Last 7 days'],['15','Last 15 days'],['30','Last 30 days'],['60','Last 60 days'],['90','Last 90 days'],['month','This month'],['all','All dates'],['custom','Custom dates']];
-  return `<div class="head"><div><div class="crumb">Asset Performance · Maintenance</div><h1>${isTech?'My work orders':'Work orders'}</h1><p class="sub">${isTech?'Work orders assigned to <b>'+h(curTechName())+'</b>. New assignments appear here as soon as the manager approves them.':'All work orders. PM work orders are created automatically from active plans; use New work order for repairs, breakdowns and one-off jobs.'}</p></div>
+  return `<div class="head"><div><div class="crumb">Asset Performance · Maintenance</div><h1>${isTech?'My work orders':'Work orders'}</h1>${isTech?'<p class="sub">Work orders assigned to <b>'+h(curTechName())+'</b>. New assignments appear here as soon as the manager approves them.</p>':''}</div>
     <div style="display:flex;gap:8px"><button class="btn2" data-act="go" data-v="load">▦ Workload view</button>${myRole()?'<button class="btn" data-act="newWO">+ New work order</button>':''}</div></div>
   ${isTech?'':woTabs('wos')}
   <div class="card pad" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
@@ -1363,9 +1364,9 @@ function vWOs(){
   </div>
   <div class="s m" style="margin-bottom:8px">${rows.length} work order${rows.length===1?'':'s'} · due ${rg.from?'from '+h(fd(rg.from)):'any date'}${rg.to?' to '+h(fd(rg.to)):' onwards'}</div>
   <div class="card tw"><table class="t" style="min-width:820px"><thead><tr><th style="width:14%">Work order</th><th style="width:32%">Equipment · task</th><th style="width:13%">Due</th><th style="width:19%">Stage</th><th style="width:12%">Technician</th><th style="width:10%">Report</th></tr></thead><tbody>
-  ${rows.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b style="color:#1f4e86">${h(w.num)}</b>${isTech&&w.stage===3?' <span class="chip info" style="margin-left:4px">New</span>':''}<div class="s m" style="font-family:Inter,sans-serif">${h(w.kind)}</div></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b> <span class="n s m">${h(eqOf(w.eqId).tag)}</span><div class="s m">${h(w.task)} · ${h(w.trigger||(w.priority?w.priority+' priority':''))}</div></td><td class="n s">${h(fd(w.due))}${woLate(w)?`<div style="color:#b71c1c;font-weight:600">Overdue ${-diffD(w.due,today())} d</div>`:''}</td>
-    <td><span style="position:relative;display:inline-block;padding-right:${w.stage===1?'14px':'0'}">${chip(stageLabel(w),stageTone(w))}${w.stage===1?`<sup><button class="ib" data-tip="${h(w.id)}" aria-label="Material details for ${h(w.num)}">i</button></sup>`:''}</span></td>
-    <td>${h(techName(w)||'—')}</td><td>${(w.reports||[]).length?`<span class="rep">${repBtn(w.reports[w.reports.length-1],w.reports.length>1?'+'+(w.reports.length-1):'')}</span>`:'<span class="m">—</span>'}</td></tr>
+  ${rows.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b style="color:#1f4e86">${h(w.num)}</b>${isTech&&w.stage===3?' <span class="chip info" style="margin-left:4px">New</span>':''}<div class="s m" style="font-family:Inter,sans-serif">${h(w.kind)}</div></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b> <span class="n s m">${h(eqOf(w.eqId).tag)}</span><div class="s m">${h(w.task)} · ${h(w.trigger||(w.priority?w.priority+' priority':''))}</div></td><td class="n s">${h(fd(w.due))}${woLate(w)?`<div class="ovd">Overdue ${-diffD(w.due,today())} D</div>`:''}</td>
+    <td><span style="position:relative;display:inline-block;padding-right:14px">${chip(stageLabel(w),stageTone(w))}${true?`<sup><button class="ib" data-tip="${h(w.id)}" aria-label="Material details for ${h(w.num)}">i</button></sup>`:''}</span></td>
+    <td>${h(techName(w)||'')}</td><td>${(w.reports||[]).length?`<span class="rep">${repBtn(w.reports[w.reports.length-1],w.reports.length>1?'+'+(w.reports.length-1):'')}</span>`:'<span class="m"></span>'}</td></tr>
 `).join('')||`<tr><td colspan="6" class="empty">No work orders match these filters.</td></tr>`}
   </tbody></table></div>`;
 }
@@ -2088,7 +2089,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('a[href]'))return;
   const ibb=e.target.closest('.ib');if(ibb){e.preventDefault();e.stopPropagation();if(tipFor===ibb.dataset.tip&&tipEl.style.display==='block')hideTip();else showTip(ibb);return}
   if(!e.target.closest('.tip'))hideTip();
-  const el=e.target.closest('[data-act]');if(!el||!app.contains(el)||el.disabled)return;
+  const el=e.target.closest('[data-act]');if(!el||!(app.contains(el)||tipEl.contains(el))||el.disabled)return;
+  if(tipEl.contains(el)){hideTip();if(el.dataset.act==='setF'&&el.dataset.k==='so'){e.preventDefault();const v=el.dataset.val;A.openWO({id:v.split('|')[0]});setTimeout(()=>{S.form=S.form||{};S.form.so=v;render();const x=document.querySelector('.so-f');if(x)x.scrollIntoView({block:'center'})},60);return}if(el.dataset.act==='shOpen'){e.preventDefault();const c=el.dataset.c;A.go({v:'short'});setTimeout(()=>{A.shOpen({c})},60);return}}
   if(el.tagName==='TR'&&e.target.closest('button,a,input,select,label')&&e.target.closest('button,a,input,select,label')!==el)return;
   e.preventDefault();const fnc=A[el.dataset.act];if(fnc)Promise.resolve(fnc(Object.assign({},el.dataset))).catch(err=>{console.error(err);toast('Something went wrong.')});
 });
@@ -2117,10 +2119,10 @@ function showTip(btn){const w=S.wos[btn.dataset.tip];if(!w)return;tipFor=btn.dat
   tipEl.style.left=left+'px';tipEl.style.top=top+'px';resolveNamesIn(tipEl)}
 function hideTip(){tipEl.style.display='none';tipFor=null}
 function resolveNamesIn(){}
-document.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('.ib');if(b)showTip(b)});
-document.addEventListener('mouseout',e=>{const b=e.target.closest&&e.target.closest('.ib');if(b&&!(e.relatedTarget&&b.contains(e.relatedTarget)))hideTip()});
+document.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('.ib');if(b){clearTimeout(tipT);showTip(b)}else if(tipEl.contains(e.target))clearTimeout(tipT)});let tipT=0;
+document.addEventListener('mouseout',e=>{const b=e.target.closest&&e.target.closest('.ib');if((b||tipEl.contains(e.target))&&!(e.relatedTarget&&(tipEl.contains(e.relatedTarget)||(b&&b.contains(e.relatedTarget))))){clearTimeout(tipT);tipT=setTimeout(hideTip,250)}});
 document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('ib'))showTip(e.target)});
-document.addEventListener('focusout',e=>{if(e.target.classList&&e.target.classList.contains('ib'))hideTip()});
+document.addEventListener('focusout',e=>{if(e.target.classList&&e.target.classList.contains('ib')&&!tipEl.matches(':hover'))hideTip()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();if(e.target.dataset&&e.target.dataset.gs)e.target.blur()}
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();const k=e.target.dataset.f;S.form[k]=e.target.value;A[e.target.dataset.enter]();return}
   if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.gs){const b=app.querySelector('.gres button');if(b){e.preventDefault();b.click()}}
@@ -2396,12 +2398,21 @@ document.addEventListener('input',function(e){var el=e.target;if(!el.classList||
   var tr=el.closest('tr');if(tr){tr.classList.remove('low','high','near','ok');if(st)tr.classList.add(st);var b=tr.querySelector('.cpst');if(b){b.className='cpst '+st;b.textContent={low:'Below min',high:'Above max',near:'Near limit',ok:'In range'}[st]||'—'}}});
 </script>
 <style id="dl-tables">
-/* Digital Loop: every Maintenance table uses its full width, headers and values centred */
+/* Digital Loop: table headers a clear shade darker than the page (#F2F4F6), so they stand out */
+.t th,.mh-t th{background:#E1E6EC!important;color:#1F2937!important;border-bottom:1px solid #C5CDD6!important}
+/* Digital Loop: larger Work orders / Material shortages tabs */
+.wo-tabs button{font-size:16px!important;padding:10px 16px}
+.wo-tabs .cnt{font-size:13px}
+/* Digital Loop: a work order waiting for approval reads in blue */
+.chip.appr{color:#1565C0!important}
+
+/* Digital Loop: every Maintenance table uses its full width. Text stays left as in ORBIX; only short columns
+   (criticality, counts, dates, report) are centred — marked dl-c by the script after the page's own. */
 table.t,table.mh-t{width:100%!important}
-.t th,.t td,.mh-t th,.mh-t td,.t .r,.t th.r{text-align:center!important;vertical-align:middle}
-.t td .od-eq{justify-content:center;text-align:left}
-.t td .chip,.t td .critw{justify-content:center}
-.t td .cib{margin:0 auto}
+.t th,.t td,.mh-t th,.mh-t td{vertical-align:middle}
+.t th.dl-c,.t td.dl-c,.mh-t th.dl-c,.mh-t td.dl-c{text-align:center!important}
+.t td.dl-c .chip,.t td.dl-c .critw{justify-content:center}
+.t td.dl-c .cib{margin:0 auto}
 </style>
 <style id="a11y-16dec">
 /* 16 Dec · accessibility (WCAG 2.2 AA) */
@@ -2422,5 +2433,21 @@ button.link{min-height:24px}                                    /* text-link but
 })();
 </script>
 <script src="mnt-extra.js"></script>
+<script id="dl-table-cols">
+/* Digital Loop: centre the short columns of every Maintenance table, by their heading. */
+(function(){
+  var C={'Criticality':1,'PM plans':1,'Next PM':1,'Next due':1,'Due':1,'Last done':1,'Open jobs':1,'Report':1,'SOP':1,'Action':1};
+  function mark(){
+    document.querySelectorAll('table.t,table.mh-t').forEach(function(t){
+      var hs=t.querySelectorAll('thead th');if(!hs.length)return;var cols=[];
+      hs.forEach(function(th,i){if(C[th.textContent.trim()]){cols.push(i+1);th.classList.add('dl-c')}});
+      if(!cols.length)return;
+      t.querySelectorAll('tbody tr').forEach(function(tr){cols.forEach(function(n){var td=tr.children[n-1];if(td&&!td.hasAttribute('colspan'))td.classList.add('dl-c')})});
+    });
+  }
+  var q=false;new MutationObserver(function(){if(q)return;q=true;requestAnimationFrame(function(){q=false;mark()})}).observe(document.body,{childList:true,subtree:true});
+  mark();
+})();
+</script>
 </body>
 </html>

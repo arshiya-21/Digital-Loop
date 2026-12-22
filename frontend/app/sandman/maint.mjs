@@ -155,6 +155,14 @@ function build() {
   return page
 }
 
+/** Show a new frame once it has drawn the page asked for (two frames after it got there). */
+function reveal(page, el) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.classList.remove('dl-wait')
+    if (!page.querySelector('iframe.dl-wait')) page.classList.remove('dl-loading')
+  }))
+}
+
 /** Run `fn(window, document)` once a frame's page has started (a few seconds at most). */
 function whenUp(el, fn) {
   let n = 0
@@ -193,8 +201,17 @@ function frame(route, extra) {
   const lg = LEGACY[route]
   const file = lg ? 'legacy' : 'mnt'
   let el = page.querySelector(`iframe[data-file="${file}"]`)
-  const isNew = !el
-  if (isNew) {
+  // loaded in the background (preload) but not finished yet: wait for it as for a new one
+  const early = !!el && el.dataset.pre === '1' && !(el.contentDocument?.readyState === 'complete' && typeof el.contentWindow?.go === 'function')
+  if (el) delete el.dataset.pre
+  if (early) {
+    el.classList.add('dl-wait')
+    page.classList.add('dl-loading')
+    if (!page.querySelector('.dl-mnt-ld')) page.insertAdjacentHTML('beforeend', '<div class="dl-mnt-ld" aria-live="polite"><span class="ox-spin"><img src="sandman/orbix/ox-load-body.svg" alt=""><img class="ox-arc" src="sandman/orbix/ox-load-arcs.svg" alt=""></span><span>Opening…</span></div>')
+    setTimeout(() => reveal(page, el), 10000)
+  }
+  const isNew = !el || early
+  if (isNew && !early) {
     el = document.createElement('iframe')
     el.dataset.file = file
     if (lg) {
@@ -204,6 +221,11 @@ function frame(route, extra) {
       el.title = 'Maintenance'
       el.src = `sandman/orbix/mnt.html${route ? `#${encodeURIComponent(route)}` : ''}`
     }
+    // hidden, with the loader, until it is on the page asked for: no flash of ORBIX's start page or its own side bar
+    el.classList.add('dl-wait')
+    page.classList.add('dl-loading')
+    if (!page.querySelector('.dl-mnt-ld')) page.insertAdjacentHTML('beforeend', '<div class="dl-mnt-ld" aria-live="polite"><span class="ox-spin"><img src="sandman/orbix/ox-load-body.svg" alt=""><img class="ox-arc" src="sandman/orbix/ox-load-arcs.svg" alt=""></span><span>Opening…</span></div>')
+    setTimeout(() => reveal(page, el), 10000) // never left hidden
     page.append(el)
   }
   page.querySelectorAll('iframe').forEach(x => { x.hidden = x !== el })
@@ -211,14 +233,15 @@ function frame(route, extra) {
   trail(page, lg)
   if (lg) {
     el.title = lg === 'setup' ? 'Master Data' : FROM_ADMIN[lg] || 'Users and alerts'
-    whenUp(el, (w, d) => legacyTo(w, d, lg))
+    whenUp(el, (w, d) => { legacyTo(w, d, lg); reveal(page, el) })
+  } else if (isNew) {
+    // ORBIX's page starts on its Command Centre whatever the address says: once it is there, go to the page asked for.
+    el.addEventListener('load', () => {
+      try { if (route) el.contentWindow.go?.(route, extra) } catch { /* the page could not load */ }
+      reveal(page, el)
+    }, { once: true })
   } else if (route) {
-    if (isNew) {
-      // ORBIX's page starts on its Command Centre whatever the address says: once it is there, go to the page asked for.
-      el.addEventListener('load', () => { try { el.contentWindow.go?.(route, extra) } catch { /* the page could not load */ } }, { once: true })
-    } else {
-      try { el.contentWindow.go?.(route, extra) } catch { /* not loaded yet: the hash does it */ }
-    }
+    try { el.contentWindow.go?.(route, extra) } catch { /* not loaded yet: the hash does it */ }
   }
   return el
 }
@@ -250,6 +273,27 @@ export function open(route, extra) {
   closePreviews()
   frame(route, extra)
   document.body.classList.add('dl-mnt-on')
+}
+
+/**
+ * Load the Maintenance module out of sight once the plant has opened, so the first click on it only switches to it.
+ * Nothing is shown; opening it later uses this frame.
+ */
+export function preload() {
+  if (!mayOpen() || isDemo() || isOpen()) return
+  const page = $('#dlMntPage') || build()
+  if (frameKey !== keyNow()) {
+    page.querySelectorAll('iframe').forEach(x => x.remove())
+    frameKey = keyNow()
+  }
+  if (page.querySelector('iframe[data-file="mnt"]')) return
+  const el = document.createElement('iframe')
+  el.dataset.file = 'mnt'
+  el.dataset.pre = '1'
+  el.title = 'Maintenance'
+  el.hidden = true
+  el.src = 'sandman/orbix/mnt.html'
+  page.append(el)
 }
 
 export function close() {

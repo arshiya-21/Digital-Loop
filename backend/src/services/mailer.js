@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { createHash } from 'node:crypto'
 
 import { config } from '../config/index.js'
 import { db } from '../config/db.js'
@@ -365,7 +366,14 @@ export async function sendTestMail({ foundry, line, to, by }) {
     log('Digital Loop', subject, [email], {})
     return { sent: [email], refused: {}, via: status.via }
   } catch (error) {
-    const why = `the mail server did not accept it: ${String(error?.response || error?.message || error).replace(/\s+/g, ' ').slice(0, 200)}`
+    let why = `the mail server did not accept it: ${String(error?.response || error?.message || error).replace(/\s+/g, ' ').slice(0, 200)}`
+    // A refused login: say which password this running server used, as a length and a short check code
+    // (the start of its SHA-256), so it can be compared with the one that works without showing either.
+    if (error?.code === 'EAUTH' || /^535\b/.test(String(error?.response || ''))) {
+      const pass = config.smtp.password
+      const code = createHash('sha256').update(pass).digest('hex').slice(0, 8)
+      why += `. This server used ${config.smtp.host}:${config.smtp.port}, user ${config.smtp.user}, password of ${pass.length} characters, check code ${code}`
+    }
     log('Digital Loop', subject, [], { [email]: why })
     return { sent: [], refused: { [email]: why }, via: status.via }
   }

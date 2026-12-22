@@ -184,6 +184,7 @@ if (!process.env.DL_DB_USER) {
 const api = spawn(process.execPath, [resolve(import.meta.dirname, '..', 'src', 'server.js')], {
   env: {
     ...process.env,
+    DL_SMTP_HOST: "", DL_SMTP_USER: "", DL_SMTP_PASSWORD: "", // a test never sends real email
     PORT: String(API_PORT),
     SANDMAN_URL: `http://localhost:${SANDMAN_PORT}`,
     SANDMAN_SECRET: SECRET,

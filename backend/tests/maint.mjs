@@ -37,7 +37,7 @@ const sandman = createServer(async (q, r) => {
 await new Promise(d => sandman.listen(SM, d))
 const errs = []
 const api = spawn(process.execPath, [resolve(import.meta.dirname, '..', 'src', 'server.js')], {
-  env: { ...process.env, PORT: String(PORT), SANDMAN_URL: `http://localhost:${SM}`, SANDMAN_SECRET: SECRET, DL_SECRET_KEY: randomBytes(32).toString('hex') },
+  env: { ...process.env, DL_SMTP_HOST: "", DL_SMTP_USER: "", DL_SMTP_PASSWORD: "", PORT: String(PORT), SANDMAN_URL: `http://localhost:${SM}`, SANDMAN_SECRET: SECRET, DL_SECRET_KEY: randomBytes(32).toString('hex') },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 api.stderr.on('data', c => errs.push(String(c)))

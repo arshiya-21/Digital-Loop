@@ -120,7 +120,16 @@ function migRates() {
   } catch (e) {}
 }
 let loaded = false;
-try {
+/* Digital Loop: the page opens the line's own loop from the server straight after this. Start empty, so the
+   studio does not first restore a saved flowsheet or the Final Version demo and draw and animate it for nothing
+   (seconds of "Opening Digital Twin…"). */
+if (document.body && document.body.classList.contains('dl-locked')) {
+  DOC = blankDoc();
+  REG = {};
+  seedHist();
+  loaded = true;
+}
+if (!loaded) try {
   const s = localStorage.getItem(LS);
   if (s) {
     const o = JSON.parse(s);

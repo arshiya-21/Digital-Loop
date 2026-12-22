@@ -50,7 +50,7 @@ function startWith(env, { expectListening = false } = {}) {
        * DL_VERBOSE — it is still what these checks are about, so they ask for
        * it rather than asserting on a line that is deliberately quiet.
        */
-      env: { ...process.env, PORT: '5099', DL_VERBOSE: '1', ...DATABASE_ENV, ...env },
+      env: { ...process.env, DL_SMTP_HOST: "", DL_SMTP_USER: "", DL_SMTP_PASSWORD: "", PORT: '5099', DL_VERBOSE: '1', ...DATABASE_ENV, ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let out = ''

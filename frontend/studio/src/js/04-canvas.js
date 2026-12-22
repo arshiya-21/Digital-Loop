@@ -465,23 +465,16 @@ const setHTML = (el, h) => {
     el.innerHTML = h;
     el._h = h;
     // a blinking status lamp drawn again blinks in step with the others (one shared 1 s clock)
-    if (h.includes('slamp blink')) lampResync();
+    if (h.includes('slamp blink')) lampResync(el);
   }
 };
-/* Once per frame, however many lamps were drawn: getAnimations() brings the whole page's style and layout up to date,
-   and setting startTime invalidates it again, so doing it lamp by lamp cost one full layout per lamp (≈430 layouts,
-   1.3 s of frozen screen with 144 alarms). One read of every animation, then the writes. */
-let lampResyncQ = 0;
-function lampResync() {
-  if (lampResyncQ) return;
-  lampResyncQ = requestAnimationFrame(() => {
-    lampResyncQ = 0;
-    /* Digital Loop: only the lit lamps are asked (the page as a whole runs hundreds of other animations) */
-    const lit = document.querySelectorAll('#cv .sl-lit');
-    const all = [];
-    for (const el of lit) for (const a of el.getAnimations()) if (a.animationName === 'slBlink' && a.startTime !== 0) all.push(a);
-    for (const a of all) a.startTime = 0;
-  });
+/* A lamp drawn again joins the shared 1 s blink by starting part-way through it: a negative delay of the time
+   already gone in this second. Nothing is read back from the page, so no style or layout is forced (asking
+   getAnimations() brought the whole page's style and layout up to date: 0.2–0.6 s each time, with hundreds of
+   animations running). */
+function lampResync(root) {
+  const ph = -(performance.now() % 1000) + 'ms';
+  (root || document).querySelectorAll('.slamp.blink .sl-lit, .slamp.blink .sl-glow').forEach(x => (x.style.animationDelay = ph));
 }
 function renderCanvas() {
   if (typeof renderPageFrame === 'function') setTimeout(renderPageFrame, 0); // v8.9 publish page frame
@@ -490,11 +483,12 @@ function renderCanvas() {
   svg.classList.toggle('monitor', MODE === 'monitor');
   svg.classList.toggle('live', MODE === 'monitor' && LIVE);
   $('#gridbg').style.display = MODE === 'design' ? '' : 'none';
-  $('#Lstreams').innerHTML = DOC.streams.map(streamSVG).join('');
+  // setHTML: the same drawing again is not parsed and laid out again (opening redrew the whole plant 7 times)
+  setHTML($('#Lstreams'), DOC.streams.map(streamSVG).join(''));
   // v9.1 — zone frames sit in their own layer UNDER the lines, so a zone never washes out the flow
   const zl = $('#Lzones');
-  if (zl) zl.innerHTML = DOC.blocks.filter(b => b.type === 'areaBox').map(blockSVG).join('');
-  $('#Lblocks').innerHTML = DOC.blocks.filter(b => !zl || b.type !== 'areaBox').map(blockSVG).join('') + groupFrames() + selFrame();
+  if (zl) setHTML(zl, DOC.blocks.filter(b => b.type === 'areaBox').map(blockSVG).join(''));
+  setHTML($('#Lblocks'), DOC.blocks.filter(b => !zl || b.type !== 'areaBox').map(blockSVG).join('') + groupFrames() + selFrame());
   tagLayerFull();
   liveCanvas(true);
   miniRender();
