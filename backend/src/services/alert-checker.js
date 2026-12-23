@@ -489,8 +489,6 @@ async function email(loop, L, key, a, at, what) {
     `Type      : ${a.kind === 'eng' ? 'Engineered alert' : a.kind === 'calc' ? 'ƒx calculated field' : 'Limit alarm'}`, `Severity  : ${SEVN[sev] || ''}`]
   if (a.kind === 'eng') {
     lines.push(`Values    : ${Object.entries(a.vals).map(([k, v]) => `${k} ${v == null ? '—' : +(+v).toFixed(3)}`).join(' · ') || '—'}`)
-    if (a.rule.cause) lines.push(`Cause     : ${a.rule.cause}`)
-    if (a.rule.action) lines.push(`Action    : ${a.rule.action}`)
   } else {
     const t = REG[a.tagId] || {}
     if (a.comp) {
@@ -503,7 +501,8 @@ async function email(loop, L, key, a, at, what) {
       lines.push(`Value     : ${+(+a.v).toFixed(t.d != null ? t.d : 2)}${t.unit ? ' ' + t.unit : ''}${what === 'clear' ? '' : ' — ' + side}`)
     }
   }
-  lines.push(`Time      : ${new Date(at).toLocaleString('en-GB')}`, `Sent to   : ${teams.join(', ')}`, '', 'Checked by the Digital Loop server.')
+  // No Cause, Action, Time or Sent to in alert emails (the user, 23 Dec): the inbox shows when it came
+  lines.push('', 'Checked by the Digital Loop server.')
   const text = lines.join('\n')
   let status, sent = [], refused = {}
   try {

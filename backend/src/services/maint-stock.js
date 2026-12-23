@@ -44,6 +44,31 @@ const fd = s => {
   return pad(d.getDate()) + '-' + MON[d.getMonth()] + '-' + d.getFullYear()
 }
 /** The page's document ids (safeId) — so a part's key here is the key the page uses. */
+/*
+ * Work order emails, as the Maintenance page writes them (mnt.html woMail): one plain sentence, then
+ * "Label: value" lines, which the email shows as a details table.
+ */
+const KIND_L = { PM: 'Preventive maintenance (PM)', Corrective: 'Corrective maintenance', Breakdown: 'Breakdown repair' }
+const prioOf = (state, w) => {
+  const p = w.planId && state.plans?.[w.planId]
+  if (p) return PRIO.includes(p.priority) ? p.priority : CRIT_PRIO[(state.eq?.[p.eqId] || {}).crit] || 'Medium'
+  if (PRIO.includes(w.priority)) return w.priority
+  return w.kind === 'Breakdown' ? 'Critical' : 'Medium'
+}
+function woText(state, w, e, lead, more = []) {
+  const kl = KIND_L[w.kind] || w.kind || 'Maintenance'
+  const type = w.type && w.type !== w.kind && w.type !== 'PM' && !kl.toLowerCase().includes(String(w.type).toLowerCase()) ? ' · ' + w.type : ''
+  const L = [lead, '', 'Work order: ' + w.num, 'Maintenance type: ' + kl + type, 'Task: ' + w.task,
+    'Equipment: ' + e.name + (e.tag && e.tag !== e.name ? ' (' + e.tag + ')' : ''), 'Priority: ' + prioOf(state, w)]
+  if (w.planned) L.push('Planned date: ' + fd(String(w.planned).slice(0, 10)))
+  if (w.due) L.push('Due date: ' + fd(String(w.due).slice(0, 10)))
+  if (w.tech) L.push('Assigned to: ' + w.tech)
+  if (w.shutdown || w.stop) L.push('Shutdown: Equipment shutdown needed')
+  return L.concat(more).join('\n')
+}
+/* Short subjects (the user, 23 Dec): the task and equipment are in the email's details table */
+const woSubj = (w, e, what) => `Work order ${w.num} ${what}`
+
 const safeId = t => String(t).trim().replace(/[^A-Za-z0-9_\-.~:@+]/g, '_').slice(0, 80)
 export const stockKey = sp => safeId(String(sp.sap || '').trim() || ('n_' + String(sp.n || '').trim().toLowerCase()))
 
@@ -171,14 +196,16 @@ export function allocate(state, src = 'change', at = new Date()) {
   R.released.forEach(w => {
     if (!once('ready', w)) return
     const e = eqOf(w.eqId)
-    mails.push({ k: 'ready', wo: w.num, subject: w.num + ' ready for approval: material available for ' + e.name,
-      body: `All material for ${w.task} on ${e.tag} ${e.name} is now in store and reserved (${w.spares.map(s => s.n + ' × ' + s.q).join(', ')}). The work order moved from Material check to Approval. Priority ${woPrio(w)}, due ${fd(w.due)}.` })
+    mails.push({ k: 'ready', wo: w.num, subject: woSubj(w, e, 'ready for approval'),
+      body: woText(S, w, e, 'All material for this work order is now in store and reserved, so it has moved from Material check to Approval. Please approve it and assign a technician.',
+        ['Current stage: Approval', '', 'Material reserved:', ...w.spares.map(s => '  ' + s.n + ' × ' + s.q)]) })
   })
   R.short.concat(R.back.filter(w => w.stage === 1).map(w => ({ w, L: w.spares.filter(s => s.st === 'Short') }))).forEach(({ w, L }) => {
     if (!L.length || !once('short', w)) return
     const e = eqOf(w.eqId)
-    mails.push({ k: 'short', wo: w.num, subject: w.num + ' on hold: material shortage for ' + e.name,
-      body: `${w.task} on ${e.tag} ${e.name} is waiting for ${L.map(s => s.n + ' (need ' + s.q + ', ' + s.avail + ' free' + (s.by && s.by.length ? ' after ' + s.by.join(', ') : '') + ')').join('; ')}. Priority ${woPrio(w)}, due ${fd(w.due)}. It moves to Approval automatically when the stock is in.` })
+    mails.push({ k: 'short', wo: w.num, subject: woSubj(w, e, 'on hold, material short'),
+      body: woText(S, w, e, 'This work order is on hold because some material is not in store. Please arrange the parts below. It moves to Approval automatically when the stock is in.',
+        ['Current stage: Material check · on hold', '', 'Material short:', ...L.map(s => '  ' + s.n + ': need ' + s.q + ', ' + s.avail + ' free' + (s.by && s.by.length ? ' after ' + s.by.join(', ') : ''))]) })
   })
 
   R.queued = Object.values(S.wos).filter(isShort).length
@@ -226,8 +253,8 @@ export function overdue(state, at = new Date()) {
     if (!late(w) || over[w.id] === w.due) continue
     over[w.id] = w.due
     const e = eqOf(w.eqId)
-    mails.push({ k: 'over', wo: w.num, subject: w.num + ' overdue: ' + e.name,
-      body: `${w.task} on ${e.tag} ${e.name} was due ${fd(w.due)} and is still at ${stageLabel(w)}.` })
+    mails.push({ k: 'over', wo: w.num, subject: woSubj(w, e, 'overdue'),
+      body: woText(state, w, e, `This work order was due on ${fd(String(w.due).slice(0, 10))} and is not finished yet.`, ['Current stage: ' + stageLabel(w)]) })
   }
   for (const id in over) if (!late(state.wos?.[id])) delete over[id]
   return { over, mails, changed: JSON.stringify(over) !== JSON.stringify(before) }
@@ -256,8 +283,8 @@ export function initialNotices(state, inventory, at = new Date()) {
     if (notice[w.id] === p || today < from(p) || today > p) continue
     notice[w.id] = p
     const e = eqOf(w.eqId)
-    mails.push({ k: 'd7', wo: w.num, subject: w.num + ' planned ' + fd(p) + ': ' + e.name,
-      body: `Upcoming maintenance: ${w.task} on ${e.tag} ${e.name}, planned for ${fd(p)}${w.stop || w.shutdown ? ' (the machine will be stopped)' : ''}. Work order ${w.num}, now at ${stageLabel(w)}.` })
+    mails.push({ k: 'd7', wo: w.num, subject: woSubj(w, e, 'planned for ' + fd(p)),
+      body: woText(state, w, e, `Advance notice: maintenance is planned on this equipment on ${fd(p)}${w.stop || w.shutdown ? ', and the machine will be stopped' : ''}. Please plan production around it.`, ['Current stage: ' + stageLabel(w)]) })
   }
   for (const id in notice) if (!open(state.wos?.[id])) delete notice[id]
   return { notice, mails, changed: JSON.stringify(notice) !== JSON.stringify(before) }

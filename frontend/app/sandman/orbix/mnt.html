@@ -619,6 +619,13 @@ S.mat=(()=>{try{return JSON.parse(ORBIX_KV.getItem('orbix-matcheck')||'null')||{
 function matKeep(){try{ORBIX_KV.setItem('orbix-matcheck',JSON.stringify(S.mat))}catch(e){}}
 /* emails go through the MyOrbix alert setup (Master Data › Users & alerts › Event alerts) and appear in Master Data › Email log.
    In Digital Loop they are also sent by the Digital Loop server (ORBIX_MAIL, mnt-store.js). */
+/* Digital Loop: work order emails say plainly what the work order is, who it is for and what to do. "Label: value" lines become a details table in the email. */
+const WO_KIND_L={PM:'Preventive maintenance (PM)',Corrective:'Corrective maintenance',Breakdown:'Breakdown repair'},WO_KIND_S={PM:'preventive maintenance (PM)',Corrective:'corrective maintenance',Breakdown:'breakdown repair'};
+function woMail(w,e,lead,more){const kl=WO_KIND_L[w.kind]||w.kind||'Maintenance';const L=[lead,'',
+'Work order: '+w.num,'Maintenance type: '+kl+(w.type&&w.type!==w.kind&&w.type!=='PM'&&!kl.toLowerCase().includes(String(w.type).toLowerCase())?' · '+w.type:''),'Task: '+w.task,'Equipment: '+e.name+' ('+e.tag+')','Priority: '+woPrio(w)];
+if(w.planned)L.push('Planned date: '+fd(w.planned));if(w.due)L.push('Due date: '+fd(w.due));if(techName(w))L.push('Assigned to: '+techName(w));
+if(w.shutdown)L.push('Shutdown: Equipment shutdown needed');return L.concat(more||[]).join('\n')}
+function meWho(){const n=S.names[S.meId]||'';const r=ROLE_L[myRole()]||'';return n?n+(r?' ('+r+')':''):r}
 function evMail(k,subj,body,wo,extra){const o=orbixO();if(!o)return 0;
   const def={ready:{name:'All materials available',to:['Maintenance Manager']},short:{name:'Material shortage',to:['Store Manager','Maintenance Manager']},reg:{name:'New request registered',to:['Maintenance Manager']},asg:{name:'Work order assigned',to:['Technician (assigned)']},val:{name:'Work submitted for validation',to:['Maintenance Manager']},over:{name:'Work order overdue',to:['Maintenance Manager']}}[k]||{name:k,to:['Maintenance Manager']};
   const ev=(o.events||[]).find(e=>e.k===k)||def;if(ev.on===false)return 0;
@@ -637,7 +644,7 @@ function techMails(w){const o=orbixO()||{},U=(o.users||[]).filter(u=>u.active&&u
 /* 17 Dec · "Work order overdue": one email per work order per due date, while it is open */
 function overdueMail(){if(!ready()||!S.canWrite)return;S.mat.over=S.mat.over||{};let n=0;
   Object.values(S.wos).forEach(w=>{if(!woLate(w)||S.mat.over[w.id]===w.due)return;S.mat.over[w.id]=w.due;const e=eqOf(w.eqId);
-    evMail('over',w.num+' overdue: '+e.name,`${w.task} on ${e.tag} ${e.name} was due ${fd(w.due)} and is still at ${stageLabel(w)}.`,w.num);n++});
+    evMail('over','Work order '+w.num+' overdue',woMail(w,e,`This work order was due on ${fd(w.due)} and is not finished yet.`,['Current stage: '+stageLabel(w)]),w.num);n++});
   for(const id in S.mat.over){const w=S.wos[id];if(!w||!woLate(w))delete S.mat.over[id]}
   matKeep();return n}
 /* 17 Dec · a part that never comes through store stock: the store marks the line so the work order can go on */
@@ -679,10 +686,10 @@ async function autoMaterial(src){
     const res={};Object.values(S.wos).forEach(w=>{if(w.stage>=1&&w.stage<6)(w.spares||[]).forEach(sp=>{if(sp.st==='Reserved'){const k=stockKey(sp);res[k]=(res[k]||0)+(+sp.q||1)}})});
     for(const k in S.stock){const st=S.stock[k];if(st.orbix)continue;if((+st.reserved||0)!==(res[k]||0)){const n=Object.assign({},st,{reserved:res[k]||0,updatedAt:now()});S.stock[k]=n;await save('stock/'+k,n)}}
     const sent=S.mat.mailed=S.mat.mailed||{},once=(k,w)=>{const key=k+':'+w.id;if(sent[key])return false;sent[key]=Date.now();delete sent[(k==='ready'?'short':'ready')+':'+w.id];return true};
-    R.released.forEach(w=>{if(!once('ready',w))return;const e=eqOf(w.eqId);evMail('ready',w.num+' ready for approval: material available for '+e.name,
-      `All material for ${w.task} on ${e.tag} ${e.name} is now in store and reserved (${w.spares.map(s=>s.n+' × '+s.q).join(', ')}). The work order moved from Material check to Approval. Priority ${woPrio(w)}, due ${fd(w.due)}.`,w.num)});
-    R.short.concat(R.back.filter(w=>w.stage===1).map(w=>({w,L:w.spares.filter(s=>s.st==='Short')}))).forEach(({w,L})=>{if(!L.length||!once('short',w))return;const e=eqOf(w.eqId);evMail('short',w.num+' on hold: material shortage for '+e.name,
-      `${w.task} on ${e.tag} ${e.name} is waiting for ${L.map(s=>s.n+' (need '+s.q+', '+s.avail+' free'+(s.by&&s.by.length?' after '+s.by.join(', '):'')+')').join('; ')}. Priority ${woPrio(w)}, due ${fd(w.due)}. It moves to Approval automatically when the stock is in.`,w.num)});
+    R.released.forEach(w=>{if(!once('ready',w))return;const e=eqOf(w.eqId);evMail('ready','Work order '+w.num+' ready for approval',
+      woMail(w,e,'All material for this work order is now in store and reserved, so it has moved from Material check to Approval. Please approve it and assign a technician.',['Current stage: Approval','','Material reserved:'].concat(w.spares.map(s=>'  '+s.n+' × '+s.q))),w.num)});
+    R.short.concat(R.back.filter(w=>w.stage===1).map(w=>({w,L:w.spares.filter(s=>s.st==='Short')}))).forEach(({w,L})=>{if(!L.length||!once('short',w))return;const e=eqOf(w.eqId);evMail('short','Work order '+w.num+' on hold, material short',
+      woMail(w,e,'This work order is on hold because some material is not in store. Please arrange the parts below. It moves to Approval automatically when the stock is in.',['Current stage: Material check · on hold','','Material short:'].concat(L.map(s=>'  '+s.n+': need '+s.q+', '+s.avail+' free'+(s.by&&s.by.length?' after '+s.by.join(', '):'')))),w.num)});
   }finally{
     R.queued=Object.values(S.wos).filter(isShort).length;S.mat=Object.assign({},S.mat,{lastRun:Date.now(),last:{at:R.at,src:R.src,checked:R.checked,released:R.released.map(w=>w.num),back:R.back.map(w=>w.num),moved:R.moved,queued:R.queued}});
     if(S.mat.mailed)for(const key in S.mat.mailed){const w=S.wos[key.split(':')[1]];if(!w||w.stage<1||w.stage>=6)delete S.mat.mailed[key]}
@@ -944,7 +951,7 @@ function vDash(){
   const at=i=>open.filter(w=>w.stage===i);
   const prog=at(4), late4=open.filter(w=>(w.stage===3||w.stage===4)&&woLate(w));
   const pend=plans.filter(p=>p.status==='pending');
-  const dueTxt=d=>{const n=diffD(d,t);return n<0?'Overdue '+(-n)+' d':n===0?'Today':'In '+n+' day'+(n===1?'':'s')};
+  const dueTxt=d=>{const n=diffD(d,t);return n<0?'Overdue '+(-n)+' D':n===0?'Today':'In '+n+' day'+(n===1?'':'s')};
   const tile=id=>{const e=eqOf(id);return `<span class="od-tile">${e.imgId?eqImg(e.imgId,'width:100%;height:100%;object-fit:contain'):ic('eq')}</span>`};
   // today's plan: assigned / in progress with planned or due date today or earlier
   const todayJobs=open.filter(w=>(w.stage===3||w.stage===4)&&diffD(w.planned||w.due,t)<=0).sort((a,b)=>b.stage-a.stage||diffD(a.due,b.due));
@@ -983,7 +990,7 @@ function vDash(){
   </div>
   <div class="od-row">
     <section class="card od-plan"><div class="od-h"><h2>Today's maintenance plan</h2><span class="sp"></span><span class="od-pl">${todayJobs.length} job${todayJobs.length===1?'':'s'}</span><span class="od-pl">${techs.size} technician${techs.size===1?'':'s'}</span><span class="od-pl">${fn(hrs)} h work</span><span class="od-pl">${fn(dtm)} h downtime</span></div>
-      ${todayJobs.length?`<div class="tw"><table class="t"><thead><tr><th>Equipment</th><th>Work</th><th>Technician</th><th>Status</th></tr></thead><tbody>${todayJobs.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td><span class="od-eq">${tile(w.eqId)}<span><b>${h(eqOf(w.eqId).name)}</b><span class="s m">${h(eqOf(w.eqId).tag||w.eqId)}</span></span></span></td><td><b style="font-weight:500">${h(w.task)}</b><div class="s m"><span class="od-code">${h(w.num)}</span> · ${h(w.kind==='PM'?w.type:w.kind)}</div></td><td>${h(techName(w)||'—')}</td><td><span class="od-stt" style="color:${STC(w)}">${h(stageLabel(w))}</span>${woLate(w)?`<div class="s" style="color:#B42318">${dueTxt(w.due)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No job planned for today.</div>'}
+      ${todayJobs.length?`<div class="tw"><table class="t"><thead><tr><th>Equipment</th><th>Work</th><th>Technician</th><th>Status</th></tr></thead><tbody>${todayJobs.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td><span class="od-eq">${tile(w.eqId)}<span><b>${h(eqOf(w.eqId).name)}</b><span class="s m">${h(eqOf(w.eqId).tag||w.eqId)}</span></span></span></td><td><b style="font-weight:500">${h(w.task)}</b><div class="s m"><span class="od-code">${h(w.num)}</span> · ${h(w.kind==='PM'?w.type:w.kind)}</div></td><td>${h(techName(w)||'')}</td><td><span class="od-stt" style="color:#18212B">${h(stageLabel(w))}</span>${woLate(w)?`<div class="s ovd">${dueTxt(w.due)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No job planned for today.</div>'}
     </section>
     <section class="card od-dec"><div class="od-h"><h2>Decisions needed today</h2><span class="od-n">${decN}</span></div>
       ${decisions.length?decisions.map(x=>`<button class="od-d" ${x[5]}><span class="od-di">${ic(x[6])}</span><span class="od-dt"><b>${x[0]} ${x[1]}</b><span>${x[2]}</span><small>${x[3]}</small></span><span class="od-da">${x[4]} ›</span></button>`).join(''):'<div class="empty">Nothing waiting for a decision.</div>'}
@@ -1001,10 +1008,10 @@ function vDash(){
   </div>
   <div class="od-row od-2">
     <section class="card"><div class="od-h sm"><h2>Recent work orders</h2><span class="sp"></span><button class="link" data-act="go" data-v="wos">View all</button></div>
-      <div class="tw"><table class="t"><thead><tr><th>Number</th><th>Equipment and work</th><th>Stage</th></tr></thead><tbody>${recent.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b>${h(w.num)}</b></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b><div class="s m">${h(w.task)}</div></td><td><span class="od-stt" style="color:${STC(w)}"><i style="background:${STC(w)}"></i>${h(stageLabel(w))}</span></td></tr>`).join('')}</tbody></table></div>
+      <div class="tw"><table class="t"><thead><tr><th>Number</th><th>Equipment and work</th><th>Stage</th></tr></thead><tbody>${recent.map(w=>`<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td class="n"><b>${h(w.num)}</b></td><td><b style="font-weight:500">${h(eqOf(w.eqId).name)}</b><div class="s m">${h(w.task)}</div></td><td><span class="od-stt" style="color:#18212B"><i style="background:${STC(w)}"></i>${h(stageLabel(w))}</span></td></tr>`).join('')}</tbody></table></div>
     </section>
     <section class="card"><div class="od-h sm"><h2>Material shortages</h2><span class="sp"></span><span class="s m">from store stock</span></div>
-      ${shortL.length?`<div class="tw"><table class="t"><thead><tr><th>Material</th><th class="r">Short</th><th>For</th><th>Needed by</th><th>Status</th></tr></thead><tbody>${shortL.slice(0,4).map(({w,s})=>{const need=Math.max(0,(+s.q||1)-(+s.avail||0));return `<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td><b style="font-weight:500">${h(s.n)}</b><div class="s m">SAP ${h(s.sap||'—')}</div></td><td class="r n">${need||s.q}</td><td><span class="od-code">${h(w.num)}</span><div class="s m">${h(eqOf(w.eqId).name)}</div></td><td class="n s">${h(fd(w.due))}</td><td><span class="od-stt" style="color:#B42318"><i style="background:#B42318"></i>${s.notifiedAt?'Shortage raised':'Short'}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No material short.</div>'}
+      ${shortL.length?`<div class="tw"><table class="t"><thead><tr><th>Material</th><th class="r">Short</th><th>For</th><th>Needed by</th><th>Status</th></tr></thead><tbody>${shortL.slice(0,4).map(({w,s})=>{const need=Math.max(0,(+s.q||1)-(+s.avail||0));return `<tr class="click" data-act="openWO" data-id="${h(w.id)}"><td><b style="font-weight:500">${h(s.n)}</b><div class="s m">SAP ${h(s.sap||'')}</div></td><td class="r n">${need||s.q}</td><td><span class="od-code">${h(w.num)}</span><div class="s m">${h(eqOf(w.eqId).name)}</div></td><td class="n s">${h(fd(w.due))}</td><td><span class="od-stt" style="color:#B42318"><i style="background:#B42318"></i>${s.notifiedAt?'Shortage raised':'Short'}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No material short.</div>'}
     </section>
   </div></div>`;
 }
@@ -1466,7 +1473,7 @@ function vWO(id){
   ensureNames(techIds());
   const outOf=r=>r.v!==''&&((r.min!==''&&r.min!=null&&+r.v<+r.min)||(r.max!==''&&r.max!=null&&+r.v>+r.max));
   let action='';
-  const late=woLate(w)?`<span class="chip bad">Overdue ${-diffD(w.due,today())} d</span>`:'';
+  const late=woLate(w)?`<span class="chip hold">Overdue ${-diffD(w.due,today())} D</span>`:'';
   if(w.stage===0)action=`<div class="note">Next: ${w.spares.length?'the store checks the spare parts':'no parts needed — send for approval'}.</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
     ${w.spares.length?`<button class="btn" data-act="stage" data-to="1">Start material check</button>`:`<button class="btn" data-act="stage" data-to="2">Send for approval</button>`}</div>`;
   if(w.stage===1){const short=isShort(w);
@@ -1903,7 +1910,7 @@ const A={
       skill:teamOf(f.skill),duration:+f.duration||0,shutdown:!!f.shutdown,downtime:f.shutdown?(+f.downtime||0):0,sop:'',checklist:[SAFE0].concat(f.checklist&&f.checklist.length?f.checklist:['Carry out the work']).concat([SAFE1]).map(t=>({t,d:false})),readings:[],cond:condFor(S.eq[f.eqId],f.cpm||null),
       spares:(f.spares||[]).map(s=>({n:s.n,sap:s.sap,q:s.q,st:''})),findings:'',actual:'',meter:'',reports:[],details:f.src||'',
       log:[logEntry('Raised ('+(f.kind||'Corrective')+', '+(f.priority||'Medium')+' priority)'+(f.src?': '+f.src:''))],createdAt:now()};
-    if(await putWO(w)){const e=eqOf(w.eqId);evMail('reg','New '+w.kind.toLowerCase()+' work order '+w.num+': '+e.name,`${w.task} on ${e.tag} ${e.name}. Priority ${woPrio(w)}, due ${fd(w.due)}.`,w.num);toast(w.num+' created at Planned.');A.openWO({id})}
+    if(await putWO(w)){const e=eqOf(w.eqId);evMail('reg','New work order '+w.num+' raised',woMail(w,e,`A new ${(WO_KIND_S[w.kind]||'maintenance')} work order has been raised${meWho()?' by '+meWho():''}. It needs a material check, approval and a technician.`,['Raised by: '+(meWho()||'Maintenance')]),w.num);toast(w.num+' created at Planned.');A.openWO({id})}
   },
   async stage(d){
     const w0=S.wos[S.route.id];const to=+d.to;
@@ -1916,13 +1923,13 @@ const A={
     const msg={1:'Sent to store for material check',2:'Material ready, sent for approval',4:'Work started',5:'Submitted for closure'}[to]||('Moved to '+STAGES[to]);
     if(to===2&&w.stage===0)w.log.push(logEntry('No parts needed, sent for approval'));else w.log.push(logEntry(msg));
     w.stage=to;if(to===4)w.startedAt=now();
-    if(await putWO(w)&&to===5){const e=eqOf(w.eqId);evMail('val',w.num+' submitted for review: '+e.name,`${techName(w)||'The technician'} finished ${w.task} on ${e.tag} ${e.name}. Review the checklist, readings and findings, then close or send back.`,w.num)}
+    if(await putWO(w)&&to===5){const e=eqOf(w.eqId);evMail('val','Work order '+w.num+' submitted for review',woMail(w,e,`${techName(w)||'The technician'} has finished this work order and submitted it for your review.`,['','Open the work order in Digital Loop Maintenance, review the checklist, readings and findings, then close it or send it back.']),w.num)}
     if(to===1)autoMaterial();
   },
   async approveWO(){if(!can('approveWO')||(S.wos[S.route.id]||{}).stage!==2)return;const w=clone(S.wos[S.route.id]);const t=S.form.tech;if(!t)return;setTech(w,t);w.crew=(S.form.crew||w.crew||[]).filter(k=>k!==t);w.planned=S.form.planned||w.due;w.stage=3;w.approvedBy=S.meId||'';w.approvedAt=now();
     w.log.push(logEntry('Approved and assigned to '+techName(w)+' for '+fd(w.planned)));w.log.push(sysLog('Sent to '+techName(w)+"'s work orders"));
-    if(await putWO(w)){const e=eqOf(w.eqId);evMail('asg',w.num+' assigned to you: '+e.name,`${w.task} on ${e.tag} ${e.name}, planned ${fd(w.planned)}.${w.shutdown?' Needs equipment shutdown.':''}`,w.num,techMails(w));toast(w.num+' approved and sent to '+techName(w)+"'s work orders.")}},
-  async reassign(){if(!(can('assign')||can('approveWO'))||(S.wos[S.route.id]||{}).stage!==3)return;const w=clone(S.wos[S.route.id]);const t=S.form.tech;if(!t)return;const before=techName(w);setTech(w,t);w.crew=(S.form.crew||w.crew||[]).filter(k=>k!==t);if(techName(w)===before)return;w.log.push(logEntry('Reassigned from '+before+' to '+techName(w)));w.log.push(sysLog('Moved to '+techName(w)+"'s work orders"));if(await putWO(w)){const e=eqOf(w.eqId);evMail('asg',w.num+' assigned to you: '+e.name,`${w.task} on ${e.tag} ${e.name}, planned ${fd(w.planned)}. Reassigned from ${before}.`,w.num,techMails(w));toast(w.num+' moved to '+techName(w)+"'s work orders.")}},
+    if(await putWO(w)){const e=eqOf(w.eqId);evMail('asg','Work order '+w.num+' assigned to you',woMail(w,e,`A ${(WO_KIND_S[w.kind]||'maintenance')} work order has been approved and assigned to you${meWho()?' by '+meWho():''}. Please carry out the task below on the planned date.`,['Assigned by: '+(meWho()||'Maintenance Manager'),'','Open My work in Digital Loop Maintenance to start the job, tick each checklist step and record the readings, then submit it for review.']),w.num,techMails(w));toast(w.num+' approved and sent to '+techName(w)+"'s work orders.")}},
+  async reassign(){if(!(can('assign')||can('approveWO'))||(S.wos[S.route.id]||{}).stage!==3)return;const w=clone(S.wos[S.route.id]);const t=S.form.tech;if(!t)return;const before=techName(w);setTech(w,t);w.crew=(S.form.crew||w.crew||[]).filter(k=>k!==t);if(techName(w)===before)return;w.log.push(logEntry('Reassigned from '+before+' to '+techName(w)));w.log.push(sysLog('Moved to '+techName(w)+"'s work orders"));if(await putWO(w)){const e=eqOf(w.eqId);evMail('asg','Work order '+w.num+' reassigned to you',woMail(w,e,`This work order has been reassigned to you${meWho()?' by '+meWho():''}. It was earlier assigned to ${before}. Please carry out the task below on the planned date.`,['Reassigned by: '+(meWho()||'Maintenance Manager'),'Earlier assigned to: '+before,'','Open My work in Digital Loop Maintenance to start the job, tick each checklist step and record the readings, then submit it for review.']),w.num,techMails(w));toast(w.num+' moved to '+techName(w)+"'s work orders.")}},
   async addStock(){const f=S.form;const n=String(f.mn||'').trim();if(!n)return toast('Enter the material name.');const k=stockKey({sap:f.ms,n});
     const st={key:k,name:n,sap:String(f.ms||'').trim(),onHand:Math.max(0,+f.mq||0),reserved:(S.stock[k]||{}).reserved||0,unit:'Nos',updatedAt:now()};S.stock[k]=st;
     if(await save('stock/'+k,st)){S.form.mn=S.form.ms='';S.form.mq='';toast('Material added.');render();autoMaterial()}},

@@ -91,7 +91,7 @@ console.log('ORBIX REFERENCE CASES')
   const at = new Date(2026, 11, 17, 9, 0)
   const wos = { a: { id: 'a', num: 'WO-A', stage: 3, due: '2026-12-10', task: 'T', eqId: 'E' }, b: { id: 'b', num: 'WO-B', stage: 6, due: '2026-12-01' }, c: { id: 'c', num: 'WO-C', stage: 1, due: '2026-12-20' } }
   const r1 = overdue({ wos, eq: { E: { name: 'Mixer', tag: 'MX' } }, mat: { over: { gone: '2026-11-01' } } }, at)
-  check('overdue: only open work orders past their due date, once each', r1.mails.length === 1 && r1.mails[0].wo === 'WO-A' && /still at Assigned/.test(r1.mails[0].body) && r1.over.a === '2026-12-10' && !('gone' in r1.over), r1)
+  check('overdue: only open work orders past their due date, once each', r1.mails.length === 1 && r1.mails[0].wo === 'WO-A' && /Current stage: Assigned/.test(r1.mails[0].body) && /^Work order WO-A overdue$/.test(r1.mails[0].subject) && r1.over.a === '2026-12-10' && !('gone' in r1.over), r1)
   const r2 = overdue({ wos, eq: {}, mat: { over: r1.over } }, at)
   check('overdue: nothing new the next time', r2.mails.length === 0 && !r2.changed, r2)
 }
@@ -108,7 +108,7 @@ console.log('ORBIX REFERENCE CASES')
   }
   const inv = { events: [{ k: 'd7', name: 'Initial notice', to: ['Plant Manager'], mails: [] }], users: [{ name: 'P', email: 'p@x.in', role: 'Plant Manager', active: true }] }
   const r1 = initialNotices({ wos, eq, mat: {} }, inv, at)
-  check('initial notice: open work orders planned within 7 days, not past, not closed', r1.mails.length === 1 && r1.mails[0].wo === 'WO-1' && r1.mails[0].k === 'd7' && /planned for 24-Dec-2026/.test(r1.mails[0].body) && r1.notice.soon === '2026-12-24', r1)
+  check('initial notice: open work orders planned within 7 days, not past, not closed', r1.mails.length === 1 && r1.mails[0].wo === 'WO-1' && r1.mails[0].k === 'd7' && /planned on this equipment on 24-Dec-2026/.test(r1.mails[0].body) && /^Work order WO-1 planned for 24-Dec-2026$/.test(r1.mails[0].subject) && r1.notice.soon === '2026-12-24', r1)
   const r2 = initialNotices({ wos, eq, mat: { notice: r1.notice } }, inv, at)
   check('initial notice: once per planned date', r2.mails.length === 0 && !r2.changed, r2)
   const moved = { ...wos, soon: { ...wos.soon, planned: '2026-12-22' } }
@@ -129,8 +129,8 @@ console.log('AS THE PAGE DOES IT')
   check('history lines as the page writes them', A.log.some(l => l.t === 'Stock check: Elevator bucket × 10 reserved (12 free, High priority)' && l.by === 'system') &&
     A.log.some(l => /^All material available and reserved — moved to Approval automatically/.test(l.t)) &&
     B.log.some(l => l.t === 'Hold: Elevator bucket short — need 8, 2 free after WO-A. Notified to store for procurement'), [A.log, B.log])
-  check('one "ready" and one "short" email', r.mails.length === 2 && r.mails[0].k === 'ready' && r.mails[0].subject === 'WO-A ready for approval: material available for Bucket elevator' &&
-    r.mails[1].k === 'short' && /^PM on BE-1|waiting for Elevator bucket \(need 8, 2 free after WO-A\)/.test(r.mails[1].body), r.mails)
+  check('one "ready" and one "short" email', r.mails.length === 2 && r.mails[0].k === 'ready' && /^Work order WO-A ready for approval$/.test(r.mails[0].subject) && /Work order: WO-A/.test(r.mails[0].body) &&
+    r.mails[1].k === 'short' && /Elevator bucket: need 8, 2 free after WO-A/.test(r.mails[1].body), r.mails)
   check('the run record the page shows', r.mat.lastRun === at.getTime() && r.mat.last.src === 'scheduled' && r.mat.last.checked === 2 &&
     JSON.stringify(r.mat.last.released) === '["WO-A"]' && r.mat.last.queued === 1 && r.mat.mailed['ready:WO-A'] && r.mat.mailed['short:WO-B'], r.mat)
   const again = allocate({ wos: { 'WO-A': A, 'WO-B': B }, plans, eq: {}, stock: stock(12), mat: r.mat }, 'change', at)

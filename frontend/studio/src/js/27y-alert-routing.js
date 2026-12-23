@@ -135,9 +135,7 @@ function rtSend(key, what) {
     `Type      : ${RT_KINDS[info.kind]} · ${RT_CATS[info.cat]}`,
     `Severity  : ${sevN}`,
     ...rtWhyLines(key, info, a),
-    `Time      : ${new Date().toLocaleString('en-GB')}`,
-    `Sent to   : ${m.teams.map(t => t.name).join(', ')}`,
-  ];
+  ]; // no Time or Sent to in alert emails (23 Dec)
   rtQueue({ inst: key, team: m.teams.map(t => t.name).join(', '), to: m.emails, subject, text: L.join('\n') });
 }
 {
@@ -186,7 +184,7 @@ function rtSend(key, what) {
         where = [info.zone ? afName(info.zone) : '', (B(inst.equip) || {}).name || ''].filter(Boolean).join(' · ');
       const subject = `[${sevN}] ${inst.name || r.name || 'Calculated field alert'}${zone ? ' — ' + zone : ''}`;
       const msg = String(text || '').trim();
-      const L = [subject, '', `Alert     : ${inst.name || r.name}`, `Where     : ${where || '—'}`, `Type      : Calculated field alert`, `Severity  : ${sevN}`, ...rtWhyLines(key, info, { sev: +inst.sev || +r.sev }), ...(msg && msg !== '—' ? [`Message   : ${msg}`] : []), `Time      : ${new Date().toLocaleString('en-GB')}`, `Sent to   : ${team}`];
+      const L = [subject, '', `Alert     : ${inst.name || r.name}`, `Where     : ${where || '—'}`, `Type      : Calculated field alert`, `Severity  : ${sevN}`, ...rtWhyLines(key, info, { sev: +inst.sev || +r.sev }), ...(msg && msg !== '—' ? [`Message   : ${msg}`] : [])];
       return rtQueue({ inst: inst.id, team, to, subject, text: L.join('\n') });
     }
     return eoPrev.apply(this, arguments);
@@ -447,9 +445,7 @@ function rtWhyLines(key, info, a) {
     if (!r) return [`Value     : —`];
     const vals = ['A', 'B', 'C', 'D'].filter(k => r.vars && r.vars[k] && REG[r.vars[k]]).map(k => `${REG[r.vars[k]].short || REG[r.vars[k]].desc || r.vars[k]} ${tagTxt(r.vars[k])}`);
     const L = [`Values    : ${vals.join(' · ') || '—'}`, `Condition : ${typeof engCondText === 'function' ? engCondText(r) : ''}`];
-    if (r.cause) L.push(`Cause     : ${r.cause}`);
-    if (r.action) L.push(`Action    : ${r.action}`);
-    return L;
+    return L; // no Cause or Action in alert emails (23 Dec)
   }
   const id = info.tagId,
     t = id && REG[id];
